@@ -7282,6 +7282,19 @@ class TestNitTier(unittest.TestCase):
         self.assertEqual(len(V.expr_sites(g, dict(three, **{"r/login.ts": text["r/login.ts"]}))["also_at"]),
                          V.EXPR_MAX_FILES)
 
+    def test_expr_sites_quantifier_bounds_are_pinned(self):
+        """EXPR_RX's {8,80} and EXPR_PATH's \\w{1,5} extension, at the bound and one past, through expr_sites."""
+        def swept(expr):
+            text = {"a.py": [(10, f"  {expr}")], "b.py": [(5, f"  {expr}")]}
+            f = {"file": "a.py", "line": 10, "title": f"`{expr}`", "problem": ""}
+            return V.expr_sites(f, text).get("also_at") == ["b.py:5"]
+        pad = lambda n: "q = u." + "x" * (n - 6)                                  # an expression n chars long
+        for n, want in ((7, False), (8, True), (80, True), (81, False)):
+            self.assertEqual(swept(pad(n)), want, n)
+        # a file name with a 1- to 5-char extension is a path, not an expression; a 6-char one, or none, is not a path
+        for expr, want in (("src/main.c", False), ("src/a.jsonc", False), ("src/a.config", True), ("self.db.", True)):
+            self.assertEqual(swept(expr), want, expr)
+
     def test_expr_sites_window_and_one_claim_per_site(self):
         for off, want in ((3, True), (-3, True), (4, False), (-4, False)):
             text = {"a.py": [(10 + off, "base = url.origin")], "b.py": [(5, "base = url.origin")]}
