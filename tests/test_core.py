@@ -266,6 +266,38 @@ class TestBaseAndDirty(unittest.TestCase):
         sh(c, "git", "remote", "remove", "upstream")
         self.assertEqual(U.default_base(c), "origin/main")
 
+    def test_default_base_stale_origin_head(self):
+        # origin/HEAD left on a merged feature branch (still fetched, never pruned): verify asks the remote instead
+        up = make_repo({"a.txt": "1\n"})
+        sh(up, "git", "checkout", "-q", "-b", "feat"); sh(up, "git", "commit", "-q", "--allow-empty", "-m", "f")
+        sh(up, "git", "checkout", "-q", "main")
+        work = tempfile.mkdtemp(prefix="crucible-clone-")
+        sh(work, "git", "clone", "-q", up, "c")
+        c = os.path.join(work, "c")
+        sh(c, "git", "remote", "set-head", "origin", "feat")
+        self.assertEqual(U.default_base(c), "origin/feat")
+        self.assertEqual(U.default_base(c, verify=True), "origin/main")
+        self.assertEqual(U.remote_default(c, "origin"), "main")
+        # the remote's real default isn't fetched: fail rather than diff against the wrong branch
+        sh(c, "git", "update-ref", "-d", "refs/remotes/origin/main")
+        with self.assertRaises(U.Failed):
+            U.default_base(c, verify=True)
+        # offline: the local symref is all there is, so it stands
+        sh(c, "git", "remote", "set-url", "origin", os.path.join(work, "gone"))
+        self.assertIsNone(U.remote_default(c, "origin"))
+        self.assertEqual(U.default_base(c, verify=True), "origin/feat")
+
+    def test_default_base_dangling_origin_head(self):
+        # the symref target was pruned: fall through to the usual branch names instead of returning a dead ref
+        up = make_repo({"a.txt": "1\n"})
+        sh(up, "git", "branch", "feat")
+        work = tempfile.mkdtemp(prefix="crucible-clone-")
+        sh(work, "git", "clone", "-q", up, "c")
+        c = os.path.join(work, "c")
+        sh(c, "git", "remote", "set-head", "origin", "feat")
+        sh(c, "git", "update-ref", "-d", "refs/remotes/origin/feat")
+        self.assertEqual(U.default_base(c), "origin/main")
+
     def test_dirty_ignores_untracked(self):
         d = make_repo({"a.txt": "1\n"})
         open(os.path.join(d, "PR_DRAFT.md"), "w").write("x")

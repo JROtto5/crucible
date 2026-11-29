@@ -103,13 +103,36 @@ def project_key(repo):
     return (slug or os.path.basename(os.path.abspath(repo))).replace("/", "__")
 
 
-def default_base(repo):
-    """upstream/<default> > origin/<default> > local main/master/dev. Returns a ref name."""
+def remote_default(repo, remote, timeout=20):
+    """The branch the remote itself calls HEAD right now (`git ls-remote --symref`), or None when it can't be asked
+    (offline, auth prompt, timeout). The local refs/remotes/<r>/HEAD is only what clone or `set-head` last saw."""
+    try:
+        r = subprocess.run(["git", "-C", repo, "ls-remote", "--symref", remote, "HEAD"], capture_output=True,
+                           text=True, timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", r.stdout, re.M) if r.returncode == 0 else None
+    return m.group(1) if m else None
+
+
+def default_base(repo, verify=False):
+    """upstream/<default> > origin/<default> > local main/master/dev. Returns a ref name.
+    A <remote>/HEAD symref whose target is gone locally is skipped. verify=True also asks the remote for its real
+    default, since a symref left on a deleted feature branch still resolves until a prune and silently widens the
+    diff to every commit since that branch forked: it switches to the real default when that is fetched, and fails
+    when it isn't."""
     remotes = git(repo, "remote", check=False).split()
     for r in [x for x in ("upstream", "origin") if x in remotes]:
         head = git(repo, "symbolic-ref", "--quiet", f"refs/remotes/{r}/HEAD", check=False)
-        if head:
-            return head.replace("refs/remotes/", "")
+        if head and ref_exists(repo, head):
+            ref = head.replace("refs/remotes/", "")
+            real = remote_default(repo, r) if verify else None
+            if not real or ref == f"{r}/{real}":
+                return ref
+            if ref_exists(repo, f"refs/remotes/{r}/{real}"):
+                return f"{r}/{real}"
+            raise Failed(f"{r}/HEAD points at {ref} but {r}'s default branch is {real}, which isn't fetched; "
+                         f"run `git fetch {r} && git remote set-head {r} -a`, or pass --base")
         for b in ("main", "master", "dev", "develop", "next"):
             if ref_exists(repo, f"{r}/{b}"):
                 return f"{r}/{b}"

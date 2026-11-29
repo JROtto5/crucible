@@ -2451,7 +2451,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         raise Failed("working tree has uncommitted changes to tracked files; commit or stash them so the verdict matches HEAD")
     exclude_locally(repo)
     sha = git(repo, "rev-parse", "HEAD")
-    base_ref = base_ref or default_base(repo)
+    base_ref = base_ref or default_base(repo, verify=not offline)
     base = git(repo, "merge-base", base_ref, "HEAD")
     log(f"crucible: {project.replace('__', '/')} HEAD {sha[:10]} vs {base_ref} (merge-base {base[:10]})")
     d = review_dir(project, sha)
