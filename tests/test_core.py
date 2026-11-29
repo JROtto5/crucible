@@ -1822,6 +1822,8 @@ class TestRealUseBugs(unittest.TestCase):
         fx = "Fixes #12: the parser crashed on empty input, so it now returns early."
         self.assertEqual(S.keep_required_lines(fx, "Related to #12: the parser no longer crashes on empty input.")[1], [fx])
         self.assertEqual(S.keep_required_lines(fx, "Fixes #12. The parser returned early on empty input.")[1], [])
+        # cut down to a bare link (review71 CR-e5460416): the sentence goes back in the link's place
+        self.assertEqual(S.keep_required_lines(fx + "\n\nTested.", "Fixes #12\n\nTested."), (fx + "\n\nTested.", [fx]))
 
     def test_d_polished_draft_is_not_judged_implicitly(self):
         with tempfile.TemporaryDirectory() as d:
