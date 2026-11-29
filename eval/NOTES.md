@@ -2520,3 +2520,14 @@ a wording change goes on the queue as a stored-claim A/B. It is not built this s
 **Limits:** this tests the audit only. The batched verifier, with its own doubt list, might not drop the claim in the
 first place, and stored runs can't show that. The stored evidence was written under the old rule, which needed no
 counter-evidence.
+
+**Result, the audit as built** (2 fresh rounds, $0.63, Opus): yes-rows restored **2/3** in each round; right drops
+restored **16/33** in each (the same 18 rows both times). **Not covered.** Row 26, the third bvh round, stood: its
+stored evidence cites `WEBGPU_API.md:78-79` ("This API is unstable", written under another section) and a 0.9.15
+CHANGELOG precedent. The audit read a cited doc line as "directly shows the claim is false". Its own doubt list has
+"intended, with no code shown", and here a line was shown.
+
+**Candidate wording, measured before any build.** `--variant` adds one sentence to the audit's doubt list, for this
+replay only: an intent, sign-off or permission inferred rather than shown for this code (an "unstable API" note from
+another section, a past precedent, no maintainer objection) is a doubt. **Bar, fixed before its run:** in each of 2
+rounds, all 3 yes-rows restored, and right drops restored ≤ 16 and no more than the base run's (no new false keeps).

@@ -16,6 +16,9 @@ yes-rows are restored AND at most 16 of the 33 right drops are (an audit that re
 by restoring everything). Covered: no verifier wording change. Not covered: the wording change goes on the queue, to be
 A/B'd on stored claims as the 11-23 entry says.
 
+--variant adds VARIANT_TEXT to the audit prompt for this run only. Its bar, also fixed before its run (2026-11-29):
+in every round all 3 yes-rows restored AND right drops restored <= 16 and <= the base run's count (no new false keeps).
+
 --dry prints the rows and the cited/uncited split without any model call. Reads ~/.crucible/reviews (CRUCIBLE_HOME).
 """
 import csv, glob, json, os, re, sys, tempfile
@@ -31,6 +34,11 @@ RX = re.compile(r"(there is precedent|precedent|could not (check|verify|confirm)
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROUNDS = int(sys.argv[sys.argv.index("--rounds") + 1]) if "--rounds" in sys.argv else 2
 DRY = "--dry" in sys.argv
+VARIANT = "--variant" in sys.argv
+# --variant: one candidate sentence added to the audit's doubt list (not in review.py; measured here first)
+VARIANT_TEXT = ('An intent, a sign-off or a permission is a doubt too when it is inferred rather than shown for this '
+                'code: an "unstable API" or "subject to change" note written for another section, a past breaking '
+                'change or a precedent elsewhere, or the absence of a maintainer objection. ')
 MAX_RIGHT_RESTORED = 16
 
 
@@ -66,7 +74,16 @@ def load():
     return items
 
 
+def variant_prompt(items, _orig=review.drop_audit_prompt):
+    text = _orig(items)
+    anchor = "restore = false when the cited code"
+    assert anchor in text, "drop_audit_prompt changed; update the variant's anchor"
+    return text.replace(anchor, VARIANT_TEXT + anchor, 1)
+
+
 def main():
+    if VARIANT:
+        review.drop_audit_prompt = variant_prompt
     items = load()
     yes = [i for i, (r, _, _) in enumerate(items) if r["assumed_intent"] == "yes"]
     cited = sum(v["disproof"] == "line" for _, _, v in items)
@@ -96,7 +113,7 @@ def main():
                   f" (cited {sum(items[i][2]['disproof'] == 'line' for i in restored if i not in yes)}), "
                   f"{'covered' if ok else 'not covered'}; spent so far ${budget.spent:.2f}")
             print("  restored:", " ".join(items[i][0]["n"] for i in sorted(restored)))
-    print(f"VERDICT: {'covered' if verdict_all else 'not covered'} in {ROUNDS} round(s), ${budget.spent:.2f}, model {model}")
+    print(f"VERDICT{' (variant)' if VARIANT else ''}: {'covered' if verdict_all else 'not covered'} in {ROUNDS} round(s), ${budget.spent:.2f}, model {model}")
 
 
 if __name__ == "__main__":
