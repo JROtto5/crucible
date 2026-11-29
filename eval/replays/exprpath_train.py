@@ -1,4 +1,4 @@
-"""exprpath_train.py <run> : $0 replay of the EXPR_PATH kind bug (eval/NOTES 2026-11-29). EXPR_PATH fullmatches a bare
+"""exprpath_train.py <run> : $0 replay of the EXPR_PATH kind bug (eval/NOTES 2026-11-28). EXPR_PATH fullmatches a bare
 dotted name whose last part is 1-5 word chars (`req.body`, `branch.name`), so expr_sites treats such a quote as a path and
 never sweeps it. For each kept finding of a stored run, expr_sites runs twice on the PR's diff.patch: as shipped, and
 with the EXPR_PATH exclusion off. Every site gained only without it is tagged against the golden items at its file
