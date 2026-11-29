@@ -2355,15 +2355,19 @@ surviving side are callsites.py:169, cli.py:214, readiness.py:33 and :1636, revi
 style.py:21, :57, :59, :130 and :131.
 **Method.** `eval/replays/bound_mutants.py [file:line ...]` (no argument: every bound) copies the repo to a temp dir,
 writes each of `{m,n-1}` `{m,n+1}` `{m+1,n}` `{m-1,n}` (skipping invalid ones) into the line, and runs the full suite
-once per mutant. tests/test_core.py `TestBoundPins` adds one input at the bound and one past it per side, through the
+once per mutant (pytest for the numbers here; the committed script now runs unittest, and both give the same
+verdicts on cli.py:214 and readiness.py:1636). tests/test_core.py `TestBoundPins` adds one input at the bound and one past it per side, through the
 code that uses the regex where it's inline (`_sha_prefix`, `_unfenced`, `_names`, `body_stats`,
 `has_testing_evidence`).
 | | the 12 sites (41 mutants) | all 25 (92 mutants) |
 |---|---|---|
-| killed before (main 833fdfe) | 8 | at least 34 (the 11-28 count, not re-run) |
+| killed before (main 833fdfe) | 8 | 58 |
 | killed after | 35 | **85** (full pass) |
-The 8 "before" kills come from the first 11 sites. That run hit a 10-minute limit before style.py:131, whose 3 mutants
-all survived on 11-27 and only tests were added since, so they count as 0.
+So this change kills 27 more mutants. 13 of 92 is the 11-27 starting point of the audit, and the heading, mentions
+and expression-site pins in between account for 58 − 13 = 45 of the rest. The 8 "before" kills are from the first
+11 sites. That run hit a 10-minute limit before style.py:131, whose 3 mutants all survived on 11-27; only tests were
+added since, so they count as 0. The "before" for the other 13 sites (50 of 51) was run on an export of 833fdfe by
+the self-review's verifier, not by me.
 **The 7 survivors are equivalent on any input the code can get**, so no test can kill them:
 - readiness.py:1636 `>{1,2}` (2): the search is unanchored, so `{1,1}`, `{1,2}` and `{1,3}` give the same result on
   `>`, `>>`, `>>>`, `>x` and `2>x` (checked). The bound decides nothing. It is left as written because it says what is
@@ -2372,5 +2376,6 @@ all survived on 11-27 and only tests were added since, so they count as 0.
 - review.py:1277 NAME_RX lower side: `_names` drops names under 6 characters after the match.
 - style.py:130, :131 (RESULT_RX) and review.py:2097 (ABSENCE_RX) lower sides: there is a `\b` on each side of the gap,
   between two words, so the gap is never 0.
-**Reading.** No behaviour changed and none was found wrong. 606 tests pass, ruff is clean. This closes COMMITMENTS
-line 658, from 11-27. Re-run `bound_mutants.py` after adding any new `{m,n}`.
+**Reading.** No behaviour changed and none was found wrong. 606 tests pass, ruff is clean. This finishes the 11-27 `{m,n}` inventory's
+"missing tests" step. Re-run `bound_mutants.py` after adding any new `{m,n}`. It runs `unittest discover`, as CI does,
+and counts a mutant whose suite passes 300 s as killed.
