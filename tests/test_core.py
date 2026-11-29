@@ -4972,7 +4972,9 @@ class TestAIAttribution(unittest.TestCase):
                      "I am a claude-opus-5-5 agent working through the contributor's account.",
                      # review78 CR-96dd489f: each allowed model-name suffix
                      "I am a Claude-Code agent.", "I am a Claude-Sonnet assistant.", "I am a Claude-Haiku bot.",
-                     "I am a Claude-Fable agent."):
+                     "I am a Claude-Fable agent.",
+                     # known over-match, accepted (style.py): a model-named self-description; only restores the author's line
+                     "I am a Claude-Code maintainer of the bot."):
             self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):
