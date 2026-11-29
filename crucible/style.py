@@ -50,17 +50,17 @@ def strip_new_attribution(original, rewritten):
 # an `Agent-Model:` trailer; others `Assisted-by:`). Must match those and ATTRIBUTION_RX lines; must not match
 # "Co-authored-by: Jane", "the agent pool", "I am adding a test", nor prose about an AI feature or tool that says
 # nothing about how the PR was written: "Add AI-assisted code completion", "Test vectors generated with OpenAI
-# tiktoken.", "I'm an AI/ML engineer at X"; but "I am a Claude-based agent" and a bare "I am an AI." are
+# tiktoken.", "I'm an AI/ML engineer at X", "I am an AI-safety researcher ... model"; but "I am a Claude-based agent" and a bare "I am an AI." are
 # disclosures (tests: TestAIAttribution, DRG-202). So the "AI-assisted" and
 # "written with <tool>" forms count only at the start of the line, after at most "This PR/change ... was".
-_SELF_LEAD = r"^\s*(?:[-*]\s*)?(?:(?:this|the)\s+(?:pr|pull\s+request|change|patch|commit|code|fix|description)\s+(?:was|is|has\s+been)\s+)?(?:partly\s+|partially\s+)?"
+_SELF_LEAD = r"^\s*(?:[-*]\s*)?(?:(?:ai\s+)?disclosure\s*:\s*)?(?:(?:this|the)\s+(?:pr|pull\s+request|change|patch|commit|code|fix|description)\s+(?:was|is|has\s+been)\s+)?(?:partly\s+|partially\s+)?"
 DISCLOSURE_RX = re.compile(
     r"^\s*(?:[-*]\s*)?(?:assisted|generated|co-authored|written|authored|helped)-by\s*:[^\n]*" + AI_TOOLS
     + r"|^\s*(?:[-*]\s*)?(?:agent|ai)[- ]model\s*:"
-    r"|\bi(?:\s+am|'m)\s+an?\s+(?:[^.\n]|\.(?=\d)){0,40}?\b(?:ai|llm|" + AI_TOOLS + r")\b(?!/)(?:[^.\n]|\.(?=\d)){0,40}?\b(?:agent|assistant|bot|model)\b"
+    r"|\bi(?:\s+am|'m)\s+an?\s+(?:[^.\n]|\.(?=\d)){0,40}?\b(?:ai|llm|" + AI_TOOLS + r")\b(?![/-](?!(?:based|powered|driven)\b))(?:[^.\n]|\.(?=\d)){0,40}?\b(?:agent|assistant|bot|model)\b"
     r"|\bi(?:\s+am|'m)\s+an?\s+(?:ai|llm)\b(?=\s*(?:[.,;:(!]|$))"
     + r"|" + _SELF_LEAD + r"ai[- ]assist(?:ed|ance)\b(?=\s*(?:[:(.,;]|$|(?:was|were|is)\s+used\b|by\b|with\b|from\b))"
-    + r"|" + _SELF_LEAD + r"(?:written|generated|made|created|prepared|developed)\s+(?:with|by|using)\s+(?:the\s+help\s+of\s+)?(?:an?\s+)?(?:ai|llm|"
+    + r"|" + _SELF_LEAD + r"(?:written|generated|made|created|prepared|developed|produced)\s+(?:with|by|using)\s+(?:the\s+help\s+of\s+)?(?:an?\s+)?(?:ai|llm|"
     + AI_TOOLS + r")(?![a-z0-9])", re.I)
 
 
@@ -69,23 +69,18 @@ def _is_disclosure(line):
     return len(line.strip()) <= 200 and bool(DISCLOSURE_RX.search(line) or ATTRIBUTION_RX.search(line))
 
 
-# Words a reworded disclosure may use without carrying another fact ("This PR was written by a Claude agent acting
-# via the contributor's account"); anything else in the line (a test name, a result) means the rewrite merged facts.
-_DISCLOSURE_WORDS = set("""this the a an pr pull request change patch commit code fix description was is has been were
-    written generated made created prepared developed authored assisted assistance helped help of with by using used
-    partly partially i i'm am me my we our agent ai llm assistant bot model acting via through on behalf for working
-    contributor contributor's account and claude chatgpt gpt openai copilot cursor gemini codex devin aider windsurf
-    codeium anthropic opus sonnet haiku fable""".split())
-
-
 def _words(line):
     return set(re.findall(r"[a-z0-9']+", line.lower()))
 
 
-def _extra_facts(line, disclosure):
-    """Words of `line` that are neither in the author's `disclosure` nor disclosure vocabulary (version numbers
-    included), i.e. facts a rewrite merged into the reworded line."""
-    return {w for w in _words(line) - _words(disclosure) if w not in _DISCLOSURE_WORDS and not re.fullmatch(r"[\d.]+", w)}
+_FUNCTION_WORDS = set("""a an the this that these it its is was are were be been has have had of in on at to for from
+    with by via and or but not no as so if pr i we my our""".split())
+
+
+def _merged_facts(line, disclosure, others):
+    """Words of `line` beyond the author's `disclosure` that come from the author's other lines (`others`, a word
+    set), i.e. facts the rewrite merged into the reworded line. A pure reword uses new words of its own."""
+    return (_words(line) - _words(disclosure) - _FUNCTION_WORDS) & others
 
 
 def keep_disclosure_lines(original, rewritten):
@@ -100,11 +95,12 @@ def keep_disclosure_lines(original, rewritten):
     if not missing:
         return rewritten, []
     orig_keys = {key(l) for l in original.split("\n")}
+    others = set().union(*(_words(l) for l in original.split("\n") if l.strip() and not _is_disclosure(l)))
     lines, rest = rewritten.strip("\n").split("\n"), []
     for m in missing:
-        # Overwrite only a line that is the reworded disclosure and nothing else (no fact words beyond it), nearest
-        # match first; a line the rewrite merged other facts into stays, and the author's goes back beside it.
-        cand = {i: (len(_extra_facts(l, m)), len(_words(l) - _words(m))) for i, l in enumerate(lines)
+        # Overwrite only a line that is the reworded disclosure and nothing else (none of the author's other facts
+        # merged in), nearest match first; a merged line stays, and the author's goes back beside it.
+        cand = {i: (len(_merged_facts(l, m, others)), len(_words(l) - _words(m))) for i, l in enumerate(lines)
                 if l.strip() and _is_disclosure(l) and key(l) not in orig_keys}
         i = min((i for i in cand if cand[i][0] == 0), key=lambda i: (cand[i][1], i), default=None)
         if i is None:

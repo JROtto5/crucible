@@ -4956,12 +4956,14 @@ class TestAIAttribution(unittest.TestCase):
                      # review73: prose about an AI feature or tool, not about how the PR was written
                      "Add AI-assisted code completion to the editor.", "Test vectors generated with OpenAI tiktoken.",
                      "I'm an AI/ML engineer at X; this fixes our loader.", "Fix x, with AI-assisted completion now cached.",
-                     "AI-assisted code completion is now cached."):
+                     "AI-assisted code completion is now cached.",
+                     "I am an AI-safety researcher working on the model loader.", "I'm an AI-first founder; this fixes the bot."):
             self.assertFalse(S._is_disclosure(line), line)
         for line in ("AI-assisted: yes", "This PR was AI-assisted.", "AI assistance was used for the tests.",
                      "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code.",
                      # review74: hyphenated self-descriptions and the bare form
-                     "I am a Claude-based coding agent.", "I am an AI-powered agent.", "I am an AI."):
+                     "I am a Claude-based coding agent.", "I am an AI-powered agent.", "I am an AI.",
+                     "Disclosure: this PR was produced by Claude."):
             self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):
@@ -4984,7 +4986,9 @@ class TestAIAttribution(unittest.TestCase):
                                         ["Written by a Claude agent."]))
         # review74: a longer pure reword (no fact beyond the disclosure) is still replaced, so there is one disclosure
         agent = "I am a Claude (Opus 5.5) agent working through the contributor's account."
-        for reword in ("This PR was written by a Claude agent.", "I'm an AI agent acting via the contributor's account."):
+        for reword in ("This PR was written by a Claude agent.", "I'm an AI agent acting via the contributor's account.",
+                       "Written by a Claude-based agent operating in the contributor's name.",
+                       "Disclosure: this PR was produced by Claude via the contributor's GitHub account."):
             self.assertEqual(S.keep_disclosure_lines(f"{agent}\n\nFix x.", f"{reword}\n\nFix x, tidier."),
                              (f"{agent}\n\nFix x, tidier.", [agent]), reword)
         # each missing line replaces the reworded line closest to it, not the first disclosure-shaped one
