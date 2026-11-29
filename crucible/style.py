@@ -51,14 +51,14 @@ def strip_new_attribution(original, rewritten):
 # "Co-authored-by: Jane", "the agent pool", "I am adding a test", nor prose about an AI feature or tool that says
 # nothing about how the PR was written: "Add AI-assisted code completion", "Test vectors generated with OpenAI
 # tiktoken.", "I'm an AI/ML engineer at X", "I am an AI-safety researcher ... model"; but "I am a Claude-based agent", "I am a Claude-4 agent" (a
-# named tool may take a version suffix; only bare ai/llm drop hyphenated compounds) and a bare "I am an AI." are
+# named tool may take a version or model-name suffix, not other compounds such as "Gemini-API maintainer") and a bare "I am an AI." are
 # disclosures (tests: TestAIAttribution, DRG-202). So the "AI-assisted" and
 # "written with <tool>" forms count only at the start of the line, after at most "This PR/change ... was".
 _SELF_LEAD = r"^\s*(?:[-*]\s*)?(?:(?:ai\s+)?disclosure\s*:\s*)?(?:(?:this|the)\s+(?:pr|pull\s+request|change|patch|commit|code|fix|description)\s+(?:was|is|has\s+been)\s+)?(?:partly\s+|partially\s+)?"
 DISCLOSURE_RX = re.compile(
     r"^\s*(?:[-*]\s*)?(?:assisted|generated|co-authored|written|authored|helped)-by\s*:[^\n]*" + AI_TOOLS
     + r"|^\s*(?:[-*]\s*)?(?:agent|ai)[- ]model\s*:"
-    r"|\bi(?:\s+am|'m)\s+an?\s+(?:[^.\n]|\.(?=\d)){0,40}?\b(?:(?:ai|llm)\b(?![/-](?!(?:based|powered|driven)\b))|" + AI_TOOLS + r"\b)(?:[^.\n]|\.(?=\d)){0,40}?\b(?:agent|assistant|bot|model)\b"
+    r"|\bi(?:\s+am|'m)\s+an?\s+(?:[^.\n]|\.(?=\d)){0,40}?\b(?:(?:ai|llm)\b(?![/-](?!(?:based|powered|driven)\b))|" + AI_TOOLS + r"\b(?![/-](?!(?:based|powered|driven|opus|sonnet|haiku|fable|code)\b|\d)))(?:[^.\n]|\.(?=\d)){0,40}?\b(?:agent|assistant|bot|model)\b"
     r"|\bi(?:\s+am|'m)\s+an?\s+(?:ai|llm)\b(?=\s*(?:[.,;:(!]|$))"
     + r"|" + _SELF_LEAD + r"ai[- ]assist(?:ed|ance)\b(?=\s*(?:[:(.,;]|$|(?:was|were|is)\s+used\b|by\b|with\b|from\b))"
     + r"|" + _SELF_LEAD + r"(?:written|generated|made|created|prepared|developed|produced)\s+(?:with|by|using)\s+(?:the\s+help\s+of\s+)?(?:an?\s+)?(?:ai|llm|"

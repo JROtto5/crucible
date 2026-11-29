@@ -4957,7 +4957,10 @@ class TestAIAttribution(unittest.TestCase):
                      "Add AI-assisted code completion to the editor.", "Test vectors generated with OpenAI tiktoken.",
                      "I'm an AI/ML engineer at X; this fixes our loader.", "Fix x, with AI-assisted completion now cached.",
                      "AI-assisted code completion is now cached.",
-                     "I am an AI-safety researcher working on the model loader.", "I'm an AI-first founder; this fixes the bot."):
+                     "I am an AI-safety researcher working on the model loader.", "I'm an AI-first founder; this fixes the bot.",
+                     # review77 CR-602cf956: a tool-name compound is prose, only a version/model suffix is not
+                     "I am a Gemini-API maintainer; this fixes the model loader.", "I am a Cursor-IDE user; fix the bot.",
+                     "I am an OpenAI-API user and the model fails"):
             self.assertFalse(S._is_disclosure(line), line)
         for line in ("AI-assisted: yes", "This PR was AI-assisted.", "AI assistance was used for the tests.",
                      "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code.",
