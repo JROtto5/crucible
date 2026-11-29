@@ -1871,6 +1871,15 @@ class TestIncremental(unittest.TestCase):
         self.assertEqual([f["title"] for f in touched], ["off by one"])
         self.assertEqual({f["title"]: f["line"] for f in carried}, {"lastN(0)": 5, "far below": 42})
         self.assertTrue(all(f["carried_from"] == "f" * 10 for f in carried))
+        # an edited draft: a finding on it is re-verified under either label; one on the code still carries
+        prev2 = [{"source": "review", "file": "/t/body.md", "line": 3, "title": "stale figure", "draft_changed": True},
+                 {"source": "review", "file": "b.js", "line": 5, "title": "lastN(0)"}]
+        carried, touched = V.split_prev(prev2, {}, {}, "f" * 40, draft_files={"PR_DRAFT.md", "/t/body.md"})
+        self.assertEqual([(f["title"], f["line"], f["draft_changed"]) for f in touched], [("stale figure", 3, True)])
+        self.assertEqual([f["title"] for f in carried], ["lastN(0)"])
+        # unedited (no draft_files): it carries, and an earlier round's draft_changed doesn't ride along
+        carried, _ = V.split_prev(prev2, {}, {}, "f" * 40)
+        self.assertNotIn("draft_changed", carried[0])
 
     def test_absence_finding_reverified_when_its_anchor_changes(self):
         # ROADMAP item 1 (BLAZE exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
@@ -3158,6 +3167,71 @@ class TestRunReviewAmended(unittest.TestCase):
             self.assertIn("the whole PR (ffffffffff..HEAD)", text)
             self.assertIn("+2", text)
 
+
+    def test_edited_draft_reverifies_its_findings_in_an_incremental_round(self):
+        # self-review review83: the draft is untracked, so no git range touches it; an edited draft used to keep the
+        # old round's verdict (CR-03066f09 quoted figures the draft no longer had). Unedited, it still carries.
+        with tempfile.TemporaryDirectory() as d:
+            repo, home, draft = os.path.join(d, "r"), os.path.join(d, "home"), os.path.join(d, "body.md")
+            os.makedirs(repo)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            w = lambda p, t: open(p, "w").write(t)
+            g("init", "-q", "-b", "main"); w(os.path.join(repo, "a.js"), "export const a = 1;\n")
+            g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+            w(os.path.join(repo, "a.js"), "export const a = 2;\n"); g("commit", "-qam", "a is 2")
+            w(draft, "Sets a to 2. Costs $0.63.\n")
+            label = V.draft_label(repo, draft)
+            verified = []
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+                if "findings" in schema["properties"]:
+                    found = [{"severity": "medium", "file": label, "line": 1, "title": "Draft quotes a stale cost",
+                              "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
+                              "wrong_if": "the cost is current", "fix": "f"}] if "$0.63" in prompt else []
+                    return {"summary": "s", "findings": found}, 0.01
+                if "Draft quotes a stale cost" in prompt:
+                    verified.append(prompt)
+                return {"keep": True, "severity": "medium", "method": "read", "actions": "read", "evidence": "seen",
+                        "confidence": "high"}, 0.001
+
+            olds = (V.HOME, U.HOME, V.claude, os.environ.get("CRUCIBLE_CACHE"))
+            V.HOME = U.HOME = home
+            os.environ["CRUCIBLE_CACHE"] = os.path.join(home, "cache")
+            V.claude = fake
+            run = lambda: U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
+                                                                no_tiers=True, draft=draft, log=lambda *_: None),
+                                                   "review.json"))
+            try:
+                r1 = run()
+                self.assertEqual(r1["status"], "done", r1.get("reason"))
+                self.assertEqual(len(verified), 1)
+                # round 2: a new commit and an edited draft: the draft finding is verified again, not carried
+                w(os.path.join(repo, "a.js"), "export const a = 3;\n"); g("commit", "-qam", "a is 3")
+                w(draft, "Sets a to 3. Costs $0.57 (was $0.63).\n")
+                verified.clear()
+                r2 = run()
+                self.assertEqual(r2["status"], "done", r2.get("reason"))
+                self.assertEqual((r2.get("incremental") or {}).get("from"), r1["sha"])
+                f2 = next(f for f in r2["findings"] if f["title"] == "Draft quotes a stale cost")
+                self.assertTrue(f2.get("draft_changed"))
+                self.assertNotIn("carried_from", f2)
+                self.assertEqual(len(verified), 1)
+                self.assertIn("Costs $0.57", verified[0])                  # it read the draft as it is now
+                # round 3: a new commit, the draft untouched: carried as before
+                w(os.path.join(repo, "a.js"), "export const a = 4;\n"); g("commit", "-qam", "a is 4")
+                verified.clear()
+                r3 = run()
+                f3 = next(f for f in r3["findings"] if f["title"] == "Draft quotes a stale cost")
+                self.assertEqual((f3.get("carried_from"), f3.get("draft_changed")), (r2["sha"][:10], None))
+                self.assertEqual(verified, [])
+            finally:
+                V.HOME, U.HOME, V.claude = olds[:3]
+                if olds[3] is None:
+                    os.environ.pop("CRUCIBLE_CACHE", None)
+                else:
+                    os.environ["CRUCIBLE_CACHE"] = olds[3]
 
     def test_amend_is_incremental(self):
         with tempfile.TemporaryDirectory() as d:

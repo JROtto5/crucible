@@ -2126,18 +2126,24 @@ def anchor_hits(anchor, changed, known):
     return sorted(hits)
 
 
-def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None):
+def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None, draft_files=()):
     """Split a previous review's model findings into (carried, touched). A finding is carried, with its line mapped
     forward, when its cited region wasn't touched since prev_sha; otherwise it must be verified again. An absence
     finding ("no test for X") is also verified again when its anchor changed (see anchor_hits; `changed` = the files
     changed since prev_sha, `known` = the files at HEAD); it is marked with `anchor_changed`.
+    `draft_files`: the labels the PR draft went by, given only when its submitted text changed since prev_sha. A
+    finding on the draft is then verified again (`draft_changed`): the draft is untracked, so no git range ever
+    touches it, and before this an edited draft kept the old round's verdict on text it no longer has.
     Scanner and style findings are recomputed every time, so they are neither carried nor re-verified."""
     carried, touched = [], []
-    changed, known = set(changed), set(known or ())
+    changed, known, draft_files = set(changed), set(known or ()), set(draft_files)
     for f in findings:
         if f.get("source") != "review":
             continue
-        f = {k: v for k, v in f.items() if k != "anchor_changed"}     # an earlier round's, not this one's
+        f = {k: v for k, v in f.items() if k not in ("anchor_changed", "draft_changed")}   # an earlier round's
+        if f["file"] in draft_files:                   # lines can't be mapped across an edit git never saw
+            touched.append(dict(new_code(f), reverified_from=prev_sha[:10], draft_changed=True))
+            continue
         rs = ranges.get(f["file"], [])
         if rs and diff_mod.region_touched(rs, f["line"]):
             touched.append(dict(new_code(f), reverified_from=prev_sha[:10]))
@@ -2563,7 +2569,12 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             # -z: without it git C-quotes non-ASCII paths, which then match no anchor
             changed = [p for p in git(repo, "diff", "--name-only", "-z", f"{prev_sha}..HEAD").split("\0") if p] if delta else []
             known = [p for p in git(repo, "ls-files", "-z").split("\0") if p]
-            carried, reverify = split_prev(prev_rev.get("findings", []), ranges, hunks, prev_sha, changed, known)
+            # an edited draft re-verifies the findings on it, under the label it had then and has now
+            old_in = prev_rev.get("inputs") or {}
+            dfiles_moved = ({dlabel, draft_label(repo, old_in.get("draft"))} - {None}
+                            if draft_path and old_in.get("draft_sha") != inputs.get("draft_sha") else ())
+            carried, reverify = split_prev(prev_rev.get("findings", []), ranges, hunks, prev_sha, changed, known,
+                                           dfiles_moved)
             carried_dropped, _ = split_prev(prev_rev.get("dropped", []), ranges, hunks, prev_sha)
             prior_dropped = later_touched(prev_rev.get("dropped", []), ranges, changed)
             digested = catalog.digest_files(dfiles, lambda p: git_blob(repo, prev_sha, p), lambda p: git_blob(repo, sha, p))
