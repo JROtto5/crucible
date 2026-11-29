@@ -10257,5 +10257,57 @@ class TestVerifyBatch(unittest.TestCase):
         self.assertIsNone(V.stale_inputs(done(on), dict(on)))
 
 
+class TestBoundPins(unittest.TestCase):
+    """Each bounded quantifier {m,n} that no other test held: an input at the bound and one past it, through the code
+    that uses it, so moving a bound by one fails a test (eval/replays/bound_mutants.py runs those mutants). Left out,
+    as equivalent on any input the code can get: readiness._ci_writers' `>{1,2}` (an unanchored search finds `>` or
+    `>>` inside `>>>` either way), callsites' `\\.{0,3}` upper side (a JS rest is three dots), NAME_RX's lower side
+    (_names drops names under 6 characters), and the lower sides of RESULT_RX's two gaps and ABSENCE_RX's gap (a \\b
+    on each side needs a gap of 1). With those 7 left, 85 of the 92 one-step mutants are killed (eval/NOTES 11-29)."""
+
+    def test_sha_prefix_takes_a_full_40_hex_sha(self):
+        from crucible import cli
+        self.assertEqual(cli._sha_prefix("A" * 40), "a" * 40)
+
+    def test_a_fence_indented_three_spaces_is_a_fence_four_is_not(self):
+        self.assertEqual(R._unfenced(["   ```", "code", "   ```", "after"]), [3])
+        self.assertEqual(R._unfenced(["    ```", "x"]), [0, 1])          # 4 spaces: indented code, not a fence
+
+    def test_names_six_to_sixty_one_characters(self):
+        long = "a_" + "b" * 59                                              # 61 characters
+        self.assertEqual(V._names({"title": f"`get_id` and `{long}` and `{long}c`"}), {"get_id", long})
+
+    def test_text_ref_extension_of_one_to_ten_characters(self):
+        g = lambda s: (m := V.TEXT_REF_RX.search(s)) and m.group(1)
+        self.assertEqual(g("see main.c:12"), "main.c")
+        self.assertEqual(g("see app.properties:3"), "app.properties")
+        self.assertIsNone(g("see app.propertiesx:3"))
+
+    def test_tally_allows_zero_to_two_words_before_findings(self):
+        t = lambda s: bool(V._TALLY_RX.search(s))
+        self.assertTrue(t("There are no findings."))
+        self.assertTrue(t("No real blocking findings."))
+        self.assertFalse(t("No real new blocking findings."))
+
+    def test_issue_ref_gap_of_zero_to_twenty_characters(self):
+        forms = S.body_stats(["Fixes#12", "Fixes " + "x" * 18 + " #12", "Fixes " + "x" * 19 + " #12"])["issue_ref_forms"]
+        self.assertEqual(sorted(forms), ["fixes xxxxxxxxxxxxxxxxxx #N", "fixes#N"])
+
+    def test_notes_section_heading_levels_one_to_six(self):
+        m = lambda s: bool(S._NOTES_SECTION_RX.match(s))
+        self.assertEqual([m(s) for s in ("# Notes", "###### Notes", "####### Notes", " Notes")], [True, True, False, False])
+
+    def test_bold_lead_label_of_one_to_forty_characters(self):
+        m = lambda s: bool(S._BOLD_LEAD_RX.match(s))
+        self.assertEqual([m(f"**{x}** text") for x in ("A", "a" * 40, "a" * 41, "")], [True, True, False, False])
+
+    def test_result_in_prose_gaps_sixty_and_thirty(self):
+        ev = S.has_testing_evidence
+        self.assertTrue(ev("On main " + "x" * 58 + " fails"))              # 60 characters between main and fails
+        self.assertFalse(ev("On main " + "x" * 59 + " fails"))
+        self.assertTrue(ev("It fails " + "x" * 28 + " on main"))            # 30 between fails and on
+        self.assertFalse(ev("It fails " + "x" * 29 + " on main"))
+
+
 if __name__ == "__main__":
     unittest.main()

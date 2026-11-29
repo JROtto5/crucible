@@ -2346,3 +2346,31 @@ not load. Wall time follows the model work a review does (cost as its proxy), no
 for crucible should be made per review against its cost or calls, never per day. Falsifier: a day with flat median
 cost whose median wall time doubles (provider latency, not crucible's work). Re-run on any speed
 change (LENS SPEED item).
+
+### 2026-11-29 · every `{m,n}` bound in crucible/*.py held by a test, or named equivalent ($0, tests only)
+
+**Question.** The 11-27 inventory found 25 bounded quantifiers in crucible/*.py with 13 of their 92 one-step mutants
+killed. Since then the heading, mentions, expression-site and ABSENCE_RX bounds got tests. The 12 left with a
+surviving side are callsites.py:169, cli.py:214, readiness.py:33 and :1636, review.py:1277, :1393 and :3148, and
+style.py:21, :57, :59, :130 and :131.
+**Method.** `eval/replays/bound_mutants.py [file:line ...]` (no argument: every bound) copies the repo to a temp dir,
+writes each of `{m,n-1}` `{m,n+1}` `{m+1,n}` `{m-1,n}` (skipping invalid ones) into the line, and runs the full suite
+once per mutant. tests/test_core.py `TestBoundPins` adds one input at the bound and one past it per side, through the
+code that uses the regex where it's inline (`_sha_prefix`, `_unfenced`, `_names`, `body_stats`,
+`has_testing_evidence`).
+| | the 12 sites (41 mutants) | all 25 (92 mutants) |
+|---|---|---|
+| killed before (main 833fdfe) | 8 | at least 34 (the 11-28 count, not re-run) |
+| killed after | 35 | **85** (full pass) |
+The 8 "before" kills come from the first 11 sites. That run hit a 10-minute limit before style.py:131, whose 3 mutants
+all survived on 11-27 and only tests were added since, so they count as 0.
+**The 7 survivors are equivalent on any input the code can get**, so no test can kill them:
+- readiness.py:1636 `>{1,2}` (2): the search is unanchored, so `{1,1}`, `{1,2}` and `{1,3}` give the same result on
+  `>`, `>>`, `>>>`, `>x` and `2>x` (checked). The bound decides nothing. It is left as written because it says what is
+  meant.
+- callsites.py:169 `\.{0,3}` upper side: a JS rest has three dots, and four dots isn't valid syntax.
+- review.py:1277 NAME_RX lower side: `_names` drops names under 6 characters after the match.
+- style.py:130, :131 (RESULT_RX) and review.py:2097 (ABSENCE_RX) lower sides: there is a `\b` on each side of the gap,
+  between two words, so the gap is never 0.
+**Reading.** No behaviour changed and none was found wrong. 606 tests pass, ruff is clean. This closes COMMITMENTS
+line 658, from 11-27. Re-run `bound_mutants.py` after adding any new `{m,n}`.
