@@ -4963,7 +4963,10 @@ class TestAIAttribution(unittest.TestCase):
                      "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code.",
                      # review74: hyphenated self-descriptions and the bare form
                      "I am a Claude-based coding agent.", "I am an AI-powered agent.", "I am an AI.",
-                     "Disclosure: this PR was produced by Claude."):
+                     "Disclosure: this PR was produced by Claude.",
+                     # review76 CR-ab9a082d: a named tool keeps its version/model suffix
+                     "I am a Claude-4 agent.", "I am a Claude-Opus agent.",
+                     "I am a claude-opus-5-5 agent working through the contributor's account."):
             self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):
