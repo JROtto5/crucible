@@ -2567,3 +2567,28 @@ is a clean finding about wording. The reading that holds in every run, all four 
 right drops (about half)**, plus 7 more kept by the gate. Every one ships as a disputed finding. The caveats
 above (worst-case set picked by the audit's own doubt vocabulary, evidence written under the old rule) still apply, as
 do the instructions for the arm's ReviewBench stage. Total spent on this entry: $2.42 in replays.
+
+**Final method and result (self-review review82; the two tables of figures above are superseded).** Two more parts of
+the arm are now modelled. (1) Claims about the PR description (file `PR_DRAFT.md`: rows 1 2 3 29 33) keep the
+per-claim verifier in the arm (`review.py`, the `batched` split) and never reach the audit, so they are left out.
+(2) `--variant` now takes the base run's counts (`--base-right A,B`) and applies its "≤ base" clause in the script.
+Fixed cap: it stays 16 in absolute terms, which is looser now. Over the 23 right drops audited it is 70%, against the
+48% it was fixed at. The script prints the proportional cap (11) beside it. 26 drops audited, 5 kept by the gate (all
+right drops: rows 6 15 20 21 35).
+
+| audit as built (default method) | yes kept | right restored (of 23) | verdict | $ |
+|---|---|---|---|---|
+| round 1 | 3/3 | 10 | covered | |
+| round 2 | 3/3 | 11 | covered (at the proportional cap) | 0.51 |
+
+**Decision, per the bar: covered.** The audit as built restores the assumed-intent shape, so no wording change, and
+the 11-25 commitment closes as handled by item d. The variant isn't run under this method, because "covered" already
+decides it.
+**How firmly:** row 26 (the doc note from another section) was restored in 3 of the 6 base rounds across the three
+methods (0 of 2, 1 of 2, 2 of 2). Group composition changed between methods, so on this one claim the audit is close
+to a coin flip, and n = 1 claim. The figure that held in every run is **precision**: the audit restores about 10-14
+of every 23-26 right drops it audits, about half, and each ships as a disputed finding. The caveats above still apply
+(a worst-case set picked by the audit's own doubt vocabulary; evidence written under the old rule), and so does the
+instruction for the arm's ReviewBench stage: read high precision and disputed-kept per PR beside recall. Falsifier for
+"covered": an arm run in which a high item is dropped on an inferred intent or precedent and the audit lets it
+stand. Spent on this entry: $2.93 in replays.

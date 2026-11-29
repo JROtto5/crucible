@@ -7,8 +7,9 @@ assumed_intent = yes: the drop rests on a sign-off the verifier guessed at, and 
 what the claim said. The other 33 are right drops.
 
 The stored verdict's evidence stands in as its counter_evidence, and `disproof` is "line" when that text cites a
-file:line, else "none". As in the arm, only a drop that passes review.cited() reaches the audit: an uncited one is kept
-as disputed at the gate and is reported apart. The cited drops go through review.audit_drops, the arm's real code path,
+file:line, else "none". As in the arm (review.py, the `batched` split and the gate after it), a claim about the PR
+description (file PR_DRAFT.md) keeps the per-claim verifier and never reaches the audit, and of the rest only a drop that
+passes review.cited() is audited: an uncited one is kept as disputed at the gate. Both are reported apart. The cited drops go through review.audit_drops, the arm's real code path,
 in groups of review.VERIFY_BATCH, in label order, on the audit's default model (the review model, Opus). Every round
 is fresh (no cache). Tool-less, so it reads no code: cwd is an empty temp dir. --all audits every drop, the uncited
 ones too (the first run's method; self-review review81 CR-1: the arm never audits those).
@@ -22,7 +23,10 @@ A/B'd on stored claims as the 11-23 entry says.
 --variant adds VARIANT_TEXT to the audit prompt for this run only. Its bar, also fixed before its run (2026-11-29):
 in every round all 3 yes-rows restored AND right drops restored <= 16 and <= the base run's count (no new false keeps).
 
-Restores are counted over the drops audited; the bars' numbers are as fixed before the first run.
+Restores are counted over the drops audited. The cap of 16 was fixed before the first run, over 33 right drops; it is
+kept as an absolute number, so over the 23 right drops audited now it is looser (70% against 48%), and the line also
+prints the proportional cap (11 of 23) beside it. --variant needs --base-right A,B (the base run's right-drop restores
+per round) and applies right <= min(16, base) per round, as its bar says.
 
 --dry prints the rows and the cited/uncited split without any model call. Reads ~/.crucible/reviews (CRUCIBLE_HOME).
 """
@@ -40,6 +44,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROUNDS = int(sys.argv[sys.argv.index("--rounds") + 1]) if "--rounds" in sys.argv else 2
 DRY = "--dry" in sys.argv
 ALL = "--all" in sys.argv
+BASE_RIGHT = ([int(x) for x in sys.argv[sys.argv.index("--base-right") + 1].split(",")]
+              if "--base-right" in sys.argv else None)
 VARIANT = "--variant" in sys.argv
 # --variant: one candidate sentence added to the audit's doubt list (not in review.py; measured here first)
 VARIANT_TEXT = ('An intent, a sign-off or a permission is a doubt too when it is inferred rather than shown for this '
@@ -102,8 +108,15 @@ def main():
     model = review.audit_model(MODELS["opus"], MODELS["sonnet"])
     budget, n = Budget(5.0), review.VERIFY_BATCH
     verdict_all = True
-    audited = [i for i, (_, _, v) in enumerate(items) if ALL or review.cited(v)]
-    gate = [i for i in range(len(items)) if i not in audited]
+    if VARIANT and not DRY and (BASE_RIGHT is None or len(BASE_RIGHT) < ROUNDS):
+        sys.exit("--variant needs --base-right with one count per round (the base run's right drops restored)")
+    desc = [i for i, (_, f, _) in enumerate(items) if os.path.basename(f.get("file") or "") == "PR_DRAFT.md"]
+    audited = [i for i, (_, _, v) in enumerate(items) if ALL or (i not in desc and review.cited(v))]
+    gate = [i for i in range(len(items)) if i not in audited and i not in desc]
+    print(f"description claims (per-claim verifier, not audited) {len(desc)}: "
+          f"{' '.join(items[i][0]['n'] for i in desc) if not ALL else '- (--all audits them)'}")
+    if ALL:
+        desc = []
     a_yes = [i for i in audited if i in yes]
     print(f"audited {len(audited)} ({len(a_yes)} yes-rows); kept by the gate unaudited {len(gate)} "
           f"({sum(i in yes for i in gate)} yes-rows): {' '.join(items[i][0]['n'] for i in gate) or '-'}")
@@ -118,10 +131,13 @@ def main():
                 restored |= {group[i] for i in back}
             y = sum(i in restored for i in yes) + sum(i in yes for i in gate)
             right = len(restored) - sum(i in restored for i in yes)
-            ok = y == len(yes) and right <= MAX_RIGHT_RESTORED
+            cap = min(MAX_RIGHT_RESTORED, BASE_RIGHT[rnd - 1]) if VARIANT else MAX_RIGHT_RESTORED
+            prop = round(MAX_RIGHT_RESTORED * (len(audited) - len(a_yes)) / (len(items) - len(yes)))
+            ok = y == len(yes) and right <= cap
             verdict_all &= ok
             print(f"round {rnd}: yes-rows kept {y}/{len(yes)}, right drops restored by the audit {right}/"
-                  f"{len(audited) - len(a_yes)} audited, {'covered' if ok else 'not covered'}; "
+                  f"{len(audited) - len(a_yes)} audited (cap {cap}; proportional cap {prop}), "
+                  f"{'covered' if ok else 'not covered'}; "
                   f"spent so far ${budget.spent:.2f}")
             print("  restored:", " ".join(items[i][0]["n"] for i in sorted(restored)))
     print(f"VERDICT{' (variant)' if VARIANT else ''}: {'covered' if verdict_all else 'not covered'} in {ROUNDS} "
