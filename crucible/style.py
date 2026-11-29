@@ -485,6 +485,19 @@ def _is_link_line(line):
     return bool(_LINK_LINE_RX.match(line.strip()))
 
 
+_CLOSING_RX = re.compile(r"^\s*(?:[-*]\s*)?(?:\*\*|__)?\s*(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\b", re.I)
+
+
+def _is_closing(line):
+    """The line opens with a keyword GitHub closes the issue on (fix/close/resolve), not "Related to"/"Refs"."""
+    return bool(_CLOSING_RX.match(line))
+
+
+def _urls(line):
+    """URLs in a line, without the sentence's trailing punctuation ("see <url>." and "<url>," are the same link)."""
+    return {u.rstrip(".,;:!?") for u in re.findall(r"https?://[^\s)>\]]+", line)}
+
+
 def keep_required_lines(original, rewritten, slug=None):
     """Issue-link lines ("Closes #12", "Related issue: #34697") are required by many PR templates and must survive a
     rewrite verbatim. Returns (body, restored lines). A line that was first in the original goes back on top, else at the end."""
@@ -495,6 +508,16 @@ def keep_required_lines(original, rewritten, slug=None):
     req = [l.strip() for l in original.split("\n") if required(l)]
     have = {re.sub(r"\s+", " ", l.strip()).lower() for l in rewritten.split("\n")}
     missing = [l for l in req if re.sub(r"\s+", " ", l).lower() not in have]
+    # A required line that is a whole sentence ("Related to #1010: sheen from <url>. Same pattern as ...") is kept
+    # when the rewrite still opens a line with a keyword of the same kind (closing or not: "Fixes" auto-closes,
+    # "Related to" doesn't) linking the same issues and URLs; putting the original back would repeat the paragraph.
+    def kept_as_prose(m):
+        refs, urls = _issue_refs(m, slug), _urls(m)
+        closing = _is_closing(m)
+        return bool(refs) and any(
+            required(l) and _is_closing(l) == closing and refs <= _issue_refs(l, slug)
+            and urls <= _urls(l) for l in rewritten.split("\n"))
+    missing = [l for l in missing if _is_link_line(l) or not kept_as_prose(l)]
     if not missing:
         return rewritten, []
     # The rewrite usually doesn't drop the line, it rewords it ("Fixes #947" -> "Fix #947", "Resolves: #947.").
