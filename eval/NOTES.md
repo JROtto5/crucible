@@ -2552,7 +2552,8 @@ golden-fp high items.
 **Method corrected (self-review review81), figures above superseded.** In the arm, a "no" that fails `cited()` never
 reaches the audit: it is kept as disputed at the gate. The runs above audited all 36 drops (now `--all`). By default
 the script now audits only the 29 cited drops, as the arm does, and counts the 7 uncited ones (all right drops: rows
-6 15 20 21 29 33 35) as kept by the gate. Same bars, same numbers. Also: the 3 yes-rows are **one claim** read in three
+6 15 20 21 29 33 35) as kept by the gate. Same bar numbers; the cap of 16 is now a larger share of fewer right
+drops (see the final paragraph). Also: the 3 yes-rows are **one claim** read in three
 rounds, so the yes side of each bar is n = 1 claim. Re-run, 2 fresh rounds each:
 
 | | round 1: yes kept / right restored | round 2 | verdict | $ |
@@ -2581,14 +2582,17 @@ right drops: rows 6 15 20 21 35).
 | round 1 | 3/3 | 10 | covered | |
 | round 2 | 3/3 | 11 | covered (at the proportional cap) | 0.51 |
 
-**Decision, per the bar: covered.** The audit as built restores the assumed-intent shape, so no wording change, and
-the 11-25 commitment closes as handled by item d. The variant isn't run under this method, because "covered" already
-decides it.
+**Decision: inconclusive on the shape, so no wording change, and the 11-25 item closes as run.** As
+pre-registered (all 36 audited), the audit as built was **not covered** (2/3 in both rounds). It reached "covered"
+only under a method changed twice after that result: the changes model the arm more faithfully, but they were made
+post hoc, and the cap of 16 was kept while it got looser in proportion. So this pass is not a pre-registered result.
+The variant failed its own bar under both methods it ran under, so it isn't built either. The variant isn't re-run
+under the final method.
 **How firmly:** row 26 (the doc note from another section) was restored in 3 of the 6 base rounds across the three
 methods (0 of 2, 1 of 2, 2 of 2). Group composition changed between methods, so on this one claim the audit is close
 to a coin flip, and n = 1 claim. The figure that held in every run is **precision**: the audit restores about 10-14
 of every 23-26 right drops it audits, about half, and each ships as a disputed finding. The caveats above still apply
 (a worst-case set picked by the audit's own doubt vocabulary; evidence written under the old rule), and so does the
-instruction for the arm's ReviewBench stage: read high precision and disputed-kept per PR beside recall. Falsifier for
-"covered": an arm run in which a high item is dropped on an inferred intent or precedent and the audit lets it
+instruction for the arm's ReviewBench stage: read high precision and disputed-kept per PR beside recall. Next evidence, which
+replaces any more replay rounds: an arm run in which a high item is dropped on an inferred intent or precedent and the audit lets it
 stand. Spent on this entry: $2.93 in replays.
