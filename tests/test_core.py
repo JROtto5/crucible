@@ -4969,7 +4969,10 @@ class TestAIAttribution(unittest.TestCase):
                      "Disclosure: this PR was produced by Claude.",
                      # review76 CR-ab9a082d: a named tool keeps its version/model suffix
                      "I am a Claude-4 agent.", "I am a Claude-Opus agent.",
-                     "I am a claude-opus-5-5 agent working through the contributor's account."):
+                     "I am a claude-opus-5-5 agent working through the contributor's account.",
+                     # review78 CR-96dd489f: each allowed model-name suffix
+                     "I am a Claude-Code agent.", "I am a Claude-Sonnet assistant.", "I am a Claude-Haiku bot.",
+                     "I am a Claude-Fable agent."):
             self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):

@@ -51,7 +51,9 @@ def strip_new_attribution(original, rewritten):
 # "Co-authored-by: Jane", "the agent pool", "I am adding a test", nor prose about an AI feature or tool that says
 # nothing about how the PR was written: "Add AI-assisted code completion", "Test vectors generated with OpenAI
 # tiktoken.", "I'm an AI/ML engineer at X", "I am an AI-safety researcher ... model"; but "I am a Claude-based agent", "I am a Claude-4 agent" (a
-# named tool may take a version or model-name suffix, not other compounds such as "Gemini-API maintainer") and a bare "I am an AI." are
+# named tool may take a version or model-name suffix, not other compounds such as "Gemini-API maintainer";
+# "I am a Claude-Code maintainer of the bot" still matches, accepted: a model-named self-description is rare as prose
+# and a false hit only puts the author's own line back) and a bare "I am an AI." are
 # disclosures (tests: TestAIAttribution, DRG-202). So the "AI-assisted" and
 # "written with <tool>" forms count only at the start of the line, after at most "This PR/change ... was".
 _SELF_LEAD = r"^\s*(?:[-*]\s*)?(?:(?:ai\s+)?disclosure\s*:\s*)?(?:(?:this|the)\s+(?:pr|pull\s+request|change|patch|commit|code|fix|description)\s+(?:was|is|has\s+been)\s+)?(?:partly\s+|partially\s+)?"
