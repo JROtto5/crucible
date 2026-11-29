@@ -3242,6 +3242,55 @@ class TestRunReviewAmended(unittest.TestCase):
                 else:
                     os.environ["CRUCIBLE_CACHE"] = olds[3]
 
+    def test_drop_on_an_edited_draft_is_not_carried(self):
+        # self-review review85: a round's drop on the draft isn't carried into a round whose draft changed (the pass
+        # may raise it again on the new text); on an unedited draft it still is
+        with tempfile.TemporaryDirectory() as d:
+            repo, home, draft = os.path.join(d, "r"), os.path.join(d, "home"), os.path.join(d, "body.md")
+            os.makedirs(repo)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            w = lambda p, t: open(p, "w").write(t)
+            g("init", "-q", "-b", "main"); w(os.path.join(repo, "a.js"), "export const a = 1;\n")
+            g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+            label = V.draft_label(repo, draft)
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+                if "findings" in schema["properties"]:
+                    found = [{"severity": "medium", "file": label, "line": 1, "title": "Draft overstates the gain",
+                              "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
+                              "wrong_if": "the gain is measured", "fix": "f"}] if "doubles speed" in prompt else []
+                    return {"summary": "s", "findings": found}, 0.01
+                return {"keep": False, "severity": "medium", "method": "read", "actions": "read",
+                        "evidence": "measured in bench.md:3", "confidence": "high"}, 0.001
+
+            olds = (V.HOME, U.HOME, V.claude, os.environ.get("CRUCIBLE_CACHE"))
+            V.HOME = U.HOME = home
+            os.environ["CRUCIBLE_CACHE"] = os.path.join(home, "cache")
+            V.claude = fake
+
+            def round_(n, text):
+                w(os.path.join(repo, "a.js"), f"export const a = {n};\n"); g("commit", "-qam", f"a is {n}")
+                w(draft, text)
+                return U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True, no_tiers=True,
+                                                             draft=draft, log=lambda *_: None), "review.json"))
+            drops = lambda r: [f.get("carried_from") for f in r.get("dropped") or [] if f["title"] == "Draft overstates the gain"]
+            try:
+                r1 = round_(2, "Sets a to 2; doubles speed.\n")
+                self.assertEqual(drops(r1), [None])
+                r2 = round_(3, "Sets a to 2; doubles speed.\n")         # draft unedited: the drop carries
+                self.assertEqual((r2.get("incremental") or {}).get("from"), r1["sha"])
+                self.assertIn(r1["sha"][:10], drops(r2))                  # (the pass re-raises it too: a fresh drop)
+                r3 = round_(4, "Sets a to 4.\n")                         # edited: not carried, and not raised again
+                self.assertEqual(((r3.get("incremental") or {}).get("from"), drops(r3)), (r2["sha"], []))
+            finally:
+                V.HOME, U.HOME, V.claude = olds[:3]
+                if olds[3] is None:
+                    os.environ.pop("CRUCIBLE_CACHE", None)
+                else:
+                    os.environ["CRUCIBLE_CACHE"] = olds[3]
+
     def test_amend_is_incremental(self):
         with tempfile.TemporaryDirectory() as d:
             repo, home = os.path.join(d, "r"), os.path.join(d, "home")
