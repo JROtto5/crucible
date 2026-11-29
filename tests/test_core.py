@@ -581,6 +581,24 @@ class TestCatalogDigest(unittest.TestCase):
         self.assertTrue(all(len(c["text"]) <= 45000 + 2000 for c in chunks), [len(c["text"]) for c in chunks])
         self.assertEqual(sum(c["text"].count("\nL") for c in chunks), 1500)   # every edited entry, once
 
+    def test_run_review_verifies_the_default_base_unless_offline(self):
+        # DRG-237 self-review CR-776b440f: the stale origin/HEAD check only helps if run_review asks for it
+        from unittest import mock
+        repo = make_repo({"a.txt": "1\n"})
+        seen = []
+
+        class Stop(Exception):
+            pass
+
+        def fake(r, verify=False):
+            seen.append(verify)
+            raise Stop
+        with mock.patch.object(V, "default_base", fake):
+            for kw in ({}, {"offline": True}, {"lens": True}):
+                with self.assertRaises(Stop):
+                    V.run_review(repo, None, skip_checks=True, log=lambda *_: None, **kw)
+        self.assertEqual(seen, [True, False, False])
+
     def test_run_review_sends_the_digest(self):
         from unittest import mock
         repo = make_repo({"po/fr.po": OLD_PO, "app.py": "x = 1\n"}, {"po/fr.po": NEW_PO, "app.py": "x = 2\n"})

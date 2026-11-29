@@ -263,8 +263,8 @@ def main(argv=None):
     r.add_argument("--no-exec", action="store_true", help="run nothing from the checkout: implies --skip-checks, and "
                    "the verifier only reads (no node/npm/python/pytest probes). For sandboxes and untrusted code "
                    "(also CRUCIBLE_NO_EXEC=1)")
-    r.add_argument("--offline", action="store_true", help="no GitHub calls (readiness skips the issue, claim and "
-                   "open-PR checks)")
+    r.add_argument("--offline", action="store_true", help="no GitHub or remote calls (readiness skips the issue, "
+                   "claim and open-PR checks, and the default base isn't checked against the remote's HEAD)")
     r.add_argument("--full", action="store_true", help="review the whole change, not just what changed since the last review")
     r.add_argument("--fresh", action="store_true", help="redo the review and bypass the review/verification cache (--force alone reuses it, so verdicts are stable)")
     r.add_argument("--no-tiers", action="store_true", help="verify every finding with the strong model only")
