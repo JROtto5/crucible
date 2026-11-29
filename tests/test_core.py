@@ -3226,6 +3226,15 @@ class TestRunReviewAmended(unittest.TestCase):
                 f3 = next(f for f in r3["findings"] if f["title"] == "Draft quotes a stale cost")
                 self.assertEqual((f3.get("carried_from"), f3.get("draft_changed")), (r2["sha"][:10], None))
                 self.assertEqual(verified, [])
+                # round 4: the draft is gone: its finding is verified again (here, against the file still on disk)
+                w(os.path.join(repo, "a.js"), "export const a = 5;\n"); g("commit", "-qam", "a is 5")
+                verified.clear()
+                r4 = U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True, no_tiers=True,
+                                                           log=lambda *_: None), "review.json"))
+                self.assertEqual((r4.get("incremental") or {}).get("from"), r3["sha"])
+                f4 = next(f for f in r4["findings"] if f["title"] == "Draft quotes a stale cost")
+                self.assertTrue(f4.get("draft_changed"))
+                self.assertEqual(len(verified), 1)
             finally:
                 V.HOME, U.HOME, V.claude = olds[:3]
                 if olds[3] is None:
