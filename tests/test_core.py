@@ -4944,6 +4944,52 @@ class TestAIAttribution(unittest.TestCase):
         self.assertEqual(removed, [])
         self.assertIn("Co-authored-by: Claude", body)
 
+    def test_disclosure_lines_detected(self):
+        # DRG-202: the forms projects require (GitPython's agent line and trailer, Assisted-by, Janus's Authorship line)
+        for line in ("I am a Claude (Opus 5.5) agent working through the contributor's account.",
+                     "Agent-Model: claude-opus-5-5", "Assisted-by: Claude Opus 5.5", "I'm an AI assistant.",
+                     "Written with AI assistance (Claude); tested as described above.", self.FOOTER):
+            self.assertTrue(S._is_disclosure(line), line)
+        for line in ("Co-authored-by: Jane Doe <jane@example.com>", "I am a maintainer of the agent pool.",
+                     "I am adding a test for the bot.", "The agent model is unchanged.",
+                     "Uses the Gemini API client from #12.", "x" * 150 + " AI-assisted " + "y" * 60):
+            self.assertFalse(S._is_disclosure(line), line)
+
+    def test_keep_disclosure_lines(self):
+        agent = "I am a Claude (Opus 5.5) agent working through the contributor's account."
+        orig = f"{agent}\n\nFix x.\n\nAgent-Model: claude-opus-5-5"
+        # dropped: the opener goes back on top, the trailer at the end
+        self.assertEqual(S.keep_disclosure_lines(orig, "Fix x, tidier."),
+                         (f"{agent}\n\nFix x, tidier.\n\nAgent-Model: claude-opus-5-5", [agent, "Agent-Model: claude-opus-5-5"]))
+        # reworded: the author's words go back in the reworded line's place, once
+        body, back = S.keep_disclosure_lines(orig, "Fix x, tidier.\n\nWritten by a Claude agent.\n\nAgent-Model: claude-opus-5-5")
+        self.assertEqual((body, back), (f"Fix x, tidier.\n\n{agent}\n\nAgent-Model: claude-opus-5-5", [agent]))
+        self.assertEqual(S.keep_disclosure_lines(orig, orig), (orig, []))
+        self.assertEqual(S.keep_disclosure_lines("Fix x.", "Fix x.\n\nAssisted-by: Claude"), ("Fix x.\n\nAssisted-by: Claude", []))
+
+    def test_polish_keeps_a_required_disclosure_it_reworded(self):
+        """DRG-202 (GitPython, lane 2026-11-23_0700): the rewrite turned the CONTRIBUTING-required agent line into
+        "Written by a Claude agent", which strip_new_attribution then filed as attribution the rewrite added, so the
+        polished body had no disclosure at all. It must come back verbatim, and nothing is reported as added."""
+        agent = "I am a Claude (Opus 5.5) agent working through the contributor's account."
+        d = make_repo({"a.py": "1\n"})
+        with open(os.path.join(d, "PR_DRAFT.md"), "w") as fh:
+            fh.write(f"# fix(remote): skip pruned refs\n\n{agent}\n\nStill comparing fetch parsing with Git.\n")
+        orig, logs = S.claude, []
+        S.claude = lambda *a, **k: ({"title": "fix(remote): skip pruned refs",
+                                     "body": "Written by a Claude agent.\n\nThis continues the fetch parsing comparison.\n",
+                                     "removed": [f'"{agent}" became "Written by a Claude agent."'], "kept_facts": []}, 0.0)
+        try:
+            S.polish(d, "t__polish_disclosure", log=logs.append)
+        finally:
+            S.claude = orig
+        self.assertEqual(open(os.path.join(d, "PR_DRAFT.polished.md")).read(),
+                         f"# fix(remote): skip pruned refs\n\n{agent}\n\nThis continues the fetch parsing comparison.\n")
+        notes = open(os.path.join(d, "PR_DRAFT.polish-notes.md")).read()
+        self.assertNotIn("added by the rewrite", notes)
+        self.assertNotIn("- removed:", notes)  # the reword was undone, so it isn't reported as a removal
+        self.assertIn(f"put back verbatim (the rewrite had changed or dropped it): {agent}", notes)
+
     def test_review_flags_draft_attribution_at_its_line(self):
         found = S.check(".", "HEAD", [], "PR_DRAFT.md", f"Fix a\n\nBody.\n\n{self.FOOTER}", {}, title="Fix a")
         f = [x for x in found if "attribution" in x["title"]]

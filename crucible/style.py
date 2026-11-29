@@ -46,6 +46,54 @@ def strip_new_attribution(original, rewritten):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n"), removed
 
 
+# The author's AI disclosure, which some projects require in their own words (GitPython: "I am a Claude ... agent",
+# an `Agent-Model:` trailer; others `Assisted-by:`). Must match those and ATTRIBUTION_RX lines; must not match
+# "Co-authored-by: Jane", "the agent pool", "I am adding a test" (tests: TestAIAttribution, DRG-202).
+DISCLOSURE_RX = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:assisted|generated|co-authored|written|authored|helped)-by\s*:[^\n]*" + AI_TOOLS
+    + r"|^\s*(?:[-*]\s*)?(?:agent|ai)[- ]model\s*:"
+    r"|\bi(?:\s+am|'m)\s+an?\s+(?=(?:[^.\n]|\.(?=\d)){0,40}?\b(?:ai|llm|" + AI_TOOLS + r")\b)(?:[^.\n]|\.(?=\d)){0,40}?\b(?:agent|ai|llm|assistant|bot|model)\b"
+    r"|\bai[- ]assist(?:ed|ance)\b"
+    r"|\b(?:written|generated|made|created|prepared)\s+(?:with|by|using)\s+(?:the\s+help\s+of\s+)?(?:an?\s+)?(?:ai|llm|"
+    + AI_TOOLS + r")(?![a-z0-9])", re.I)
+
+
+def _is_disclosure(line):
+    # a disclosure is a short line of its own; a long paragraph that mentions "AI-assisted" is prose the rewrite may edit
+    return len(line.strip()) <= 200 and bool(DISCLOSURE_RX.search(line) or ATTRIBUTION_RX.search(line))
+
+
+def keep_disclosure_lines(original, rewritten):
+    """-> (rewritten with the author's AI-disclosure lines back verbatim, restored lines). The policy that asks for
+    the line often fixes its words, so a reworded one goes back in the reworded line's place; a dropped one goes on
+    top if it opened the original, else at the end. Run before strip_new_attribution, which would file the
+    reworded line as attribution the rewrite added."""
+    key = lambda l: re.sub(r"\s+", " ", l.strip()).lower()
+    disc = [l.strip() for l in original.split("\n") if l.strip() and _is_disclosure(l)]
+    have = {key(l) for l in rewritten.split("\n")}
+    missing = [l for l in disc if key(l) not in have]
+    if not missing:
+        return rewritten, []
+    orig_keys = {key(l) for l in original.split("\n")}
+    lines, rest = rewritten.strip("\n").split("\n"), []
+    for m in missing:
+        i = next((i for i, l in enumerate(lines) if l.strip() and _is_disclosure(l) and key(l) not in orig_keys), None)
+        if i is None:
+            rest.append(m)
+        else:
+            lines[i] = re.match(r"\s*", lines[i]).group(0) + m
+            orig_keys.add(key(m))
+    first = next((l.strip() for l in original.split("\n") if l.strip()), "")
+    top = [l for l in rest if l == first]
+    end = [l for l in rest if l != first]
+    body = "\n".join(lines)
+    if top:
+        body = "\n".join(top) + "\n\n" + body
+    if end:
+        body = body + "\n\n" + "\n".join(end)
+    return body, missing
+
+
 # A line that is only bold text ("**Note for reviewers**", "__Risks:__"), a reviewer-notes heading, and a bold
 # lead-in ("**Risk:** none known."). Rewrites add them unasked; WRITING.md counts them as machine tells and
 # gkjohnson bans notes sections outright (DRG-87).
@@ -604,7 +652,10 @@ def polish(repo, project, model=os.environ.get("CRUCIBLE_ASSIST_MODEL", "claude-
         {draft}
         """), model, POLISH_SCHEMA, repo, Budget(budget_usd))
     newp = os.path.join(repo, "PR_DRAFT.polished.md")
-    body, added_attr = strip_new_attribution(parts["body"], out["body"])
+    body, disclosed = keep_disclosure_lines(parts["body"], out["body"])
+    if disclosed:
+        log(f"  put back the author's AI disclosure the rewrite changed or dropped: {disclosed}")
+    body, added_attr = strip_new_attribution(parts["body"], body)
     if added_attr:
         log(f"  dropped AI attribution the rewrite added: {added_attr}")
         out["removed"] = list(out["removed"]) + [f"AI attribution added by the rewrite: {a}" for a in added_attr]
@@ -615,6 +666,7 @@ def polish(repo, project, model=os.environ.get("CRUCIBLE_ASSIST_MODEL", "claude-
     body, restored = keep_required_lines(parts["body"], body, slug)
     if restored:
         log(f"  restored required line(s) the rewrite dropped: {restored}")
+    restored = disclosed + restored
     # the notes must match the output: a reword the restore undid ("Fixes" became "Fix") did not happen
     removed = []
     for r in out["removed"]:
