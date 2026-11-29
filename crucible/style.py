@@ -511,11 +511,12 @@ def keep_required_lines(original, rewritten, slug=None):
     # A required line that is a whole sentence ("Related to #1010: sheen from <url>. Same pattern as ...") is kept
     # when the rewrite still opens a line with a keyword of the same kind (closing or not: "Fixes" auto-closes,
     # "Related to" doesn't) linking the same issues and URLs; putting the original back would repeat the paragraph.
+    # A rewrite cut down to a bare link line ("Fixes #12") lost the sentence, so that one still gets it back.
     def kept_as_prose(m):
         refs, urls = _issue_refs(m, slug), _urls(m)
         closing = _is_closing(m)
         return bool(refs) and any(
-            required(l) and _is_closing(l) == closing and refs <= _issue_refs(l, slug)
+            required(l) and not _is_link_line(l) and _is_closing(l) == closing and refs <= _issue_refs(l, slug)
             and urls <= _urls(l) for l in rewritten.split("\n"))
     missing = [l for l in missing if _is_link_line(l) or not kept_as_prose(l)]
     if not missing:
