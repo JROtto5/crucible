@@ -2569,13 +2569,17 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             # -z: without it git C-quotes non-ASCII paths, which then match no anchor
             changed = [p for p in git(repo, "diff", "--name-only", "-z", f"{prev_sha}..HEAD").split("\0") if p] if delta else []
             known = [p for p in git(repo, "ls-files", "-z").split("\0") if p]
-            # an edited draft re-verifies the findings on it, under the label it had then and has now
+            # an edited, swapped or removed draft re-verifies the findings on it, under the label it had then or has
+            # now; only a draft that exists gives a label (a bare "PR_DRAFT.md" could be a tracked file's name)
             old_in = prev_rev.get("inputs") or {}
-            dfiles_moved = ({dlabel, draft_label(repo, old_in.get("draft"))} - {None}
-                            if draft_path and old_in.get("draft_sha") != inputs.get("draft_sha") else ())
+            dfiles_moved = ({dlabel} if draft_path else set()) | (
+                {draft_label(repo, old_in["draft"])} if old_in.get("draft") else set()) \
+                if old_in.get("draft_sha") != inputs.get("draft_sha") else set()
             carried, reverify = split_prev(prev_rev.get("findings", []), ranges, hunks, prev_sha, changed, known,
                                            dfiles_moved)
-            carried_dropped, _ = split_prev(prev_rev.get("dropped", []), ranges, hunks, prev_sha)
+            # a drop on an edited draft isn't carried either: this round's pass may raise it again on the new text
+            carried_dropped, _ = split_prev(prev_rev.get("dropped", []), ranges, hunks, prev_sha,
+                                            draft_files=dfiles_moved)
             prior_dropped = later_touched(prev_rev.get("dropped", []), ranges, changed)
             digested = catalog.digest_files(dfiles, lambda p: git_blob(repo, prev_sha, p), lambda p: git_blob(repo, sha, p))
             chunks, uncovered = diff_mod.chunk(dfiles)
