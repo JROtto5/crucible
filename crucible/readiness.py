@@ -817,21 +817,7 @@ def newer_draft(repo, draft_path):
                  "about the judged file only")
 
 
-REMOTE_TIMEOUT = 30
-
-
-def _remote_git(repo, *args):
-    """A git call that talks to a remote: no credential or host-key prompt, and it gives up after REMOTE_TIMEOUT s.
-    Returns stdout, or None on any failure (unreachable, auth, timeout). ssh ignores GIT_TERMINAL_PROMPT and asks for
-    a passphrase or an unknown host key on /dev/tty, so the child gets its own session with no controlling terminal;
-    ssh then falls back to SSH_ASKPASS (`true`) and fails at once (self-review CR-3f1c7fbd)."""
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="true", SSH_ASKPASS="true")
-    try:
-        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env, timeout=REMOTE_TIMEOUT,
-                           stdin=subprocess.DEVNULL, start_new_session=True)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return r.stdout.strip() if r.returncode == 0 else None
+_remote_git = util.remote_git
 
 
 def base_moved(repo, base_ref, base):

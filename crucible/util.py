@@ -103,15 +103,28 @@ def project_key(repo):
     return (slug or os.path.basename(os.path.abspath(repo))).replace("/", "__")
 
 
-def remote_default(repo, remote, timeout=20):
-    """The branch the remote itself calls HEAD right now (`git ls-remote --symref`), or None when it can't be asked
-    (offline, auth prompt, timeout). The local refs/remotes/<r>/HEAD is only what clone or `set-head` last saw."""
+REMOTE_TIMEOUT = 30
+
+
+def remote_git(repo, *args):
+    """A git call that talks to a remote: no credential or host-key prompt, and it gives up after REMOTE_TIMEOUT s.
+    Returns stdout, or None on any failure (unreachable, auth, timeout). ssh ignores GIT_TERMINAL_PROMPT and asks for
+    a passphrase or an unknown host key on /dev/tty, so the child gets its own session with no controlling terminal;
+    ssh then falls back to SSH_ASKPASS (`true`) and fails at once (self-review CR-3f1c7fbd)."""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_ASKPASS="true", SSH_ASKPASS="true")
     try:
-        r = subprocess.run(["git", "-C", repo, "ls-remote", "--symref", remote, "HEAD"], capture_output=True,
-                           text=True, timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-    except (subprocess.TimeoutExpired, OSError):
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env, timeout=REMOTE_TIMEOUT,
+                           stdin=subprocess.DEVNULL, start_new_session=True)
+    except (OSError, subprocess.TimeoutExpired):
         return None
-    m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", r.stdout, re.M) if r.returncode == 0 else None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def remote_default(repo, remote):
+    """The branch the remote itself calls HEAD right now (`git ls-remote --symref`), or None when it can't be asked
+    (offline, auth, timeout). The local refs/remotes/<r>/HEAD is only what clone or `set-head` last saw."""
+    out = remote_git(repo, "ls-remote", "--symref", remote, "HEAD")
+    m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", out or "", re.M)
     return m.group(1) if m else None
 
 
