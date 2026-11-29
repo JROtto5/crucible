@@ -2482,3 +2482,19 @@ changed PRs × cap / ref mean, an upper estimate, and above the $18 (5 × $3.6) 
 Rule 2 can't stop an arm that would pass: a re-run never adds a gain or clears a bar read off the one round. Its
 risk is the other way, buying re-runs that then fail. Count them tonight: bought k of 3, passed j of k. Falsifier for
 the ceilings: any arm whose summed $ passes its row's hard ceiling (the $5 budget not holding).
+
+### 2026-11-29 · the recall-first and mentions images built and checked before the reset ($0, no review-path change)
+
+**Gap.** The recall-first and mentions entries above name their images (`crucible-rb:r9rf`, `crucible-rb:r9mn`), but
+at 18:4xZ neither existed on blaze-3, only `r9seat` did. Run as written tonight, either arm would have failed at
+`docker run`, or, given an older tag by hand, run as a paid copy of the baseline with its knob absent.
+**Built** like r9seat (`~/rb-work/img9rf`, `img9mn`). Each has r9seat's `agent.sh`, `to_findings.py` and `claude`
+2.1.319 (= r8c's harness: `--nits`, budget 5), and a git archive of the commit its entry was registered on, in `REF`.
+Its Dockerfile is r9seat's, with `ENV CRUCIBLE_SEATS=2` swapped for the arm's single knob.
+| image | id | REF | env in the image | checked inside the image |
+|---|---|---|---|---|
+| `r9rf` | 4aa360874042 | 3aaea37 | `CRUCIBLE_RECALL_FIRST=1` only | `recall_first()` True, `seats()` 1 |
+| `r9mn` | 11455937f188 | b46277c | `CRUCIBLE_MENTIONS=1` only | `recall_first()` False, `seats()` 1; b46277c's 10 `TestMentions` tests pass against the installed package |
+b46277c's `crucible/` equals dcdf4fd's (the last mentions code commit). Neither image carries `CRUCIBLE_VERIFY_BATCH`
+(5de41ba is later), so the arms stay unstacked. The runs' order and bars are unchanged. Falsifier: an arm's
+review.json showing a knob other than its own (seats 2, or a recall-first prompt in the mentions run).
