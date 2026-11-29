@@ -30,11 +30,12 @@ SEAT2_ALONE_MIN = 2   # seat (c): gained items carried by seat 2 alone
 HIGH_P_MIN = 90       # seat/rf: high micro P over the 13, in %
 TARGETS_MIN = 2       # mentions (a): of MENTIONS_TARGETS credited
 MENTIONS_SLACK = 0.15 # mentions (d): mean <= ref mean on the 8 + MENTIONS_SLACK
-TARGET_MEAN = 3.00    # johnr's $/PR target; seat/rf's cost bar scales it from ref's TRAIN mean to the 13
+TARGET_MEAN = 3.00    # the $3.00/PR target; seat/rf's cost bar scales it from ref's TRAIN mean to the 13
 
 
-def cost_cap(arm, rmean, r60_mean):
-    """The cost bar's cap per PR: mentions ref + slack; seat/rf the $3.00 target scaled to these PRs."""
+def cost_cap(arm, rmean, r60_mean=None):
+    """The cost bar's cap per PR: mentions ref + slack (r60_mean unused); seat/rf the $3.00 target scaled to these
+    PRs from ref's TRAIN mean r60_mean."""
     return rmean + MENTIONS_SLACK if arm == "mentions" else rmean * TARGET_MEAN / r60_mean
 
 
@@ -188,7 +189,7 @@ def main(argv):
                  ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= LOST_MAX and (rerun or not lost),
                   f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)")),
                  ("(c) 0 high-view false positives on the 8", fp == 0, str(fp)),
-                 ("(d) mean <= ref mean on the 8 + $0.15", len(costs) == len(idx) and mean <= cost_cap(arm, rmean, None),
+                 ("(d) mean <= ref mean on the 8 + $0.15", len(costs) == len(idx) and mean <= cost_cap(arm, rmean),
                   f"{mean:.2f} vs {rmean:.2f} + 0.15")]
     for name, ok, why in bars:
         print(f"  {'PASS' if ok else 'FAIL'} {name}: {why}")
