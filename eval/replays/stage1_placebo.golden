@@ -1,0 +1,260 @@
+seat: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.42
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [19] lost [16] highP 2/2 $5.28
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.93
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   86 dotnet_android_11084-ac02d09a                    high 1/2 (ref 0) gained [2] lost [] highP 1/1 $2.00
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 3/4 (ref 4) gained [] lost [31] highP 1/1 $3.35
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.29
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.05
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.30
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.41
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
+  high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
+  as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
+  gained 13#19 credited by ['seat1']
+  gained 86#2 credited by ['seat1']
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 10 vs 12, confirmed gains [(13, 19), (86, 2)] (unconfirmed: re-run first)
+  FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(13, 16), (29, 0), (90, 31), (192, 43)] (unconfirmed: re-run first)
+  FAIL (c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only): 0 (any crediting row seat-2-only: 0)
+  PASS high micro P >= 90 over the 13: 7/7
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.07 vs 4.05
+STAGE 1 seat: FAIL
+seat: r8train vs r8base on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.50
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $2.13
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [16] lost [19] highP 2/2 $5.00
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.76
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 4/5 (ref 3) gained [0] lost [] highP 3/3 $3.07
+   86 dotnet_android_11084-ac02d09a                    high 0/2 (ref 1) gained [] lost [2] highP 0/0 $2.46
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 4/4 (ref 3) gained [31] lost [] highP 4/4 $4.18
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.40
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.97
+  192 swarmbase_swarmbase_161-46963834                 high 1/1 (ref 0) gained [43] lost [] highP 1/1 $4.89
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.18
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.12
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.27
+  high micro P 11/11 [74.1, 100.0]; $ mean 3.61 over 13 (ref 3.07)
+  as first written, (a) >= ref + 3 on one round: FAIL (12 vs 10); (b) at most 1 lost with no re-run: FAIL (2)
+  changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
+  gained 13#16 credited by ['seat1']
+  gained 29#0 credited by ['seat1', 'seat1']
+  gained 90#31 credited by ['seat1']
+  gained 192#43 credited by ['seat1']
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.07)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 10, confirmed gains [(13, 16), (29, 0), (90, 31), (192, 43)] (unconfirmed: re-run first)
+  FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(13, 19), (86, 2)] (unconfirmed: re-run first)
+  FAIL (c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only): 0 (any crediting row seat-2-only: 0)
+  PASS high micro P >= 90 over the 13: 11/11
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.61 vs 4.18
+STAGE 1 seat: FAIL
+seat: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.42
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [19] lost [16] highP 2/2 $5.28
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.93
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   86 dotnet_android_11084-ac02d09a                    high 1/2 (ref 0) gained [2] lost [] highP 1/1 $2.00
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 3/4 (ref 4) gained [] lost [31] highP 1/1 $3.35
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.29
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.05
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.30
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.41
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
+  high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
+  as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 12, confirmed gains []
+  PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
+  FAIL (c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only): 0 (any crediting row seat-2-only: 0)
+  PASS high micro P >= 90 over the 13: 7/7
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.07 vs 4.05
+STAGE 1 seat: FAIL
+rf: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.42
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [19] lost [16] highP 2/2 $5.28
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.93
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   86 dotnet_android_11084-ac02d09a                    high 1/2 (ref 0) gained [2] lost [] highP 1/1 $2.00
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 3/4 (ref 4) gained [] lost [31] highP 1/1 $3.35
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.29
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.05
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.30
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.41
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
+  high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
+  as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 10 vs 12, confirmed gains [(13, 19), (86, 2)] (unconfirmed: re-run first)
+  FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(13, 16), (29, 0), (90, 31), (192, 43)] (unconfirmed: re-run first)
+  PASS high micro P >= 90 over the 13: 7/7
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.07 vs 4.05
+STAGE 1 rf: FAIL
+rf: r8train vs r8base on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.50
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $2.13
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [16] lost [19] highP 2/2 $5.00
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.76
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 4/5 (ref 3) gained [0] lost [] highP 3/3 $3.07
+   86 dotnet_android_11084-ac02d09a                    high 0/2 (ref 1) gained [] lost [2] highP 0/0 $2.46
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 4/4 (ref 3) gained [31] lost [] highP 4/4 $4.18
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.40
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.97
+  192 swarmbase_swarmbase_161-46963834                 high 1/1 (ref 0) gained [43] lost [] highP 1/1 $4.89
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.18
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.12
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.27
+  high micro P 11/11 [74.1, 100.0]; $ mean 3.61 over 13 (ref 3.07)
+  as first written, (a) >= ref + 3 on one round: FAIL (12 vs 10); (b) at most 1 lost with no re-run: FAIL (2)
+  changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.07)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 10, confirmed gains [(13, 16), (29, 0), (90, 31), (192, 43)] (unconfirmed: re-run first)
+  FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(13, 19), (86, 2)] (unconfirmed: re-run first)
+  PASS high micro P >= 90 over the 13: 11/11
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.61 vs 4.18
+STAGE 1 rf: FAIL
+rf: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 192, 2, 5, 19]
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.42
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [19] lost [16] highP 2/2 $5.28
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.93
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   86 dotnet_android_11084-ac02d09a                    high 1/2 (ref 0) gained [2] lost [] highP 1/1 $2.00
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 3/4 (ref 4) gained [] lost [31] highP 1/1 $3.35
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $2.29
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.05
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.30
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.41
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
+  high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
+  as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
+  FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 12, confirmed gains []
+  PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
+  PASS high micro P >= 90 over the 13: 7/7
+  PASS 0 high-view false positives on PRs 2, 5, 19: 0
+  PASS mean <= ref mean on the 13 x 3.00 / ref TRAIN mean (60 PRs): 3.07 vs 4.05
+STAGE 1 rf: FAIL
+mentions: r8base vs r8train on manifest indices [8, 29, 57, 68, 69, 192, 199, 215]
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   57 arolariu_arolariu.ro_615-ef4814f4                high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.31
+   68 burglekitt_worktree_17-276940da                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.86
+   69 caasi_town-zero_6-f6ef91ce                       high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.84
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+  199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.64
+  215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.72
+  high micro P 2/2 [34.2, 100.0]; $ mean 2.74 over 8 (ref 3.41)
+  changes on [29, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
+  FAIL (a) >= 2 of AO #4, AO #17, entebus #32 credited: [('agent-orchestrator', 4, False), ('agent-orchestrator', 17, False), ('entebus', 32, False)]
+  FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(29, 0), (192, 43)] (unconfirmed: re-run first)
+  PASS (c) 0 high-view false positives on the 8: 0
+  PASS (d) mean <= ref mean on the 8 + $0.15: 2.74 vs 3.41 + 0.15
+STAGE 1 mentions: FAIL
+mentions: r8train vs r8base on manifest indices [8, 29, 57, 68, 69, 192, 199, 215]
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $2.13
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 4/5 (ref 3) gained [0] lost [] highP 3/3 $3.07
+   57 arolariu_arolariu.ro_615-ef4814f4                high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.11
+   68 burglekitt_worktree_17-276940da                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $5.01
+   69 caasi_town-zero_6-f6ef91ce                       high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.03
+  192 swarmbase_swarmbase_161-46963834                 high 1/1 (ref 0) gained [43] lost [] highP 1/1 $4.89
+  199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.02
+  215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.01
+  high micro P 4/4 [51.0, 100.0]; $ mean 3.41 over 8 (ref 2.74)
+  FAIL (a) >= 2 of AO #4, AO #17, entebus #32 credited: [('agent-orchestrator', 4, False), ('agent-orchestrator', 17, False), ('entebus', 32, False)]
+  PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
+  PASS (c) 0 high-view false positives on the 8: 0
+  FAIL (d) mean <= ref mean on the 8 + $0.15: 3.41 vs 2.74 + 0.15
+STAGE 1 mentions: FAIL
+mentions: r8base vs r8train on manifest indices [8, 29, 57, 68, 69, 192, 199, 215]
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $1.50
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 3/5 (ref 4) gained [] lost [0] highP 2/2 $2.01
+   57 arolariu_arolariu.ro_615-ef4814f4                high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.31
+   68 burglekitt_worktree_17-276940da                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.86
+   69 caasi_town-zero_6-f6ef91ce                       high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.84
+  192 swarmbase_swarmbase_161-46963834                 high 0/1 (ref 1) gained [] lost [43] highP 0/0 $5.01
+  199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.64
+  215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.72
+  high micro P 2/2 [34.2, 100.0]; $ mean 2.74 over 8 (ref 3.41)
+  FAIL (a) >= 2 of AO #4, AO #17, entebus #32 credited: [('agent-orchestrator', 4, False), ('agent-orchestrator', 17, False), ('entebus', 32, False)]
+  PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
+  PASS (c) 0 high-view false positives on the 8: 0
+  PASS (d) mean <= ref mean on the 8 + $0.15: 2.74 vs 3.41 + 0.15
+STAGE 1 mentions: FAIL
+check: r8train vs r8train on manifest indices [2, 5, 7, 8, 13, 19, 25, 29, 34, 37, 46, 50, 52, 54, 57, 58, 61, 64, 65, 68, 69, 71, 76, 86, 88, 90, 92, 95, 97, 99, 102, 103, 107, 109, 110, 114, 123, 128, 129, 135, 141, 142, 143, 151, 157, 160, 163, 171, 174, 178, 180, 181, 182, 192, 199, 204, 209, 210, 211, 215]
+    2 AgentParadise_agent-paradise-standards-system_61 high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.18
+    5 Asjas_course-platform_946-ef3adc91               high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.12
+    7 CommunityToolkit_Maui_3181-1e8d2e2f              high 1/2 (ref 1) gained [] lost [] highP 1/1 $3.50
+    8 ComposioHQ_agent-orchestrator_1277-76652c7c      high 0/2 (ref 0) gained [] lost [] highP 0/0 $2.13
+   13 Gibbs-Morris_mississippi_471-fdc4ff8d            high 2/4 (ref 2) gained [] lost [] highP 2/2 $5.00
+   19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.27
+   25 NestDevLab_nestjs-yalc_123-3ce6ba57              high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.76
+   29 Nixbug_entebus-web-executive_120-630b29d5        high 4/5 (ref 4) gained [] lost [] highP 3/3 $3.07
+   34 Pushedskydiver_chief-clancy_216-6baec2ab         high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.52
+   37 Serapieum-of-alex_statista_130-31bd61f4          high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.84
+   46 VeyronSakai_UniCortex_162-e74a1d69               high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.52
+   50 ZhuoZhuoCrayon_throttled-py_135-94c7df60         high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.01
+   52 alexbol99_flatten-js_244-2f55807e                high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.73
+   54 andresharpe_dotbot_131-cf5016a1                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.67
+   57 arolariu_arolariu.ro_615-ef4814f4                high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.11
+   58 auspatious_ldn-lulc_44-bc5877c7                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $5.02
+   61 biralavor_42_transcendence_115-928703e9          high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.99
+   64 bndF1_wavely_133-70f0d898                        high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.49
+   65 bndF1_wavely_198-38986612                        high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.81
+   68 burglekitt_worktree_17-276940da                  high 0/0 (ref 0) gained [] lost [] highP 0/0 $5.01
+   69 caasi_town-zero_6-f6ef91ce                       high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.03
+   71 capawesome-team_cli_126-2d997db6                 high 1/1 (ref 1) gained [] lost [] highP 1/1 $2.56
+   76 cjolivier01_hm-cupano_14-03aa0246                high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.73
+   86 dotnet_android_11084-ac02d09a                    high 0/2 (ref 0) gained [] lost [] highP 0/0 $2.46
+   88 dotnet_sdk_53693-e993b64d                        high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.95
+   90 dougborg_katana-openapi-client_309-dfc5d17b      high 4/4 (ref 4) gained [] lost [] highP 4/4 $4.18
+   92 edercnj_ia-dev-environment_198-76a99258          high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.40
+   95 everruns_bashkit_1314-9afc1db1                   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.41
+   97 fernando-msa_bacula-log-archiver_1-bc9e7308      high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.87
+   99 franklesniak_PSStyleGuide_47-3dfce1e3            high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.91
+  102 github_copilot-sdk_1049-4f18d31b                 high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.93
+  103 github_gh-aw_26515-b028adc4                      high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.48
+  107 hackforla_devops-security_154-dabde0cb           high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.77
+  109 haoling_diary-notebook-blog-transformer_24-87693 high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.15
+  110 heyitsaamir_teamscli_31-ec0e9d9a                 high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.01
+  114 hughdidit_DAISy-Agency_309-ac6e2196              high 1/1 (ref 1) gained [] lost [] highP 1/1 $1.95
+  123 joshjohanning_npm-version-check-action_92-a9fce7 high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.63
+  128 konturio_disaster-ninja-fe_1082-a54020e9         high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.86
+  129 konturio_disaster-ninja-fe_1115-f5f539ca         high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.25
+  135 konturio_disaster-ninja-fe_1234-2271e590         high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.83
+  141 mamu7211_feirb-mailclient_215-d15c6ca6           high 1/1 (ref 1) gained [] lost [] highP 1/1 $3.00
+  142 mareklesko_ProxmoxMCP-Plus_1-b44013c3            high 1/1 (ref 1) gained [] lost [] highP 1/1 $0.76
+  143 melroyanthony_healthstream-rag_34-a1d2b3e0       high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.07
+  151 obot-platform_obot_6351-343e5688                 high 0/1 (ref 0) gained [] lost [] highP 0/0 $3.97
+  157 pnpm_pnpm_11268-e4127110                         high 0/0 (ref 0) gained [] lost [] highP 0/0 $5.00
+  160 psalm_psalm-plugin-laravel_674-f3566085          high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.82
+  163 reactiveui_Akavache_1174-14146ee2                high 0/0 (ref 0) gained [] lost [] highP 0/0 $4.11
+  171 saasquatch_program-tools_490-7a9aa6b4            high 1/1 (ref 1) gained [] lost [] highP 1/1 $5.03
+  174 scorbo2_ext-sn-statistics_20-12fad831            high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.52
+  178 semitexa_semitexa-core_38-bc76e026               high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.50
+  180 shartma2_TTP_v2_33-e249f90f                      high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.00
+  181 shaypal5_pr-agent-context_51-a2fa89b7            high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.35
+  182 shaypal5_pr-agent-context_75-7c51cc54            high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.98
+  192 swarmbase_swarmbase_161-46963834                 high 1/1 (ref 1) gained [] lost [] highP 1/1 $4.89
+  199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $3.02
+  204 whispr-messenger_mobile-app_64-9e7742e5          high 1/1 (ref 1) gained [] lost [] highP 1/1 $3.92
+  209 wspulse_client-ts_20-2c7574bc                    high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.32
+  210 zircote_nsip-example_27-b6e16d4e                 high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.90
+  211 jenkinsci_gitea-plugin_141-2e021e56              high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.05
+  215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.01
+  high micro P 17/17 [81.6, 100.0]; $ mean 2.67 over 60 (ref 2.67)
+  high micro R 18/30; compare runs/r8train/scoring/results.json micro.by_severity.high

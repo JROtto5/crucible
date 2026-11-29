@@ -116,16 +116,26 @@ def live(arm, run, ref, sealed, man, train, key_of):
     return 0
 
 
+def opt(argv, name, default):
+    """The value after name, default when name is absent, None when name has no value (a usage error)."""
+    if name not in argv:
+        return default
+    k = argv.index(name)
+    return argv[k + 1] if k + 1 < len(argv) and not argv[k + 1].startswith("--") else None
+
+
 def main(argv):
     if "--live" in argv:
         k = argv.index("--live")
-        if len(argv) < k + 3 or argv[k + 1] not in ARMS or argv[k + 2].startswith("--") or "--placebo" in argv:
+        if (len(argv) < k + 3 or argv[k + 1] not in ARMS or argv[k + 2].startswith("--") or "--placebo" in argv
+                or opt(argv, "--ref", "r8train") is None):
             sys.exit(f"usage: stage1_spend.py --live <{'|'.join(ARMS)}> <run> [--ref r8train] (not with --placebo)")
-        ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
+        ref = opt(argv, "--ref", "r8train")
         sealed, man, train, key_of = setup()
         return live(argv[k + 1], argv[k + 2], ref, sealed, man, train, key_of)
-    ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
-    placebo = argv[argv.index("--placebo") + 1] if "--placebo" in argv else None
+    ref, placebo = opt(argv, "--ref", "r8train"), opt(argv, "--placebo", None)
+    if ref is None or ("--placebo" in argv and placebo is None):
+        sys.exit("usage: stage1_spend.py [--placebo <run>] [--ref r8train] | --live <arm> <run> [--ref r8train]")
     sealed, man, train, key_of = setup()
     night = night_worst = 0.0
     for arm in ARMS:
