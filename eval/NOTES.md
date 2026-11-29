@@ -2498,3 +2498,25 @@ Its Dockerfile is r9seat's, with `ENV CRUCIBLE_SEATS=2` swapped for the arm's si
 b46277c's `crucible/` equals dcdf4fd's (the last mentions code commit). Neither image carries `CRUCIBLE_VERIFY_BATCH`
 (5de41ba is later), so the arms stay unstacked. The runs' order and bars are unchanged. Falsifier: an arm's
 review.json showing a knob other than its own (seats 2, or a recall-first prompt in the mentions run).
+
+### 2026-11-29 · the batch arm's drop audit on stored assumed-intent drops (COMMITMENTS 11-25 item, < $1)
+
+**Question.** The 11-23 entry found one real miss, three-mesh-bvh `ndcToCameraRay` "no compatibility path". The
+verifier dropped it in three rounds on "there is precedent" and a sign-off it never found; the maintainer then asked
+for exactly that path. The 11-25 commitment: A/B a verifier change on stored claims before changing any wording.
+Since then `CRUCIBLE_VERIFY_BATCH` (focus item d) added a drop audit whose prompt names "intended, with no code shown"
+as a doubt. So first: does the audit, as built, already restore this shape, without restoring the right drops?
+`eval/replays/audit_assumed.py` sends the 36 hand-labelled drops (`eval/replays/data/assumed_intent_labels.tsv`: 3
+assumed-intent rows, all the bvh claim, and 33 right drops) through `review.audit_drops`. That is the real code
+path, fresh, in groups of 6, on the audit's default model (Opus). The stored per-claim evidence stands in as the
+counter-evidence. Two rounds.
+
+**Dry read ($0):** the stored evidence cites a file:line in 29 of 36 drops, **including all 3 assumed-intent rows**.
+So the citation gate (`cited()`) would let the bvh drop stand. Only the audit can restore it.
+
+**Bar, fixed before the run:** "covered" when, in each of 2 rounds, all 3 yes-rows are restored AND at most 16 of the
+33 right drops are. Covered: no verifier wording change, and the 11-25 item closes as handled by item d. Not covered:
+a wording change goes on the queue as a stored-claim A/B. It is not built this shift: no new lever before stage 1.
+**Limits:** this tests the audit only. The batched verifier, with its own doubt list, might not drop the claim in the
+first place, and stored runs can't show that. The stored evidence was written under the old rule, which needed no
+counter-evidence.
