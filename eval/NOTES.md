@@ -2290,3 +2290,27 @@ it, if at all, as a cost and precision check (verification $ per PR, false alarm
 of whichever recall lever passes its stage 1, as that lever's next arm. Falsifier for this reading: a stage-1 run of
 the seat or recall-first in which a high item is raised in the right file and then dropped by the per-claim verifier
 without a cited disproof. Check every stage-1 run's drops with this script before deciding.
+
+### 2026-11-29 · `EXPR_PATH` reads a bare dotted name as a path: what the sweep loses ($0, no code change)
+
+**Question.** `EXPR_PATH` (review.py:1134) fullmatches a bare dotted name whose last part is 1-5 word chars
+(`req.body`, `branch.name`), so `expr_sites` never sweeps a finding that quotes one (found while pinning its bounds,
+08a72b5). Does the exclusion cost any real third site?
+**Method.** `expr_sites` per kept finding, as shipped and with the `EXPR_PATH` exclusion off, on each review's own diff;
+sites gained only with it off are read (TRAIN: tagged against golden items at the file, span +-3, as in
+mentions_train.py). Each finding is swept alone (fresh `seen`), so this over-counts if anything.
+`eval/replays/exprpath_train.py <run>` (refuses sealed keys); R6's try-agent dirs are gone, so R8's TRAIN dirs stand in.
+| store | kept findings | quote an excluded span | findings gaining a site | gained sites on a true golden item |
+|---|---|---|---|---|
+| our own reviews (~/.crucible/reviews, not crucible's own, unique by repo+id; 44 of 46 with a checkout) | 716 | 46 | 2 | n/a (read by hand: both wrong sites) |
+| R8 TRAIN, `r8train` | 395 | 33 | 3 | 0 (1 golden-fp, 2 none) |
+| R8 TRAIN, `r8base` | 383 | 34 | 2 | 0 (2 none) |
+- Of the 10 own-review findings whose only code span is bare dotted, **0 of 10** lose a sweep: in none does the span
+  sit on an added line within `EXPR_WIN` of the finding's own line, so `expr_sites` stops before `EXPR_PATH` matters.
+- The 2 own-review gains are wrong sites: a missing-CHANGELOG finding swept to another `geometry.index.array` use, and
+  an untested-path finding swept `branch.name` into a test's `active_branch.name` asserts.
+- 4 of TRAIN's 5 gains come from quoted real file names (`config.json`, `pyproject.toml`): the exclusion doing its job.
+  The fifth (`pull_request.base`) lands in a test file on no golden item.
+**Reading.** Wrong in kind, but harmless on every store we have: 0 true sites lost, and a fix would add verifier
+work on wrong sites. Not changed. Falsifier: a stored or stage-1 review whose missed high item sits on a line repeating a
+bare dotted name its finding quotes. Re-run this script on each new TRAIN run.
