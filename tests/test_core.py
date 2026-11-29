@@ -1807,6 +1807,22 @@ class TestRealUseBugs(unittest.TestCase):
         self.assertTrue(body.endswith("Related issue: #5"))
         self.assertEqual(S.keep_required_lines("Closes #1\nx", "Closes #1\ny")[1], [])
 
+    def test_c_polish_keeps_reworded_link_paragraph_once(self):
+        # DRG-259 (pathtracer-sheen): a paragraph opening "Related to #1010:" that the rewrite reworded but kept
+        # with the same link must not be appended again
+        url = "https://github.com/o/r/pull/1010#issuecomment-7"
+        orig = f"Title line\n\nRelated to #1010: sheen from the list in {url}. Same pattern as #1018.\n\nTested."
+        new = f"Related to #1010: sheen, from the list in {url}. This follows #1018.\n\nTested."
+        body, restored = S.keep_required_lines(orig, new)
+        self.assertEqual((body, restored), (new, []))
+        self.assertEqual(S.keep_required_lines(orig, new.replace(f"{url}.", f"{url}, as before."))[1], [])
+        # the rewrite dropped the URL: the original goes back
+        self.assertEqual(S.keep_required_lines(orig, "Related to #1010: sheen.\n\nTested.")[1], [orig.split("\n")[2]])
+        # a closing paragraph reworded to a non-closing one still loses "Fixes": put it back
+        fx = "Fixes #12: the parser crashed on empty input, so it now returns early."
+        self.assertEqual(S.keep_required_lines(fx, "Related to #12: the parser no longer crashes on empty input.")[1], [fx])
+        self.assertEqual(S.keep_required_lines(fx, "Fixes #12. The parser returned early on empty input.")[1], [])
+
     def test_d_polished_draft_is_not_judged_implicitly(self):
         with tempfile.TemporaryDirectory() as d:
             open(os.path.join(d, "PR_DRAFT.polished.md"), "w").write("# P\n\npolished")
