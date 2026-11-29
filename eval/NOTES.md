@@ -2318,3 +2318,30 @@ mentions_train.py). Each finding is swept alone (fresh `seen`), so this over-cou
 **Reading.** Wrong in kind, but harmless on every store we have: 0 true sites lost, and a fix would add verifier
 work on wrong sites. Not changed. Falsifier: a stored or stage-1 review whose missed high item sits on a line repeating a
 bare dotted name its finding quotes. Re-run both scripts on each new TRAIN run.
+
+### 2026-11-29 · reviews per UTC day beside median wall time (BLAZE's volume-vs-latency falsifier, $0)
+
+**Question.** BLAZE (11-29 note, technique 1): before crediting a change for a latency move, check whether volume moved
+with it. BLAZE also asked for crucible's median review wall time on 11-27 and 11-28, completed-day basis.
+**Method.** `eval/replays/walltime_days.py [first last]` reads every done review.json under ~/.crucible/reviews,
+converts its naive local stamps to UTC, and prints n, median and p90 wall time (finished - started), median files
+and median cost per UTC day, on both the completed-day and the created-day basis, split upstream / self (crucible's own
+self-reviews). It also prints how many reviews cross a UTC midnight, how often n and the median moved the same way day
+to day, and Spearman rho of wall time against files and against cost over single reviews. Store caveat: one record
+per (repo, sha), so a --force re-run overwrites the earlier one; n counts commits, not runs.
+| completed-day (UTC) | upstream n | median wall s | p90 | self n | median wall s | p90 |
+|---|---|---|---|---|---|---|
+| 11-26 | 3 | 47 | 79 | 4 | 190 | 231 |
+| 11-27 | 8 | 118 | 174 | 27 | 116 | 210 |
+| 11-28 | 15 | 114 | 203 | 7 | 60 | 197 |
+- "all" rows: 11-27 n 35, median 116 s; 11-28 n 22, median 94 s (93.5), the 11-28 note's hand count, now scripted.
+- The two bases give the same rows: 0 reviews in the window cross a UTC midnight (reviews take minutes).
+- Volume vs median, 11-26..11-28: 1 step together, 1 opposite, in each group. Over 11-20..11-28 (8 steps): upstream
+  5 together / 3 opposite, self 6 / 2. Small n per day (3-45), so no day's median is quotable alone.
+- What does track wall time, 11-20..11-28 single reviews: cost, rho 0.87 upstream (n 128) and 0.88 self (n 93);
+  files changed, rho 0.17 and 0.11.
+**Reading.** crucible has no queue, so volume can't slow a review; day-to-day co-movement here is the mix of reviews,
+not load. Wall time follows the model work a review does (cost as its proxy), not its file count. So a latency claim
+for crucible should be made per review against its cost or calls, never per day. Falsifier: a day with flat median
+cost whose median wall time doubles (provider latency, not crucible's work). Re-run on any speed
+change (LENS SPEED item).
