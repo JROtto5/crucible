@@ -4952,8 +4952,15 @@ class TestAIAttribution(unittest.TestCase):
             self.assertTrue(S._is_disclosure(line), line)
         for line in ("Co-authored-by: Jane Doe <jane@example.com>", "I am a maintainer of the agent pool.",
                      "I am adding a test for the bot.", "The agent model is unchanged.",
-                     "Uses the Gemini API client from #12.", "x" * 150 + " AI-assisted " + "y" * 60):
+                     "Uses the Gemini API client from #12.", "x" * 150 + " AI-assisted " + "y" * 60,
+                     # review73: prose about an AI feature or tool, not about how the PR was written
+                     "Add AI-assisted code completion to the editor.", "Test vectors generated with OpenAI tiktoken.",
+                     "I'm an AI/ML engineer at X; this fixes our loader.", "Fix x, with AI-assisted completion now cached.",
+                     "AI-assisted code completion is now cached."):
             self.assertFalse(S._is_disclosure(line), line)
+        for line in ("AI-assisted: yes", "This PR was AI-assisted.", "AI assistance was used for the tests.",
+                     "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code."):
+            self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):
         agent = "I am a Claude (Opus 5.5) agent working through the contributor's account."
@@ -4966,6 +4973,17 @@ class TestAIAttribution(unittest.TestCase):
         self.assertEqual((body, back), (f"Fix x, tidier.\n\n{agent}\n\nAgent-Model: claude-opus-5-5", [agent]))
         self.assertEqual(S.keep_disclosure_lines(orig, orig), (orig, []))
         self.assertEqual(S.keep_disclosure_lines("Fix x.", "Fix x.\n\nAssisted-by: Claude"), ("Fix x.\n\nAssisted-by: Claude", []))
+
+    def test_keep_disclosure_lines_never_overwrites_merged_facts(self):
+        # review73 CR-0b2ed64f: the rewrite merged the disclosure with a test result; overwriting that line lost it
+        orig = "Written by a Claude agent.\n\nTested with pytest -k remote."
+        body, back = S.keep_disclosure_lines(orig, "Written by a Claude agent; tested with pytest -k remote.")
+        self.assertEqual((body, back), ("Written by a Claude agent.\n\nWritten by a Claude agent; tested with pytest -k remote.",
+                                        ["Written by a Claude agent."]))
+        # each missing line replaces the reworded line closest to it, not the first disclosure-shaped one
+        a, t = "Assisted-by: Claude Opus 5.5", "Agent-Model: claude-opus-5-5"
+        body, back = S.keep_disclosure_lines(f"Fix x.\n\n{a}\n{t}", "Fix x.\n\nAgent-Model: opus-5-5\nAssisted-by: Claude, Opus 5.5")
+        self.assertEqual((body, back), (f"Fix x.\n\n{t}\n{a}", [a, t]))
 
     def test_polish_keeps_a_required_disclosure_it_reworded(self):
         """DRG-202 (GitPython, lane 2026-11-23_0700): the rewrite turned the CONTRIBUTING-required agent line into
