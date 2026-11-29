@@ -4959,7 +4959,9 @@ class TestAIAttribution(unittest.TestCase):
                      "AI-assisted code completion is now cached."):
             self.assertFalse(S._is_disclosure(line), line)
         for line in ("AI-assisted: yes", "This PR was AI-assisted.", "AI assistance was used for the tests.",
-                     "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code."):
+                     "- AI-assisted (Claude Opus 5.5)", "This change was generated with Claude Code.",
+                     # review74: hyphenated self-descriptions and the bare form
+                     "I am a Claude-based coding agent.", "I am an AI-powered agent.", "I am an AI."):
             self.assertTrue(S._is_disclosure(line), line)
 
     def test_keep_disclosure_lines(self):
@@ -4980,6 +4982,11 @@ class TestAIAttribution(unittest.TestCase):
         body, back = S.keep_disclosure_lines(orig, "Written by a Claude agent; tested with pytest -k remote.")
         self.assertEqual((body, back), ("Written by a Claude agent.\n\nWritten by a Claude agent; tested with pytest -k remote.",
                                         ["Written by a Claude agent."]))
+        # review74: a longer pure reword (no fact beyond the disclosure) is still replaced, so there is one disclosure
+        agent = "I am a Claude (Opus 5.5) agent working through the contributor's account."
+        for reword in ("This PR was written by a Claude agent.", "I'm an AI agent acting via the contributor's account."):
+            self.assertEqual(S.keep_disclosure_lines(f"{agent}\n\nFix x.", f"{reword}\n\nFix x, tidier."),
+                             (f"{agent}\n\nFix x, tidier.", [agent]), reword)
         # each missing line replaces the reworded line closest to it, not the first disclosure-shaped one
         a, t = "Assisted-by: Claude Opus 5.5", "Agent-Model: claude-opus-5-5"
         body, back = S.keep_disclosure_lines(f"Fix x.\n\n{a}\n{t}", "Fix x.\n\nAgent-Model: opus-5-5\nAssisted-by: Claude, Opus 5.5")
