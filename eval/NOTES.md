@@ -2398,21 +2398,28 @@ The placebo turned up two flaws in the bars as first written. Both show before a
    the same code lose 4. A lever that gains its +3 would still fail (b) by chance. The mentions arm already had the
    fix: a loss counts only if that PR, re-run once, loses it again. **Amended:** seat/rf (b) use the same rule
    (`--rerun`). Losses with no re-run leave (b) unread (FAIL, "unconfirmed"). A re-run missing a lost PR gives no
-   verdict (exit 2), rather than clearing the loss.
+   verdict (exit 2), rather than clearing the loss. **The same holds for gains (self-review, round 1).** Confirming
+   only losses would tilt (a) toward the arm. Swapped (r8train as the arm, r8base as ref), the same pair of rounds
+   gains 4 and nets +2, one short of +3. So seat/rf (a) counts ref's credited items, less confirmed losses, plus
+   gains the re-run credits again. The re-run covers every PR with a gain or a loss, and with no re-run (a) is
+   unread. Seat (c) counts confirmed gains only.
 2. **The cost bar of seat/rf ("mean ≤ $3.00 per PR over the 13") fails on the reference itself.** r8train's mean on
    the 13 is **$3.61** (60-PR mean $2.67). The 10 miss PRs are large, and PRs 2 and 13 reach the $5 budget. So
    the bar would fail the arm whatever it found. **Amended:** mean ≤ ref's mean on the 13 × $3.00 / ref's TRAIN mean,
    that is ≤ **$4.05** today. This is the same headroom the $3.00 target gives on all 60. It is looser than the seat's
    own estimate (+$0.29 on the 60). johnr's ≤ $3/PR target is still enforced as written at stage 2 (TRAIN-60, mean
    ≤ $3.00).
-Each bar as first written is still printed beside the amended one. Unchanged: (a) ≥ ref + 3, high micro P ≥ 90, 0
-high-view false positives on PRs 2, 5, 19, and every mentions bar. Seat (c) ("carried by the second seat alone") is
+Each bar as first written is still printed beside the amended one. Unchanged: (a)'s +3, high micro P ≥ 90, 0
+high-view false positives on PRs 2, 5, 19, and every mentions bar. Mentions (a) stays a one-round read: its three
+targets were missed in both stored rounds, so no round noise on them has been seen. Seat (c) ("carried by the second seat alone") is
 read strictly: every row that credits the item is seat-2-only. The looser count is printed beside it.
-**Placebo verdicts, amended bars:** seat FAIL (a 10 vs 12, b unconfirmed, c 0), rf FAIL (a, b unconfirmed), mentions
-FAIL (a 0 of 3). r8train against itself: rf FAIL on (a) only (12 vs 12). So no arm can pass on noise or on a
-copy of the reference.
-**For the main session tonight:** a seat or rf run with losses on the 10 needs one re-run of only the PRs with
-losses before (b) is read. Budget about $3.6 per re-run PR. With 4 losses, as in the placebo, that is about 4 PRs,
-≈ $15.
-Falsifier for amendment 1: a third stored round of the same code that loses ≤ 1 of r8train's 12. Then the noise
-reading rests on one pair of rounds, and the rule costs re-runs for nothing.
+**Placebo verdicts, amended bars:** seat FAIL (unconfirmed with no re-run; with `--rerun r8train`, a 12 vs 12, c 0),
+rf FAIL the same way. Swapped rf: FAIL with `--rerun r8base` (10 vs 10, no gain repeats). Mentions FAIL (a 0 of 3).
+These two stored rounds can't pass an arm in either direction, with or without the re-run rule. The false-pass rate of
+(a) at +3 is still unmeasured: one pair of rounds is the only noise sample, and its largest net swing is +2.
+**For the main session tonight:** a seat or rf run with any change on the 10 needs one re-run of only the PRs with a
+gain or a loss before (a) and (b) are read. Budget about $3.6 per re-run PR. The placebo changed 5 PRs (13, 29, 86, 90,
+192), about $18.
+Falsifiers: for amendment 1, a third stored round of the same code that changes ≤ 1 of r8train's credited items (then
+the noise reading rests on one pair and the re-runs buy nothing). For (a), any no-lever round pair whose confirmed net
+swing reaches +3 (then +3 is inside the noise and the bar needs widening before it is read).
