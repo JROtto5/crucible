@@ -1,4 +1,4 @@
-"""stage1_spend.py [--placebo r8base] : tonight's stage-1 spend, pre-registered from stored runs at $0 (eval/NOTES
+"""stage1_spend.py [--placebo r8base] | --live <seat|rf|mentions> <run> : tonight's stage-1 spend, pre-registered from stored runs at $0 (eval/NOTES
 2026-11-29). Written before any stage-1 run exists. Prints, per arm (seat, rf, mentions), the PRs it runs, ref's
 (r8train) review $ on them, the cost bar's cap, the hard ceiling (ReviewBench's $5 budget per PR), the re-run's
 estimate and ceiling, and the stop rule. With --placebo, applies the stop rule to a stored run scored as the arm
@@ -13,7 +13,13 @@ The stop rule follows from stage1.py's bars, which it imports, so it cannot drif
   carried by seat 2 alone ((c) reads the confirmed subset), (3) every bar read off the arm's own run passes: high
   micro P >= 90, 0 high-view false positives on 2, 5, 19, the cost bar; for mentions (a), (c) and (d). Else FAIL with
   no re-run. Only PRs with a gain or a loss are re-run (mentions: a loss), all of them (stage1.py gives no verdict on
-  a partial re-run)."""
+  a partial re-run).
+
+--live <arm> <run> is the check the main session runs during tonight's arm: it reads only the finished PRs'
+review.json cost_usd (no judge needed), prints the summed $ against cap x n and says STOP or CONTINUE. Once every PR
+is judged it also applies rule 2 (BUY the re-run of the listed PRs, NO RE-RUN NEEDED, or STOP). The stop is checked
+between PRs, so an arm can end past cap x n by the PRs still in flight (each held by the $5 budget). Every $ figure
+but the hard ceilings is an estimate."""
 import importlib.util, json, os, sys
 
 _spec = importlib.util.spec_from_file_location("stage1", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage1.py"))
@@ -84,7 +90,38 @@ def stop_check(arm, run, ref, sealed, man, key_of, idx, cap):
     return not why, why, changed
 
 
+def live(arm, run, ref, sealed, man, train, key_of):
+    idx, _, _, cap = plan(arm, ref, sealed, man, train, key_of)
+    done = {}
+    for i in idx:
+        rj = f"{B}/.try-agent-{run}/out/{key_of[i]}/review.json"
+        c = json.load(open(rj)).get("cost_usd") if os.path.isfile(rj) else None
+        if c is not None:
+            done[i] = c
+    spent = sum(done.values())
+    print(f"{arm} live: {run}, {len(done)} of {len(idx)} PRs finished, summed ${spent:.2f} vs stop at ${cap * len(idx):.2f}")
+    if spent > cap * len(idx):
+        print("STOP: the cost bar has failed whatever the rest cost; FAIL, no judge, no re-run")
+        return 1
+    details = f"{B}/runs/{run}/scoring/results.details.json"
+    judged = set(s1.load_run(run, sealed)) if os.path.isfile(details) else set()
+    if len(done) < len(idx) or any(key_of[i] not in judged for i in idx):
+        print("CONTINUE: under the stop; rule 2 is read once every PR is finished and judged")
+        return 0
+    buy, why, ch = stop_check(arm, run, ref, sealed, man, key_of, idx, cap)
+    if not buy:
+        print(f"STOP: FAIL, no re-run: {'; '.join(why)}")
+        return 1
+    print(f"BUY re-run of {ch}" if ch else "NO RE-RUN NEEDED: no gain or loss to confirm; read stage1.py without --rerun")
+    return 0
+
+
 def main(argv):
+    if "--live" in argv:
+        k = argv.index("--live")
+        ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
+        sealed, man, train, key_of = setup()
+        return live(argv[k + 1], argv[k + 2], ref, sealed, man, train, key_of)
     ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
     placebo = argv[argv.index("--placebo") + 1] if "--placebo" in argv else None
     sealed, man, train, key_of = setup()
@@ -95,8 +132,8 @@ def main(argv):
         print(f"{arm}: {len(idx)} PRs {idx}")
         print(f"  ref {ref} review $ on them: sum {sum(cost.values()):.2f}, mean {rmean:.2f};"
               f" cost bar cap {cap:.2f}/PR -> mid-run stop at summed ${cap * len(idx):.2f}")
-        print(f"  arm run: expected <= ${cap * len(idx):.2f} (else stopped), hard ceiling ${BUDGET * len(idx):.2f}"
-              f" ({len(idx)} x ${BUDGET:.2f} budget)")
+        print(f"  arm run: estimate up to ${cap * len(idx):.2f} (the stop), hard ceiling ${BUDGET * len(idx):.2f}"
+              f" ({len(idx)} x ${BUDGET:.2f} budget; the stop is checked between PRs, so add the PRs in flight)")
         rr_worst = BUDGET * len(on)
         rr_exp = sorted((cost[i] * cap / rmean for i in on), reverse=True)
         print(f"  re-run (only if bought; PRs it may cover: {on}): ref-scaled $ if all change {sum(rr_exp):.2f},"
@@ -105,12 +142,13 @@ def main(argv):
             for run, rf in ((placebo, ref), (ref, placebo)):
                 _, _, rm2, cap2 = plan(arm, rf, sealed, man, train, key_of)
                 buy, why, ch = stop_check(arm, run, rf, sealed, man, key_of, idx, cap2)
-                rr = sum(s1.pr_stats(key_of[i], s1.load_run(rf, sealed)[key_of[i]], rf)["cost"] for i in ch) * cap2 / rm2
-                print(f"  placebo {run} as arm vs {rf}: {'BUY re-run of ' + str(ch) + f' (~${rr:.2f})' if buy else 'STOP, FAIL, no re-run'}"
+                RF = s1.load_run(rf, sealed)
+                rr = sum(s1.pr_stats(key_of[i], RF[key_of[i]], rf)["cost"] for i in ch) * cap2 / rm2
+                print(f"  placebo {run} as arm vs {rf}: {('BUY re-run of ' + str(ch) + f' (~${rr:.2f})' if ch else 'NO RE-RUN NEEDED') if buy else 'STOP, FAIL, no re-run'}"
                       + ("" if buy else f": {'; '.join(why)} (would have re-run {ch}, ~${rr:.2f})"))
         night += cap * len(idx) + sum(rr_exp); night_worst += BUDGET * len(idx) + rr_worst
-    print(f"night, all three stage-1 arms, every re-run bought: <= ${night:.2f} with the mid-run stop,"
-          f" hard ceiling ${night_worst:.2f}; judges are billed as weekly account %, not $")
+    print(f"night, all three stage-1 arms, every re-run bought: estimate ${night:.2f} (not a bound),"
+          f" hard ceiling ${night_worst:.2f} (the only bound); judges are billed as weekly account %, not $")
     return 0
 
 

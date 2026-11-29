@@ -2437,8 +2437,10 @@ does not restate them.
 | seat | 13 | 46.95 (mean 3.61) | 4.05/PR | 52.70 | 65.00 | 40.82 (the 10) | 50.00 |
 | rf | 13 | 46.95 (mean 3.61) | 4.05/PR | 52.70 | 65.00 | 40.82 (the 10) | 50.00 |
 | mentions | 8 | 27.26 (mean 3.41) | 3.56/PR | 28.46 | 40.00 | 28.46 (the 8) | 40.00 |
-Night, all three arms with every re-run bought: at most **$243.97** with the mid-run stop, hard ceiling $310.00. The
-judges are billed as weekly account %, not $. They are bounded by the standing 85%-weekly stop on borrowed accounts.
+Night, all three arms with every re-run bought: **estimate $243.97** (cap × n per arm plus the ref-scaled re-runs;
+not a bound). **The only bound is the hard ceiling, $310.00**, the $5 budget per PR. The mid-run stop is checked
+between PRs, so an arm can end past cap × n by the PRs still in flight, each still held by its $5. The judges are
+billed as weekly account %, not $. They are bounded by the standing 85%-weekly stop on borrowed accounts.
 **Order:** seat, then rf, then mentions, one arm per run, never stacked. Each arm's re-run, if bought, comes before
 the next arm starts.
 
@@ -2455,8 +2457,14 @@ the next arm starts.
    Otherwise **FAIL** with no re-run. The re-run covers every PR with a gain or a loss (mentions: a loss), since
    stage1.py gives no verdict on a partial one. It runs to the end, with the $5-per-PR budget as its only limit.
 3. **Verdict:** `stage1.py <arm> <run> --rerun <rerun>`, as it prints. No bar is re-read or re-argued after.
+**Applied by a script, not by hand:** `stage1_spend.py --live <arm> <run>` reads the finished PRs' review.json
+`cost_usd` (no judge needed) and prints STOP or CONTINUE for rule 1. Once every PR is judged, it prints rule 2's
+answer: STOP, BUY re-run of the listed PRs, or NO RE-RUN NEEDED. Checked on r8base/r8train as complete runs (the
+same verdicts as the table below) and on a copy of r8base with 2 of 13 review.json files left out. That copy printed
+"11 of 13 finished, $31.87 vs stop at $52.70, CONTINUE" and exited 0.
 
-**Placebo** (r8base scored as the arm against r8train, then the pair swapped; neither round has a seat or a lever):
+**Placebo** (r8base scored as the arm against r8train, then the pair swapped; neither round has a seat or a lever).
+"saves" is the re-run not bought:
 | arm | r8base as arm | r8train as arm (swapped) |
 |---|---|---|
 | seat | STOP: gains 2 < 3; 0 carried by seat 2 alone (saves ~$22.01) | STOP: 0 carried by seat 2 alone (saves ~$23.99) |
