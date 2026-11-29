@@ -2,8 +2,8 @@
 recall-first 11-26, mentions 11-27), applied to a stored ReviewBench run at $0, so the verdict is read off, not argued.
 Written 2026-11-28, before any stage-1 run exists; every bar below is copied from its NOTES entry, none chosen after.
 Amended 2026-11-29, still before any stage-1 run, from a placebo read (r8base, nearly r8train's code, scored as if it
-were the seat/rf arm; eval/NOTES 11-29): seat/rf (b) counts a loss only if a --rerun of that PR loses it again (the
-mentions rule), and their cost bar is the $3.00 target scaled by ref's mean on the 13 over its TRAIN mean. Each bar as
+were the seat/rf arm; eval/NOTES 11-29): seat/rf (a) and (b) count a loss only if a --rerun of that PR loses it
+again (the mentions rule) and a gain only if the re-run credits it again, and their cost bar is the $3.00 target scaled by ref's mean on the 13 over its TRAIN mean. Each bar as
 first written is still printed. Seat (c) reads "carried by the second seat alone" strictly: every crediting row is
 seat-2-only; the looser count (any crediting row seat-2-only) is printed beside it.
 
@@ -109,40 +109,48 @@ def main(argv):
         hr = sum(len(a[i]["credited"]) for i in idx); hn = sum(len(a[i]["high_tp"]) for i in idx)
         print(f"  high micro R {hr}/{hn}; compare runs/{run}/scoring/results.json micro.by_severity.high")
         return 0
-    def confirm(lost):
-        """A loss counts only if that PR, re-run once (--rerun), loses it again; None when the re-run lacks a PR."""
+    def confirm(lost, gained=()):
+        """With --rerun, a loss counts only if that PR's re-run loses it again, and a gain only if the re-run credits it
+        again; without one, both lists come back as they are. None when the re-run lacks a PR with a change."""
         if not rerun:
-            if lost:
-                print(f"  losses {lost} need one re-run of those PRs (--rerun) before bar (b) is read")
-            return lost
+            if lost or gained:
+                print(f"  changes on {sorted({i for i, _ in [*lost, *gained]})} need one re-run of those PRs (--rerun)"
+                      " before the bars that confirm them are read")
+            return lost, list(gained)
         RR = load_run(rerun, sealed)
-        unrun = sorted({i for i, _ in lost if key_of[i] not in RR})
-        if unrun:  # a loss on a PR the re-run left out is unconfirmed, not cleared
+        unrun = sorted({i for i, _ in [*lost, *gained] if key_of[i] not in RR})
+        if unrun:  # a change on a PR the re-run left out is unconfirmed, not cleared
             print(f"INCOMPLETE: --rerun {rerun} has no judged row for manifest indices {unrun}; no verdict")
             return None
-        return [(i, g) for i, g in lost if g not in pr_stats(key_of[i], RR[key_of[i]], rerun)["credited"]]
+        again = {i: pr_stats(key_of[i], RR[key_of[i]], rerun)["credited"] for i, _ in [*lost, *gained]}
+        return [(i, g) for i, g in lost if g not in again[i]], [(i, g) for i, g in gained if g in again[i]]
 
     bars = []
     if arm in ("seat", "rf"):
         on = MISS10
         got = sum(len(a[i]["credited"]) for i in on); had = sum(len(r[i]["credited"]) for i in on)
         lost = [(i, g) for i in on for g in sorted(r[i]["credited"] - a[i]["credited"])]
-        print(f"  as first written, (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= 1 else 'FAIL'} ({len(lost)})")
-        lost = confirm(lost)
-        if lost is None:
+        gained = [(i, g) for i in on for g in sorted(a[i]["credited"] - r[i]["credited"])]
+        print(f"  as first written, (a) >= ref + 3 on one round: {'PASS' if got >= had + 3 else 'FAIL'} ({got} vs {had});"
+              f" (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= 1 else 'FAIL'} ({len(lost)})")
+        both = confirm(lost, gained)
+        if both is None:
             return 2
+        lost, gained = both
+        net = had - len(lost) + len(gained)  # ref's credited, less confirmed losses, plus confirmed gains
         fp_clean = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in CLEAN3)
-        bars += [("(a) high credited on the 10 >= ref + 3", got >= had + 3, f"{got} vs {had}"),
+        bars += [("(a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run)",
+                  bool(rerun or not (lost or gained)) and net >= had + 3,
+                  f"{net} vs {had}, confirmed gains {gained}" + ("" if rerun or not (lost or gained) else " (unconfirmed: re-run first)")),
                  ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
                   f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)"))]
         if arm == "seat":
             alone = loose = 0
-            for i in on:
-                for gi in sorted(a[i]["credited"] - r[i]["credited"]):
-                    by = [seat_of(c, a[i]["review"]) for c in a[i]["cands"] if gi in (c.get("covered_golden_indices") or [])]
-                    alone += bool(by) and all(s == "seat2-only" for s in by)
-                    loose += "seat2-only" in by
-                    print(f"  gained {i}#{gi} credited by {by}")
+            for i, gi in gained:  # the confirmed gains with --rerun; without one, the one-round gains
+                by = [seat_of(c, a[i]["review"]) for c in a[i]["cands"] if gi in (c.get("covered_golden_indices") or [])]
+                alone += bool(by) and all(s == "seat2-only" for s in by)
+                loose += "seat2-only" in by
+                print(f"  gained {i}#{gi} credited by {by}")
             bars.append(("(c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only)", alone >= 2,
                          f"{alone} (any crediting row seat-2-only: {loose})"))
         r60 = [pr_stats(key_of[i], R[key_of[i]], ref)["cost"] for i in train["manifest_indices"] if key_of[i] in R]
@@ -158,9 +166,10 @@ def main(argv):
         for nwo, gi in MENTIONS_TARGETS:
             i = next(i for i in idx if nwo in man[i]["nwo"])
             tg.append((nwo, gi, gi in a[i]["credited"]))
-        lost = confirm([(i, g) for i in idx for g in sorted(r[i]["credited"] - a[i]["credited"])])
-        if lost is None:
+        both = confirm([(i, g) for i in idx for g in sorted(r[i]["credited"] - a[i]["credited"])])
+        if both is None:
             return 2
+        lost = both[0]
         fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in idx)
         bars += [("(a) >= 2 of AO #4, AO #17, entebus #32 credited", sum(t[2] for t in tg) >= 2, str(tg)),
                  ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
