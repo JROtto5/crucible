@@ -44,8 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROUNDS = int(sys.argv[sys.argv.index("--rounds") + 1]) if "--rounds" in sys.argv else 2
 DRY = "--dry" in sys.argv
 ALL = "--all" in sys.argv
-BASE_RIGHT = ([int(x) for x in sys.argv[sys.argv.index("--base-right") + 1].split(",")]
-              if "--base-right" in sys.argv else None)
+BASE_RIGHT = (sys.argv[sys.argv.index("--base-right") + 1].split(",") if "--base-right" in sys.argv else None)
 VARIANT = "--variant" in sys.argv
 # --variant: one candidate sentence added to the audit's doubt list (not in review.py; measured here first)
 VARIANT_TEXT = ('An intent, a sign-off or a permission is a doubt too when it is inferred rather than shown for this '
@@ -101,15 +100,11 @@ def main():
     cited = sum(v["disproof"] == "line" for _, _, v in items)
     print(f"{len(items)} drops, {len(yes)} assumed-intent; stored evidence cites a file:line in {cited} "
           f"(yes-rows: {sum(items[i][2]['disproof'] == 'line' for i in yes)})")
-    if DRY:
-        for r, f, v in items:
-            print(f"  {r['n']:>2} {r['assumed_intent']:3} {v['disproof']:4} {r['repo']} {f['title'][:70]}")
-        return
-    model = review.audit_model(MODELS["opus"], MODELS["sonnet"])
-    budget, n = Budget(5.0), review.VERIFY_BATCH
-    verdict_all = True
     if VARIANT and not DRY and (BASE_RIGHT is None or len(BASE_RIGHT) < ROUNDS):
         sys.exit("--variant needs --base-right with one count per round (the base run's right drops restored)")
+    if BASE_RIGHT is not None and not all(x.strip().isdigit() for x in BASE_RIGHT):
+        sys.exit(f"--base-right wants counts like 10,11, not {','.join(BASE_RIGHT)}")
+    base_right = [int(x) for x in BASE_RIGHT or ()]
     desc = [i for i, (_, f, _) in enumerate(items) if os.path.basename(f.get("file") or "") == "PR_DRAFT.md"]
     audited = [i for i, (_, _, v) in enumerate(items) if ALL or (i not in desc and review.cited(v))]
     gate = [i for i in range(len(items)) if i not in audited and i not in desc]
@@ -120,6 +115,14 @@ def main():
     a_yes = [i for i in audited if i in yes]
     print(f"audited {len(audited)} ({len(a_yes)} yes-rows); kept by the gate unaudited {len(gate)} "
           f"({sum(i in yes for i in gate)} yes-rows): {' '.join(items[i][0]['n'] for i in gate) or '-'}")
+    if DRY:
+        for i, (r, f, v) in enumerate(items):
+            where = "desc" if i in desc else "audit" if i in audited else "gate"
+            print(f"  {r['n']:>2} {r['assumed_intent']:3} {v['disproof']:4} {where:5} {r['repo']} {f['title'][:64]}")
+        return
+    model = review.audit_model(MODELS["opus"], MODELS["sonnet"])
+    budget, n = Budget(5.0), review.VERIFY_BATCH
+    verdict_all = True
     with tempfile.TemporaryDirectory() as cwd:
         for rnd in range(1, ROUNDS + 1):
             restored = set()
@@ -131,7 +134,7 @@ def main():
                 restored |= {group[i] for i in back}
             y = sum(i in restored for i in yes) + sum(i in yes for i in gate)
             right = len(restored) - sum(i in restored for i in yes)
-            cap = min(MAX_RIGHT_RESTORED, BASE_RIGHT[rnd - 1]) if VARIANT else MAX_RIGHT_RESTORED
+            cap = min(MAX_RIGHT_RESTORED, base_right[rnd - 1]) if VARIANT else MAX_RIGHT_RESTORED
             prop = round(MAX_RIGHT_RESTORED * (len(audited) - len(a_yes)) / (len(items) - len(yes)))
             ok = y == len(yes) and right <= cap
             verdict_all &= ok
