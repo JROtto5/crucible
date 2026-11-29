@@ -2425,3 +2425,48 @@ gain or a loss before (a) and (b) are read. Budget about $3.6 per re-run PR. The
 Falsifiers: for amendment 1, a third stored round of the same code that changes ≤ 1 of r8train's credited items (then
 the noise reading rests on one pair and the re-runs buy nothing). For (a), any no-lever round pair whose confirmed net
 swing reaches +3 (then +3 is inside the noise and the bar needs widening before it is read).
+
+### 2026-11-29 · tonight's stage-1 spend, pre-registered: ceilings, the re-run and a stop rule ($0, before the 22:00 reset)
+
+**Why.** The 09:00 ET check-in asked for the spend to be fixed before any stage-1 run. The arm on its PRs, one
+`--rerun` of only the PRs that change, a $ ceiling from ref's $3.61 mean, and when to stop. Every figure below is
+printed by `eval/replays/stage1_spend.py --placebo r8base` (blaze-3, $0). The stop rule imports stage1.py's bars and
+does not restate them.
+| arm | PRs | ref (r8train) review $ | cost-bar cap | mid-run stop at | hard ceiling (n × $5) | re-run, all changed, ref-scaled | re-run hard ceiling |
+|---|---|---|---|---|---|---|---|
+| seat | 13 | 46.95 (mean 3.61) | 4.05/PR | 52.70 | 65.00 | 40.82 (the 10) | 50.00 |
+| rf | 13 | 46.95 (mean 3.61) | 4.05/PR | 52.70 | 65.00 | 40.82 (the 10) | 50.00 |
+| mentions | 8 | 27.26 (mean 3.41) | 3.56/PR | 28.46 | 40.00 | 28.46 (the 8) | 40.00 |
+Night, all three arms with every re-run bought: at most **$243.97** with the mid-run stop, hard ceiling $310.00. The
+judges are billed as weekly account %, not $. They are bounded by the standing 85%-weekly stop on borrowed accounts.
+**Order:** seat, then rf, then mentions, one arm per run, never stacked. Each arm's re-run, if bought, comes before
+the next arm starts.
+
+**Stop rule (fixed now).**
+1. **Mid-run.** The cost bar is a mean over every PR (seat/rf ≤ $4.05, mentions ≤ ref + $0.15 = $3.56). Once an arm's
+   summed review.json `cost_usd` passes cap × n, the bar has failed whatever the rest cost. Stop the run: **FAIL**,
+   no judge and no re-run.
+2. **Before the re-run.** A re-run only removes gains and confirms losses, so a bar that fails on one round fails
+   after it. Buy the re-run only if all of these hold on the one round:
+   - seat/rf: one-round gains on the 10 ≥ 3, the most the confirmed net can reach.
+   - seat: ≥ 2 of those gains carried by seat 2 alone. (c) reads a subset of them.
+   - Every bar read off the arm's own run passes. Seat/rf: high micro P ≥ 90, 0 high-view FP on 2, 5, 19, and the
+     cost bar. Mentions: (a), (c) and (d).
+   Otherwise **FAIL** with no re-run. The re-run covers every PR with a gain or a loss (mentions: a loss), since
+   stage1.py gives no verdict on a partial one. It runs to the end, with the $5-per-PR budget as its only limit.
+3. **Verdict:** `stage1.py <arm> <run> --rerun <rerun>`, as it prints. No bar is re-read or re-argued after.
+
+**Placebo** (r8base scored as the arm against r8train, then the pair swapped; neither round has a seat or a lever):
+| arm | r8base as arm | r8train as arm (swapped) |
+|---|---|---|
+| seat | STOP: gains 2 < 3; 0 carried by seat 2 alone (saves ~$22.01) | STOP: 0 carried by seat 2 alone (saves ~$23.99) |
+| rf | STOP: gains 2 < 3 (saves ~$22.01) | **BUY** re-run of 13, 29, 86, 90, 192 (~$23.99) |
+| mentions | STOP: 0 of 3 targets (saves ~$8.31) | STOP: mid-run, $27.26 > $23.09; 0 of 3; mean over cap |
+So in 5 of 6 placebo reads the rule stops before the re-run is bought, and every one of those reads fails stage 1
+anyway. The swapped rf read buys a ~$24 re-run on round noise alone. That is the case the re-run is there for: it
+nets +2 on one round when unconfirmed. Whether the re-run then clears it is the untested part (11-29 entry above). The
+seat can't buy a re-run on noise, since a round with no seat 2 gives 0 for (c). The "saves" figures are ref's $ on the
+changed PRs × cap / ref mean, an upper estimate, and above the $18 (5 × $3.6) in the entry before this.
+Rule 2 can't stop an arm that would pass: a re-run never adds a gain or clears a bar read off the one round. Its
+risk is the other way, buying re-runs that then fail. Count them tonight: bought k of 3, passed j of k. Falsifier for
+the ceilings: any arm whose summed $ passes its row's hard ceiling (the $5 budget not holding).
