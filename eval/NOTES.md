@@ -2413,10 +2413,12 @@ Each bar as first written is still printed beside the amended one. Unchanged: (a
 high-view false positives on PRs 2, 5, 19, and every mentions bar. Mentions (a) stays a one-round read: its three
 targets were missed in both stored rounds, so no round noise on them has been seen. Seat (c) ("carried by the second seat alone") is
 read strictly: every row that credits the item is seat-2-only. The looser count is printed beside it.
-**Placebo verdicts, amended bars:** seat FAIL (unconfirmed with no re-run; with `--rerun r8train`, a 12 vs 12, c 0),
-rf FAIL the same way. Swapped rf: FAIL with `--rerun r8base` (10 vs 10, no gain repeats). Mentions FAIL (a 0 of 3).
-These two stored rounds can't pass an arm in either direction, with or without the re-run rule. The false-pass rate of
-(a) at +3 is still unmeasured: one pair of rounds is the only noise sample, and its largest net swing is +2.
+**Placebo, one-round reads only:** as the arm, r8base gains 2 and loses 4 (10 vs 12); swapped, it gains 4 and loses 2
+(+2). Neither reaches +3 even on one round, and mentions (a) gets 0 of 3. With no re-run, the amended seat/rf (a) and
+(b) are unread, as designed. **The re-run rule itself is not tested by any placebo.** Only two stored rounds exist, so
+any `--rerun` is the ref, which forces net = had for every arm, by construction. So these reads show only that the
+counting runs, not how the rule behaves. The false-pass rate of (a) at +3 with a real re-run is unmeasured: one pair
+of rounds is the only noise sample, and its largest one-round net swing is +2.
 **For the main session tonight:** a seat or rf run with any change on the 10 needs one re-run of only the PRs with a
 gain or a loss before (a) and (b) are read. Budget about $3.6 per re-run PR. The placebo changed 5 PRs (13, 29, 86, 90,
 192), about $18.
