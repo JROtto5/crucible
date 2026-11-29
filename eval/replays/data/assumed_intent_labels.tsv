@@ -1,0 +1,37 @@
+n	repo	id	sev	assumed_intent	note
+0	JROtto5__crucible	CR-19ce7738	low	no	refuted on code/test evidence
+1	JROtto5__crucible	CR-a355bee9	medium	no	documented workflow (README), not assumed
+2	JROtto5__crucible	CR-4e1d575b	low	no	refuted on code/test evidence
+3	JROtto5__crucible	CR-fa08d0bc	low	no	refuted on code/test evidence
+4	JROtto5__crucible	CR-cafdc387	low	no	refuted on code/test evidence
+5	JROtto5__crucible	CR-9a811fca	low	no	refuted on code/test evidence
+6	JROtto5__crucible	CR-f3fa7fe7	medium	no	refuted on code/test evidence
+7	JROtto5__crucible	CR-b21f8ecf	medium	no	refuted on code/test evidence
+8	JROtto5__crucible	CR-210fa85d	low	no	precedent found in base CHANGELOG
+9	JROtto5__crucible	CR-db629bc8	low	no	refuted on code/test evidence
+10	JROtto5__crucible	CR-f3704cd1	low	no	refuted on code/test evidence
+11	JROtto5__crucible	CR-38f20b5f	low	no	precedent found
+12	JROtto5__crucible	CR-e5cfd647	low	no	precedent found
+13	JROtto5__crucible	CR-4023af1a	low	no	refuted on code/test evidence
+14	JROtto5__crucible	CR-6904a392	important	no	refuted on code/test evidence
+15	JROtto5__crucible	CR-4bd8842b	low	no	refuted on code/test evidence
+16	JROtto5__crucible	CR-6477b421	low	no	refuted on code/test evidence
+17	JROtto5__crucible	CR-7c9d096d	low	no	refuted on code/test evidence
+18	JROtto5__crucible	CR-eaa9c7ee	medium	no	intent cited from code comment
+19	colyseus__schema	CR-e37bb083	medium	no	verifier found NO maintainer preference; finding assumed it, not the verifier
+20	flightlessmango__MangoHud	CR-c61ff9c2	low	no	pattern found in code
+21	flightlessmango__MangoHud	CR-edd15b4f	low	no	refuted on code/test evidence
+22	gkjohnson__three-mesh-bvh	CR-368daf90	important	yes	bvh ndcToCameraRay: no compat path; drop leans on assumed precedent/unstable-API note
+23	gkjohnson__three-mesh-bvh	CR-79a07954	low	no	refuted on code/test evidence
+24	gkjohnson__three-mesh-bvh	CR-d967ae73	important	yes	same bvh claim: 'There is precedent' + no maintainer sign-off checked
+25	gkjohnson__three-mesh-bvh	CR-05493165	low	no	pattern found
+26	gkjohnson__three-mesh-bvh	CR-fb8d31bd	important	yes	same bvh claim: unstable-API note from another section read as sign-off
+27	lutris__lutris	CR-b7d8b1f4	medium	no	refuted on code/test evidence
+28	lutris__lutris	CR-d647802c	low	no	refuted on code/test evidence
+29	lutris__lutris	CR-0ed639ea	low	no	drop rests on low value; says it could not check sign-off, but does not lean on it
+30	supabase__supavisor	CR-c9b8f118	low	no	refuted on code/test evidence
+31	supabase__supavisor	CR-fb8de6c1	low	no	refuted on code/test evidence
+32	supabase__supavisor	CR-0ab757d9	low	no	refuted on code/test evidence
+33	gitpython-developers__GitPython	CR-91a68611	low	no	refuted on the PR text (no skip reason exists); labelled 11-25
+34	gitpython-developers__GitPython	CR-da1e652f	low	no	by design, cites base.py:1027 and the updated docstrings; labelled 11-25
+35	flightlessmango__MangoHud	CR-d28c2268	medium	no	not intent: rests on recalled kernel behaviour ("As I recall"), unshown; labelled 11-25
