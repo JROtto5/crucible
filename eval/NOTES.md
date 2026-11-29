@@ -2377,5 +2377,5 @@ the self-review's verifier, not by me.
 - style.py:130, :131 (RESULT_RX) and review.py:2097 (ABSENCE_RX) lower sides: there is a `\b` on each side of the gap,
   between two words, so the gap is never 0.
 **Reading.** No behaviour changed and none was found wrong. 606 tests pass, ruff is clean. This finishes the 11-27
-`{m,n}` inventory's "missing tests" step. Re-run `bound_mutants.py` after adding any new `{m,n}`. It runs `unittest discover`, as CI does,
-and counts a mutant whose suite passes 300 s as killed.
+`{m,n}` inventory's "missing tests" step. Re-run `bound_mutants.py` after adding any new `{m,n}`. It runs
+`unittest discover`, as CI does, and counts a mutant whose suite passes 300 s as killed.
