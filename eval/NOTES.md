@@ -2430,8 +2430,9 @@ swing reaches +3 (then +3 is inside the noise and the bar needs widening before 
 
 **Why.** The 09:00 ET check-in asked for the spend to be fixed before any stage-1 run. The arm on its PRs, one
 `--rerun` of only the PRs that change, a $ ceiling from ref's $3.61 mean, and when to stop. Every figure below is
-printed by `eval/replays/stage1_spend.py --placebo r8base` (blaze-3, $0). The stop rule imports stage1.py's bars and
-does not restate them.
+printed by `eval/replays/stage1_spend.py --placebo r8base` (blaze-3, $0). The stop rule imports stage1.py's bar
+constants and its `cost_cap` and re-types none of them. stage1.py's own output is unchanged by that move (diffed on
+all three arms, both placebo directions and with `--rerun`).
 | arm | PRs | ref (r8train) review $ | cost-bar cap | mid-run stop at | hard ceiling (n × $5) | re-run, all changed, ref-scaled | re-run hard ceiling |
 |---|---|---|---|---|---|---|---|
 | seat | 13 | 46.95 (mean 3.61) | 4.05/PR | 52.70 | 65.00 | 40.82 (the 10) | 50.00 |
@@ -2459,8 +2460,9 @@ the next arm starts.
 3. **Verdict:** `stage1.py <arm> <run> --rerun <rerun>`, as it prints. No bar is re-read or re-argued after.
 **Applied by a script, not by hand:** `stage1_spend.py --live <arm> <run>` reads the finished PRs' review.json
 `cost_usd` (no judge needed) and prints STOP or CONTINUE for rule 1. Once every PR is judged, it prints rule 2's
-answer: STOP, BUY re-run of the listed PRs, or NO RE-RUN NEEDED. Checked on r8base/r8train as complete runs (the
-same verdicts as the table below) and on a copy of r8base with 2 of 13 review.json files left out. That copy printed
+answer: STOP, BUY re-run of the listed PRs, or NO RE-RUN NEEDED. Checked as complete runs with
+`--live <arm> r8base` and `--live <arm> r8train --ref r8base`, which give the table's two columns below. (Tonight's
+default `--ref r8train` scores r8train against itself, so that pair is degenerate.) Also checked on a copy of r8base with 2 of 13 review.json files left out. That copy printed
 "11 of 13 finished, $31.87 vs stop at $52.70, CONTINUE" and exited 0.
 
 **Placebo** (r8base scored as the arm against r8train, then the pair swapped; neither round has a seat or a lever).

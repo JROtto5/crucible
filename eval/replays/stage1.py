@@ -23,6 +23,19 @@ CLEAN3 = [2, 5, 19]                                     # the 3 lowest TRAIN ind
 MENTIONS8_NWO = ["agent-orchestrator", "entebus", "catwalk", "burglekitt", "caasi", "swarmbase", "arolariu",
                  "tile-ai"]                             # the 8 PRs where the mentions note fires (11-27), by repo name
 MENTIONS_TARGETS = [("agent-orchestrator", 4), ("agent-orchestrator", 17), ("entebus", 32)]
+# The bars' numbers, named once: stage1_spend.py's stop rule imports these, so the two can't disagree on a threshold.
+GAIN_MIN = 3          # seat/rf (a): high credited on the 10 >= ref + GAIN_MIN
+LOST_MAX = 1          # (b): at most LOST_MAX of ref's credited high lost (confirmed)
+SEAT2_ALONE_MIN = 2   # seat (c): gained items carried by seat 2 alone
+HIGH_P_MIN = 90       # seat/rf: high micro P over the 13, in %
+TARGETS_MIN = 2       # mentions (a): of MENTIONS_TARGETS credited
+MENTIONS_SLACK = 0.15 # mentions (d): mean <= ref mean on the 8 + MENTIONS_SLACK
+TARGET_MEAN = 3.00    # johnr's $/PR target; seat/rf's cost bar scales it from ref's TRAIN mean to the 13
+
+
+def cost_cap(arm, rmean, r60_mean):
+    """The cost bar's cap per PR: mentions ref + slack; seat/rf the $3.00 target scaled to these PRs."""
+    return rmean + MENTIONS_SLACK if arm == "mentions" else rmean * TARGET_MEAN / r60_mean
 
 
 def wilson(k, n, z=1.96):
@@ -131,8 +144,8 @@ def main(argv):
         got = sum(len(a[i]["credited"]) for i in on); had = sum(len(r[i]["credited"]) for i in on)
         lost = [(i, g) for i in on for g in sorted(r[i]["credited"] - a[i]["credited"])]
         gained = [(i, g) for i in on for g in sorted(a[i]["credited"] - r[i]["credited"])]
-        print(f"  as first written, (a) >= ref + 3 on one round: {'PASS' if got >= had + 3 else 'FAIL'} ({got} vs {had});"
-              f" (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= 1 else 'FAIL'} ({len(lost)})")
+        print(f"  as first written, (a) >= ref + 3 on one round: {'PASS' if got >= had + GAIN_MIN else 'FAIL'} ({got} vs {had});"
+              f" (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= LOST_MAX else 'FAIL'} ({len(lost)})")
         both = confirm(lost, gained)
         if both is None:
             return 2
@@ -140,9 +153,9 @@ def main(argv):
         net = had - len(lost) + len(gained)  # ref's credited, less confirmed losses, plus confirmed gains
         fp_clean = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in CLEAN3)
         bars += [("(a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run)",
-                  bool(rerun or not (lost or gained)) and net >= had + 3,
+                  bool(rerun or not (lost or gained)) and net >= had + GAIN_MIN,
                   f"{net} vs {had}, confirmed gains {gained}" + ("" if rerun or not (lost or gained) else " (unconfirmed: re-run first)")),
-                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
+                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= LOST_MAX and (rerun or not lost),
                   f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)"))]
         if arm == "seat":
             alone = loose = 0
@@ -151,13 +164,13 @@ def main(argv):
                 alone += bool(by) and all(s == "seat2-only" for s in by)
                 loose += "seat2-only" in by
                 print(f"  gained {i}#{gi} credited by {by}")
-            bars.append(("(c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only)", alone >= 2,
+            bars.append(("(c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only)", alone >= SEAT2_ALONE_MIN,
                          f"{alone} (any crediting row seat-2-only: {loose})"))
         r60 = [pr_stats(key_of[i], R[key_of[i]], ref)["cost"] for i in train["manifest_indices"] if key_of[i] in R]
         r60 = [c for c in r60 if c is not None]
-        cap = rmean * 3.00 / (sum(r60) / len(r60))  # the $3.00 target, scaled from ref's TRAIN mean to these 13 PRs
+        cap = cost_cap(arm, rmean, sum(r60) / len(r60))  # the $3.00 target, scaled from ref's TRAIN mean to these 13 PRs
         print(f"  as first written, mean <= $3.00 over the 13: {'PASS' if mean <= 3.00 else 'FAIL'} (ref itself {rmean:.2f})")
-        bars += [("high micro P >= 90 over the 13", hp_n == 0 or 100 * hp_tp / hp_n >= 90, f"{hp_tp}/{hp_n}"),
+        bars += [("high micro P >= 90 over the 13", hp_n == 0 or 100 * hp_tp / hp_n >= HIGH_P_MIN, f"{hp_tp}/{hp_n}"),
                  ("0 high-view false positives on PRs 2, 5, 19", fp_clean == 0, str(fp_clean)),
                  (f"mean <= ref mean on the 13 x 3.00 / ref TRAIN mean ({len(r60)} PRs)",
                   len(costs) == len(idx) and mean <= cap, f"{mean:.2f} vs {cap:.2f}")]
@@ -171,11 +184,11 @@ def main(argv):
             return 2
         lost = both[0]
         fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in idx)
-        bars += [("(a) >= 2 of AO #4, AO #17, entebus #32 credited", sum(t[2] for t in tg) >= 2, str(tg)),
-                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
+        bars += [("(a) >= 2 of AO #4, AO #17, entebus #32 credited", sum(t[2] for t in tg) >= TARGETS_MIN, str(tg)),
+                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= LOST_MAX and (rerun or not lost),
                   f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)")),
                  ("(c) 0 high-view false positives on the 8", fp == 0, str(fp)),
-                 ("(d) mean <= ref mean on the 8 + $0.15", len(costs) == len(idx) and mean <= rmean + 0.15,
+                 ("(d) mean <= ref mean on the 8 + $0.15", len(costs) == len(idx) and mean <= cost_cap(arm, rmean, None),
                   f"{mean:.2f} vs {rmean:.2f} + 0.15")]
     for name, ok, why in bars:
         print(f"  {'PASS' if ok else 'FAIL'} {name}: {why}")
