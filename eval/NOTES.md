@@ -2336,10 +2336,11 @@ per (repo, sha), so a --force re-run overwrites the earlier one; n counts commit
 | 11-28 | 15 | 114 | 203 | 7 | 60 | 197 |
 - "all" rows: 11-27 n 35, median 116 s; 11-28 n 22, median 94 s (93.5), the 11-28 note's hand count, now scripted.
 - The two bases give the same rows: 0 reviews in the window cross a UTC midnight (reviews take minutes).
-- Volume vs median, 11-26..11-28: 1 step together, 1 opposite, in each group. Over 11-20..11-28 (8 steps): upstream
-  5 together / 3 opposite, self 6 / 2. Small n per day (3-45), so no day's median is quotable alone.
-- What does track wall time, 11-20..11-28 single reviews: cost, rho 0.87 upstream (n 128) and 0.88 self (n 93);
-  files changed, rho 0.17 and 0.11.
+- Volume vs median, 11-26..11-28 (no arguments): 1 step together, 1 opposite, in each group. Over 11-20..11-28
+  (`walltime_days.py 2026-11-20 2026-11-28`, which also prints the rho line below; 8 steps): upstream
+  5 together / 3 opposite, self 6 / 2. Small n per day (1-45 over 11-20..11-28), so no day's median is quotable alone.
+- What does track wall time, single reviews completed 11-20..11-28 (same command): cost, rho 0.87 upstream
+  (n 128) and 0.88 self (n 93); files changed, rho 0.17 and 0.11.
 **Reading.** crucible has no queue, so volume can't slow a review; day-to-day co-movement here is the mix of reviews,
 not load. Wall time follows the model work a review does (cost as its proxy), not its file count. So a latency claim
 for crucible should be made per review against its cost or calls, never per day. Falsifier: a day with flat median
