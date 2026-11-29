@@ -2306,10 +2306,11 @@ mentions_train.py). Each finding is swept alone (fresh `seen`), so this over-cou
 | our own reviews (~/.crucible/reviews, not crucible's own, unique by repo+id; 44 of 46 with a checkout) | 717 | 46 | 3 | n/a (read by hand: none is the finding's flaw) |
 | R8 TRAIN, `r8train` | 395 | 33 | 3 | 0 (1 golden-fp, 2 none) |
 | R8 TRAIN, `r8base` | 383 | 34 | 2 | 0 (2 none) |
-- Own reviews: of the 10 findings whose every code span is bare dotted, **0 of 10** lose a sweep. In none does the
-  span sit on an added line within `EXPR_WIN` of the finding's own line, so `expr_sites` stops before `EXPR_PATH`
-  matters (2 of the 10 do have a span on an added line in another file, as the script prints). The 3 gaining findings all also quote other
-  code, so they are outside the 10: a missing-CHANGELOG finding swept to another `geometry.index.array` use, an
+- Own reviews: of the 10 findings whose every code span is bare dotted (all 10 have a checkout), **0 of 10** lose a
+  sweep: none gains a site with the exclusion off, and in none does a span sit on an added line within `EXPR_WIN` of
+  the finding's own line, so `expr_sites` stops before `EXPR_PATH` matters. 2 of the 10 have a span on an added line
+  in another file. All three counts are printed by the script. The 3 gaining findings also quote other code, so they
+  are outside the 10 (read by hand): a missing-CHANGELOG finding swept to another `geometry.index.array` use, an
   untested-path finding that swept `branch.name` into a test's `active_branch.name` asserts, and a docs finding
   swept via `pyproject.toml`, a real path, to a changelog fragment.
 - TRAIN: 4 of 5 gains come from quoted real file names (`config.json`, `pyproject.toml`), which is the exclusion doing
