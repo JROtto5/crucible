@@ -55,7 +55,7 @@ for p in sorted(glob.glob(os.path.join(os.path.expanduser(os.environ.get("CRUCIB
         continue
     for f in d.get("findings") or []:
         seen.setdefault((d.get("repo"), f.get("id")), (d, f))
-n = only = no_checkout = gaining = 0
+n = only = only_elsewhere = no_checkout = gaining = 0
 for (repo, fid), (d, f) in seen.items():
     code = [s for s in R._quoted(f) if R.EXPR_CODE.search(s)]
     if not any(bare(s) for s in code):
@@ -67,6 +67,9 @@ for (repo, fid), (d, f) in seen.items():
     patch = subprocess.run(["git", "-C", co, "diff", "--unified=5", "--no-color", f"{d['base']}..{d['sha']}"],
                            capture_output=True, text=True, env=ENV).stdout
     text = R.added_text(D.parse(patch)); others = [x for x in d["findings"] if x is not f]
+    if all(bare(s) for s in code) and any(path != f.get("file") and any(s in t for s in code for _, t in lines)
+                                          for path, lines in text.items()):
+        only_elsewhere += 1
     gained = sites(f, text, others, Never()) - sites(f, text, others, SHIPPED)
     if gained:
         gaining += 1
@@ -74,4 +77,5 @@ for (repo, fid), (d, f) in seen.items():
               "only" if all(bare(s) for s in code) else "also quotes other code",
               "excluded spans (bare dotted or a real path):", [s for s in code if SHIPPED.fullmatch(s.strip())])
 print(f"unique kept findings {len(seen)}; quoting a bare dotted span {n} (every code span bare: {only}); "
-      f"no checkout {no_checkout}; gaining a site with the exclusion off {gaining}")
+      f"no checkout {no_checkout}; of the every-span-bare ones, a span on an added line in another file {only_elsewhere}; "
+      f"gaining a site with the exclusion off {gaining}")
