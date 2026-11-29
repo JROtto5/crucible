@@ -2531,3 +2531,20 @@ CHANGELOG precedent. The audit read a cited doc line as "directly shows the clai
 replay only: an intent, sign-off or permission inferred rather than shown for this code (an "unstable API" note from
 another section, a past precedent, no maintainer objection) is a doubt. **Bar, fixed before its run:** in each of 2
 rounds, all 3 yes-rows restored, and right drops restored ≤ 16 and no more than the base run's (no new false keeps).
+
+**Result, the variant** (2 fresh rounds, $0.64): yes-rows **3/3** in each round, but right drops restored **17 and 18
+of 33**: row 16 (a duplicated `last-run.json` write) in both rounds and row 12 (a CHANGELOG-length nit) in round 2,
+on top of the base run's 16. **Fails the "no new false keeps" bar. Not built.** The 11-25 item closes on this:
+the A/B on stored claims ran 2 rounds each way, the bvh drop flips to kept, and it brings new false keeps, so per the
+item's own condition no wording changes.
+
+**What this says about item d's arm (worth more than the bvh case).** As built, the audit restores **16 of 33** right
+drops on this set (13 of 30 without rows 1-3, which are claims about the PR description and keep the per-claim
+verifier in the arm). Every restore ships as a kept "disputed" finding. The local eval saw no false blocking on 9
+clean cases, but this is the first read on real drops, and it says the audit restores about every second right drop
+that carries an intent or precedent reason. Two caveats: this set was picked by an intent/precedent regex, which is
+the audit's own doubt vocabulary, so it is the worst case and not a rate; and in the arm the verifier writes its
+counter-evidence for a disproof, while these were written under the old rule. **For the arm's ReviewBench stage
+(queue unchanged):** read high precision and the disputed-kept count per PR beside recall, and check every restored
+drop with `drops_train.py` against the golden list. Falsifier for the worry: an arm run whose restored drops add no
+golden-fp high items.
