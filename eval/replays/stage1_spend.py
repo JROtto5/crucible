@@ -4,7 +4,7 @@
 estimate and ceiling, and the stop rule. With --placebo, applies the stop rule to a stored run scored as the arm
 (r8base, nearly r8train's code) and to the same pair swapped, and says whether the re-run would be bought.
 
-The stop rule follows from stage1.py's bars, which it imports, so it cannot drift from them:
+The stop rule uses stage1.py's bar constants and cost_cap (imported, never re-typed), so a threshold can't drift:
 - mid-run: the cost bar is mean <= cap over every PR, so once the arm's summed review $ passes cap x n the bar has
   failed whatever the rest cost: stop the run, verdict FAIL (no judge, no re-run).
 - before the re-run: a re-run can only remove gains and confirm losses, so a bar that fails on one round fails after
@@ -24,7 +24,7 @@ import importlib.util, json, os, sys
 
 _spec = importlib.util.spec_from_file_location("stage1", os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage1.py"))
 s1 = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(s1)
-B, BUDGET = s1.B, 5.00  # ReviewBench's per-PR --budget (R8's harness); a PR can't bill past it, give or take one call
+B, BUDGET, ARMS = s1.B, 5.00, ("seat", "rf", "mentions")  # ReviewBench's per-PR --budget (R8's harness); a PR can't bill past it, give or take one call
 
 
 def setup():
@@ -51,7 +51,7 @@ def plan(arm, ref, sealed, man, train, key_of):
     r60 = [s1.pr_stats(key_of[i], R[key_of[i]], ref)["cost"] for i in train["manifest_indices"] if key_of[i] in R]
     r60 = [c for c in r60 if c is not None]
     rmean = sum(cost.values()) / len(idx)
-    cap = rmean + 0.15 if arm == "mentions" else rmean * 3.00 / (sum(r60) / len(r60))
+    cap = s1.cost_cap(arm, rmean, sum(r60) / len(r60))
     return idx, cost, rmean, cap
 
 
@@ -68,22 +68,22 @@ def stop_check(arm, run, ref, sealed, man, key_of, idx, cap):
         lost = sorted({i for i in idx if r[i]["credited"] - a[i]["credited"]})
         tg = sum(gi in a[next(i for i in idx if nwo in man[i]["nwo"])]["credited"] for nwo, gi in s1.MENTIONS_TARGETS)
         fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in idx)
-        if tg < 2: why.append(f"(a) {tg} of 3 targets credited, needs 2")
+        if tg < s1.TARGETS_MIN: why.append(f"(a) {tg} of 3 targets credited, needs {s1.TARGETS_MIN}")
         if fp: why.append(f"(c) {fp} high-view false positives")
         if spent / len(idx) > cap: why.append(f"(d) mean ${spent / len(idx):.2f} > cap ${cap:.2f}")
         return not why, why, lost
     on = s1.MISS10
     gained = [(i, g) for i in on for g in sorted(a[i]["credited"] - r[i]["credited"])]
     changed = sorted({i for i in on if a[i]["credited"] != r[i]["credited"]})
-    if len(gained) < 3:
-        why.append(f"(a) one-round gains {len(gained)} < 3, so the confirmed net can't reach +3")
+    if len(gained) < s1.GAIN_MIN:
+        why.append(f"(a) one-round gains {len(gained)} < {s1.GAIN_MIN}, so the confirmed net can't reach +{s1.GAIN_MIN}")
     if arm == "seat":
         alone = sum(bool(by) and all(x == "seat2-only" for x in by) for i, gi in gained
                     for by in [[s1.seat_of(c, a[i]["review"]) for c in a[i]["cands"]
                                 if gi in (c.get("covered_golden_indices") or [])]])
-        if alone < 2: why.append(f"(c) {alone} one-round gains carried by seat 2 alone, needs 2")
+        if alone < s1.SEAT2_ALONE_MIN: why.append(f"(c) {alone} one-round gains carried by seat 2 alone, needs {s1.SEAT2_ALONE_MIN}")
     hp_tp, hp_n = sum(a[i]["hp_tp"] for i in idx), sum(a[i]["hp_n"] for i in idx)
-    if hp_n and 100 * hp_tp / hp_n < 90: why.append(f"high micro P {hp_tp}/{hp_n} < 90")
+    if hp_n and 100 * hp_tp / hp_n < s1.HIGH_P_MIN: why.append(f"high micro P {hp_tp}/{hp_n} < {s1.HIGH_P_MIN}")
     fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in s1.CLEAN3)
     if fp: why.append(f"{fp} high-view false positives on 2, 5, 19")
     if spent / len(idx) > cap: why.append(f"mean ${spent / len(idx):.2f} > cap ${cap:.2f}")
@@ -119,6 +119,8 @@ def live(arm, run, ref, sealed, man, train, key_of):
 def main(argv):
     if "--live" in argv:
         k = argv.index("--live")
+        if len(argv) < k + 3 or argv[k + 1] not in ARMS or argv[k + 2].startswith("--") or "--placebo" in argv:
+            sys.exit(f"usage: stage1_spend.py --live <{'|'.join(ARMS)}> <run> [--ref r8train] (not with --placebo)")
         ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
         sealed, man, train, key_of = setup()
         return live(argv[k + 1], argv[k + 2], ref, sealed, man, train, key_of)
@@ -126,7 +128,7 @@ def main(argv):
     placebo = argv[argv.index("--placebo") + 1] if "--placebo" in argv else None
     sealed, man, train, key_of = setup()
     night = night_worst = 0.0
-    for arm in ("seat", "rf", "mentions"):
+    for arm in ARMS:
         idx, cost, rmean, cap = plan(arm, ref, sealed, man, train, key_of)
         on = [i for i in idx if arm == "mentions" or i in s1.MISS10]
         print(f"{arm}: {len(idx)} PRs {idx}")
