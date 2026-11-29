@@ -1,0 +1,179 @@
+"""stage1.py <arm> <run> [--ref r8train] [--rerun <run>] : the pre-registered stage-1 bars of eval/NOTES (seat 11-25,
+recall-first 11-26, mentions 11-27), applied to a stored ReviewBench run at $0, so the verdict is read off, not argued.
+Written 2026-11-28, before any stage-1 run exists; every bar below is copied from its NOTES entry, none chosen after.
+Amended 2026-11-29, still before any stage-1 run, from a placebo read (r8base, nearly r8train's code, scored as if it
+were the seat/rf arm; eval/NOTES 11-29): seat/rf (b) counts a loss only if a --rerun of that PR loses it again (the
+mentions rule), and their cost bar is the $3.00 target scaled by ref's mean on the 13 over its TRAIN mean. Each bar as
+first written is still printed. Seat (c) reads "carried by the second seat alone" strictly: every crediting row is
+seat-2-only; the looser count (any crediting row seat-2-only) is printed beside it.
+
+arm: seat | rf | mentions | check (check: every TRAIN PR in <run>, no bars; prints high micro P/R to compare with
+results.json, which is how this file's counting was checked against the scorer). TRAIN only: refuses any key of the
+sealed held-out 50 or FINAL 84 (only their SEAL key lists are read).
+
+Counting follows ReviewBench's scorer (scripts/eval/scorer.ts filterBySeverity, eval.ts details): a high item is
+credited when any candidate's covered_golden_indices holds it; the high view's precision counts candidates whose one
+scored match (matched_golden_index) is a high golden item, true when that item is tp. A "high-view false positive" is
+such a candidate matched to a high fp item. $ per PR is review.json's cost_usd. RB: the ReviewBench checkout."""
+import json, math, os, sys
+
+B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
+MISS10 = [7, 8, 13, 25, 29, 86, 90, 92, 151, 192]      # the 10 PRs holding TRAIN's 13 missed high items (11-24)
+CLEAN3 = [2, 5, 19]                                     # the 3 lowest TRAIN indices with no golden high item
+MENTIONS8_NWO = ["agent-orchestrator", "entebus", "catwalk", "burglekitt", "caasi", "swarmbase", "arolariu",
+                 "tile-ai"]                             # the 8 PRs where the mentions note fires (11-27), by repo name
+MENTIONS_TARGETS = [("agent-orchestrator", 4), ("agent-orchestrator", 17), ("entebus", 32)]
+
+
+def wilson(k, n, z=1.96):
+    if not n:
+        return float("nan"), float("nan")
+    p = k / n; d = 1 + z * z / n; c = p + z * z / (2 * n); h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return 100 * (c - h) / d, 100 * (c + h) / d
+
+
+def load_run(run, sealed):
+    out = {}
+    for p in json.load(open(f"{B}/runs/{run}/scoring/results.details.json")):
+        if p["pr_key"] in sealed:
+            sys.exit(f"refused: {p['pr_key']} is sealed")
+        out[p["pr_key"]] = p["candidate_findings"]
+    return out
+
+
+def pr_stats(key, cands, run):
+    g = json.load(open(f"{B}/golden/{key}.json"))["findings"]
+    high_tp = {i for i, x in enumerate(g) if x.get("severity") == "high" and x.get("tp_fp") == "tp"}
+    covered = set()
+    for c in cands:
+        covered |= set(c.get("covered_golden_indices") or [])
+    hm = [c for c in cands if isinstance(c.get("matched_golden_index"), int)
+          and g[c["matched_golden_index"]].get("severity") == "high"]
+    rj = f"{B}/.try-agent-{run}/out/{key}/review.json"
+    rev = json.load(open(rj)) if os.path.isfile(rj) else None
+    return {"high_tp": high_tp, "credited": high_tp & covered, "hp_tp": sum(g[c["matched_golden_index"]]["tp_fp"] == "tp"
+            for c in hm), "hp_n": len(hm), "cost": (rev or {}).get("cost_usd"), "review": rev, "cands": cands}
+
+
+def seat_of(cand, rev):
+    """The review.json item a candidate came from (to_findings.py writes '[sev] title: problem', or '[sev] title (same
+    flaw as ...)' for a site row): 'seat2-only' when it has seat 2 and no seats list, else 'seat1', or None."""
+    msg = cand.get("message") or ""
+    hits = [f for f in (rev or {}).get("findings", []) + (rev or {}).get("nits", [])
+            if (f.get("title") or "").strip() and msg.startswith(f"[{f.get('severity', 'medium')}] {f['title'].strip()}")]
+    if not hits:
+        return None
+    f = max(hits, key=lambda f: len(f["title"].strip()))  # a title that is a prefix of another's must not win
+    return "seat2-only" if f.get("seat") == 2 and not f.get("seats") else "seat1"
+
+
+def main(argv):
+    arm, run = argv[0], argv[1]
+    ref = argv[argv.index("--ref") + 1] if "--ref" in argv else "r8train"
+    rerun = argv[argv.index("--rerun") + 1] if "--rerun" in argv else None
+    sealed = set()
+    for name in ("heldout50", "final84"):
+        sealed |= set(json.load(open(f"{B}/corpus/{name}/SEAL.json"))["keys"])
+    man = json.load(open(f"{B}/corpus/manifest.json"))
+    train = json.load(open(f"{B}/corpus/train60/SEAL.json"))
+    key_of = dict(zip(train["manifest_indices"], train["keys"]))
+    A, R = load_run(run, sealed), load_run(ref, sealed)
+    if arm == "check":
+        idx = [i for i in train["manifest_indices"] if key_of[i] in A]
+    elif arm == "mentions":
+        idx = [i for i in train["manifest_indices"] if any(s in man[i]["nwo"] for s in MENTIONS8_NWO)]
+        if len(idx) != 8:
+            sys.exit(f"mentions set resolved to {len(idx)} PRs, not 8: {idx}")
+    else:
+        idx = MISS10 + CLEAN3
+    missing = [i for i in idx if key_of[i] not in A]
+    if missing:
+        print(f"INCOMPLETE: {run} has no judged row for manifest indices {missing}; no verdict")
+        return 2
+    a = {i: pr_stats(key_of[i], A[key_of[i]], run) for i in idx}
+    r = {i: pr_stats(key_of[i], R.get(key_of[i], []), ref) for i in idx}
+    hp_tp, hp_n = sum(a[i]["hp_tp"] for i in idx), sum(a[i]["hp_n"] for i in idx)
+    lo, hi = wilson(hp_tp, hp_n)
+    costs = [a[i]["cost"] for i in idx if a[i]["cost"] is not None]
+    rcosts = [r[i]["cost"] for i in idx if r[i]["cost"] is not None]
+    mean = sum(costs) / len(costs) if costs else float("nan")
+    rmean = sum(rcosts) / len(rcosts) if rcosts else float("nan")
+    print(f"{arm}: {run} vs {ref} on manifest indices {idx}")
+    for i in idx:
+        gain, lost = a[i]["credited"] - r[i]["credited"], r[i]["credited"] - a[i]["credited"]
+        print(f"  {i:>3} {key_of[i][:48]:48} high {len(a[i]['credited'])}/{len(a[i]['high_tp'])} (ref "
+              f"{len(r[i]['credited'])}) gained {sorted(gain)} lost {sorted(lost)} highP {a[i]['hp_tp']}/{a[i]['hp_n']}"
+              f" ${a[i]['cost'] if a[i]['cost'] is not None else float('nan'):.2f}")
+    print(f"  high micro P {hp_tp}/{hp_n} [{lo:.1f}, {hi:.1f}]; $ mean {mean:.2f} over {len(costs)} (ref {rmean:.2f})")
+    if arm == "check":
+        hr = sum(len(a[i]["credited"]) for i in idx); hn = sum(len(a[i]["high_tp"]) for i in idx)
+        print(f"  high micro R {hr}/{hn}; compare runs/{run}/scoring/results.json micro.by_severity.high")
+        return 0
+    def confirm(lost):
+        """A loss counts only if that PR, re-run once (--rerun), loses it again; None when the re-run lacks a PR."""
+        if not rerun:
+            if lost:
+                print(f"  losses {lost} need one re-run of those PRs (--rerun) before bar (b) is read")
+            return lost
+        RR = load_run(rerun, sealed)
+        unrun = sorted({i for i, _ in lost if key_of[i] not in RR})
+        if unrun:  # a loss on a PR the re-run left out is unconfirmed, not cleared
+            print(f"INCOMPLETE: --rerun {rerun} has no judged row for manifest indices {unrun}; no verdict")
+            return None
+        return [(i, g) for i, g in lost if g not in pr_stats(key_of[i], RR[key_of[i]], rerun)["credited"]]
+
+    bars = []
+    if arm in ("seat", "rf"):
+        on = MISS10
+        got = sum(len(a[i]["credited"]) for i in on); had = sum(len(r[i]["credited"]) for i in on)
+        lost = [(i, g) for i in on for g in sorted(r[i]["credited"] - a[i]["credited"])]
+        print(f"  as first written, (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= 1 else 'FAIL'} ({len(lost)})")
+        lost = confirm(lost)
+        if lost is None:
+            return 2
+        fp_clean = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in CLEAN3)
+        bars += [("(a) high credited on the 10 >= ref + 3", got >= had + 3, f"{got} vs {had}"),
+                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
+                  f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)"))]
+        if arm == "seat":
+            alone = loose = 0
+            for i in on:
+                for gi in sorted(a[i]["credited"] - r[i]["credited"]):
+                    by = [seat_of(c, a[i]["review"]) for c in a[i]["cands"] if gi in (c.get("covered_golden_indices") or [])]
+                    alone += bool(by) and all(s == "seat2-only" for s in by)
+                    loose += "seat2-only" in by
+                    print(f"  gained {i}#{gi} credited by {by}")
+            bars.append(("(c) >= 2 gained items carried by seat 2 alone (every crediting row seat-2-only)", alone >= 2,
+                         f"{alone} (any crediting row seat-2-only: {loose})"))
+        r60 = [pr_stats(key_of[i], R[key_of[i]], ref)["cost"] for i in train["manifest_indices"] if key_of[i] in R]
+        r60 = [c for c in r60 if c is not None]
+        cap = rmean * 3.00 / (sum(r60) / len(r60))  # the $3.00 target, scaled from ref's TRAIN mean to these 13 PRs
+        print(f"  as first written, mean <= $3.00 over the 13: {'PASS' if mean <= 3.00 else 'FAIL'} (ref itself {rmean:.2f})")
+        bars += [("high micro P >= 90 over the 13", hp_n == 0 or 100 * hp_tp / hp_n >= 90, f"{hp_tp}/{hp_n}"),
+                 ("0 high-view false positives on PRs 2, 5, 19", fp_clean == 0, str(fp_clean)),
+                 (f"mean <= ref mean on the 13 x 3.00 / ref TRAIN mean ({len(r60)} PRs)",
+                  len(costs) == len(idx) and mean <= cap, f"{mean:.2f} vs {cap:.2f}")]
+    else:
+        tg = []
+        for nwo, gi in MENTIONS_TARGETS:
+            i = next(i for i in idx if nwo in man[i]["nwo"])
+            tg.append((nwo, gi, gi in a[i]["credited"]))
+        lost = confirm([(i, g) for i in idx for g in sorted(r[i]["credited"] - a[i]["credited"])])
+        if lost is None:
+            return 2
+        fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in idx)
+        bars += [("(a) >= 2 of AO #4, AO #17, entebus #32 credited", sum(t[2] for t in tg) >= 2, str(tg)),
+                 ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= 1 and (rerun or not lost),
+                  f"lost {lost}" + ("" if rerun or not lost else " (unconfirmed: re-run first)")),
+                 ("(c) 0 high-view false positives on the 8", fp == 0, str(fp)),
+                 ("(d) mean <= ref mean on the 8 + $0.15", len(costs) == len(idx) and mean <= rmean + 0.15,
+                  f"{mean:.2f} vs {rmean:.2f} + 0.15")]
+    for name, ok, why in bars:
+        print(f"  {'PASS' if ok else 'FAIL'} {name}: {why}")
+    verdict = all(ok for _, ok, _ in bars)
+    print(f"STAGE 1 {arm}: {'PASS' if verdict else 'FAIL'}")
+    return 0 if verdict else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
