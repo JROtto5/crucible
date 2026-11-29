@@ -2301,14 +2301,14 @@ sites gained only with it off are read by hand (TRAIN: also tagged against golde
 mentions_train.py). Each finding is swept alone (fresh `seen`), so this over-counts if anything. Own reviews:
 `eval/replays/exprpath_own.py <checkout>...` (the clones that hold the reviewed commits); TRAIN:
 `eval/replays/exprpath_train.py <run>` (refuses sealed keys). R6's try-agent dirs are gone, so R8's TRAIN dirs stand in.
-| store | kept findings | quote an excluded span | findings gaining a site | gained sites on a true golden item |
+| store | kept findings | quote an excluded span (own: bare dotted only; TRAIN: any `EXPR_PATH` match, real paths included) | findings gaining a site | gained sites on a true golden item |
 |---|---|---|---|---|
-| our own reviews (~/.crucible/reviews, not crucible's own, unique by repo+id; 44 of 46 with a checkout) | 717 | 46 bare dotted | 3 | n/a (read by hand: none is the finding's flaw) |
+| our own reviews (~/.crucible/reviews, not crucible's own, unique by repo+id; 44 of 46 with a checkout) | 717 | 46 | 3 | n/a (read by hand: none is the finding's flaw) |
 | R8 TRAIN, `r8train` | 395 | 33 | 3 | 0 (1 golden-fp, 2 none) |
 | R8 TRAIN, `r8base` | 383 | 34 | 2 | 0 (2 none) |
 - Own reviews: of the 10 findings whose every code span is bare dotted, **0 of 10** lose a sweep. In none does the
   span sit on an added line within `EXPR_WIN` of the finding's own line, so `expr_sites` stops before `EXPR_PATH`
-  matters (3 of the 10 spans do appear on added lines in another file). The 3 gaining findings all also quote other
+  matters (2 of the 10 do have a span on an added line in another file, as the script prints). The 3 gaining findings all also quote other
   code, so they are outside the 10: a missing-CHANGELOG finding swept to another `geometry.index.array` use, an
   untested-path finding that swept `branch.name` into a test's `active_branch.name` asserts, and a docs finding
   swept via `pyproject.toml`, a real path, to a changelog fragment.
