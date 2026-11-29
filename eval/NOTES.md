@@ -2548,3 +2548,22 @@ counter-evidence for a disproof, while these were written under the old rule. **
 (queue unchanged):** read high precision and the disputed-kept count per PR beside recall, and check every restored
 drop with `drops_train.py` against the golden list. Falsifier for the worry: an arm run whose restored drops add no
 golden-fp high items.
+
+**Method corrected (self-review review81), figures above superseded.** In the arm, a "no" that fails `cited()` never
+reaches the audit: it is kept as disputed at the gate. The runs above audited all 36 drops (now `--all`). By default
+the script now audits only the 29 cited drops, as the arm does, and counts the 7 uncited ones (all right drops: rows
+6 15 20 21 29 33 35) as kept by the gate. Same bars, same numbers. Also: the 3 yes-rows are **one claim** read in three
+rounds, so the yes side of each bar is n = 1 claim. Re-run, 2 fresh rounds each:
+
+| | round 1: yes kept / right restored | round 2 | verdict | $ |
+|---|---|---|---|---|
+| audit as built | 2/3 · 12 of 26 | 3/3 · 14 of 26 | not covered (row 26 flips) | 0.57 |
+| `--variant` | 3/3 · 16 of 26 | 3/3 · 14 of 26 | **fails**: round 1 restores 4 more right drops than base | 0.58 |
+
+**Reading.** The decision doesn't change: the variant fails its bar, so nothing is built, and the 11-25 item closes.
+But read it as noise, not as harm. The audit as built flips the bvh row between rounds, and its own right-drop count
+moves by 2 from round to round. So the variant's +4/+0 is not clearly more than noise in 2 rounds, and neither result
+is a clean finding about wording. The reading that holds in every run, all four arms, is precision. **The audit restores 12-16 of the 26 cited
+right drops (about half)**, plus 7 more kept by the gate. Every one ships as a disputed finding. The caveats
+above (worst-case set picked by the audit's own doubt vocabulary, evidence written under the old rule) still apply, as
+do the instructions for the arm's ReviewBench stage. Total spent on this entry: $2.42 in replays.
