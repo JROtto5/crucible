@@ -267,7 +267,7 @@ class TestBaseAndDirty(unittest.TestCase):
         self.assertEqual(U.default_base(c), "origin/main")
 
     def test_default_base_stale_origin_head(self):
-        # origin/HEAD left on a merged feature branch (still fetched, never pruned): verify asks the remote instead
+        # origin/HEAD left on a feature branch deleted upstream (still fetched, never pruned): verify asks the remote
         up = make_repo({"a.txt": "1\n"})
         sh(up, "git", "checkout", "-q", "-b", "feat"); sh(up, "git", "commit", "-q", "--allow-empty", "-m", "f")
         sh(up, "git", "checkout", "-q", "main")
@@ -275,16 +275,22 @@ class TestBaseAndDirty(unittest.TestCase):
         sh(work, "git", "clone", "-q", up, "c")
         c = os.path.join(work, "c")
         sh(c, "git", "remote", "set-head", "origin", "feat")
+        # a set-head to a branch the remote still has is deliberate and kept
+        self.assertEqual(U.remote_head(c, "origin", "feat"), ("main", True))
+        self.assertEqual(U.default_base(c, verify=True), "origin/feat")
+        sh(up, "git", "branch", "-q", "-D", "feat")
+        self.assertEqual(U.remote_head(c, "origin", "feat"), ("main", False))
         self.assertEqual(U.default_base(c), "origin/feat")
-        self.assertEqual(U.default_base(c, verify=True), "origin/main")
-        self.assertEqual(U.remote_default(c, "origin"), "main")
-        # the remote's real default isn't fetched: fail rather than diff against the wrong branch
+        said = []
+        self.assertEqual(U.default_base(c, verify=True, log=said.append), "origin/main")
+        self.assertIn("no longer has", said[0])
+        # the remote's default isn't fetched: fail rather than diff against the wrong branch
         sh(c, "git", "update-ref", "-d", "refs/remotes/origin/main")
         with self.assertRaises(U.Failed):
             U.default_base(c, verify=True)
         # offline: the local symref is all there is, so it stands
         sh(c, "git", "remote", "set-url", "origin", os.path.join(work, "gone"))
-        self.assertIsNone(U.remote_default(c, "origin"))
+        self.assertIsNone(U.remote_head(c, "origin", "feat"))
         self.assertEqual(U.default_base(c, verify=True), "origin/feat")
 
     def test_default_base_dangling_origin_head(self):
@@ -590,7 +596,7 @@ class TestCatalogDigest(unittest.TestCase):
         class Stop(Exception):
             pass
 
-        def fake(r, verify=False):
+        def fake(r, verify=False, log=None):
             seen.append(verify)
             raise Stop
         with mock.patch.object(V, "default_base", fake):
