@@ -18,7 +18,9 @@ not counted."""
 import datetime as dt, glob, json, os, statistics, sys
 
 ROOT = os.path.expanduser(os.environ.get("CRUCIBLE_REVIEWS", "~/.crucible/reviews"))
-first, last = (sys.argv[1:3] if len(sys.argv) >= 3 else ("2026-11-26", "2026-11-28"))
+if len(sys.argv) not in (1, 3):
+    sys.exit("usage: walltime_days.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+first, last = sys.argv[1:3] if len(sys.argv) == 3 else ("2026-11-26", "2026-11-28")
 
 
 def utc(stamp):
