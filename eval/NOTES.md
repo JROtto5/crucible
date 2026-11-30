@@ -2609,20 +2609,23 @@ model calls, cached calls, unmetered calls and output tokens (all summed over `t
 median wall and $ per group and Spearman rho of wall against calls, output tokens and $ over the fully metered
 reviews (no cached or unmetered call; under 5 says "too few"). Same store caveat as walltime_days.py: one record per
 (repo, sha), so n counts commits, not runs.
-**Result** (`review_work.py 2026-11-29 2026-11-30`, read 02:3xZ 11-30, the 11-30 day partial):
+**Result** (`review_work.py 2026-11-29 2026-11-30`, read 02:3xZ 11-30, the 11-30 day partial, before this change's own self-review was stored):
 | window (UTC) | group | n | median wall s | median $ | rho (calls, wall) | rho (out_tok, wall) | rho ($, wall) |
 |---|---|---|---|---|---|---|---|
 | 11-29 | self | 38 | 139 | 0.49 | 0.70 | 0.88 | 0.88 |
 | 11-29 | upstream | 3 | 121 | 0.56 | too few | too few | too few |
 | 11-29..11-30 | self | 46 | 137 | 0.47 | 0.72 | 0.89 | 0.87 |
-All 49 are fully metered (0 cached, 0 unmetered calls). One outlier: c8e7c69b (11-29 08:28Z) took 1018 s for 5 calls
-and $1.32, the longest in the window, so one slow call (provider latency or a long verifier probe) can dominate a
-review; calls alone rank wall time worse (0.70) than output tokens (0.88).
+All 49 are fully metered (0 cached, 0 unmetered calls). The longest, c8e7c69b (11-29 08:28Z, 1018 s, $1.32), made
+5 calls (mid-rank for calls) but has the 4th most output tokens (94,762, 69,383 of them from 3 cheap verifier
+calls): calls are coarse, tokens track it. Without it the 11-29 self rhos are (calls, wall) 0.74, (out_tok, wall)
+0.88, ($, wall) 0.87 over 37, so the gap between calls and tokens does not rest on it.
 **Why stats said "No data".** `crucible stats` leaves crucible's own self-reviews (repo `JROtto5__crucible`) out
-unless `--include-self`, and every review stored after 2026-11-28 22:03 local is a self-review. With
-`--include-self` the same window holds 10 reviews. Not a store fault, no change: the default is the real-PR
+unless `--include-self`. The last upstream review is lutris 92ec0fbb, finished 2026-11-28 22:03:37 local (stats
+prints the minute; local is UTC-5, so it is the third 11-29 UTC upstream row above), and every review that finished
+after it is a self-review. With `--include-self`, the window `--since "2026-11-29 18:00"` (local, the check-in's
+window, not the UTC days of the table) holds 10 reviews. Not a store fault, no change: the default is the real-PR
 precision log, which self-reviews would skew.
-**Reading.** Output tokens are the better per-review work count for ranking wall time (calls are coarse: a verifier
-call can be 3 k or 50 k output tokens). For BLAZE, the template is the row: (completed UTC, wall s, $, calls, cached,
+**Reading.** Output tokens are the better per-review work count for ranking wall time: calls rank it worse (0.70 vs
+0.88 on 11-29 self) because one call can be 3 k or 50 k output tokens. For BLAZE, the template is the row: (completed UTC, wall s, $, calls, cached,
 out_tok); a review with any cached call is excluded from the correlation, since its tokens undercount. Falsifier
 (as 11-29): a day whose median out_tok is flat while its median wall time doubles is latency, not work.
