@@ -1952,6 +1952,10 @@ class TestIncremental(unittest.TestCase):
         ranges = D.changed_old_ranges("diff --git a/r.py b/r.py\n--- a/r.py\n+++ b/r.py\n@@ -9 +9 @@\n-x\n+y\n")
         _, touched = V.split_prev(old, ranges, {}, "f" * 40, changed=["r.py"])
         self.assertNotIn("anchor_changed", touched[0])
+        # a never-judged one (failed call, retries left) keeps the flag, and its failures on the old code don't count
+        failed = dict(prev[2], verification={"status": "unverified", "reason": "model call failed", "attempts": 2})
+        _, touched = V.split_prev([failed], {}, {}, "f" * 40, changed=["t.py"], known=["t.py", "r.py"])
+        self.assertEqual((touched[0]["anchor_changed"], touched[0]["verification"]["attempts"]), (["t.py"], 0))
 
     def test_anchor_hits_tolerate_a_wrong_guess(self):
         known = {"tests/test_core.py", "crucible/review.py", "crucible/util.py", "CHANGELOG.md"}
