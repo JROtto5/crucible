@@ -4929,6 +4929,92 @@ class TestMeasuredInDraft(unittest.TestCase):
         b = V.verify_prompt(self.F, "code", measured=V.measured_note(self.F, self.DRAFT))
         self.assertNotEqual(a, b)
 
+    def test_a_long_table_keeps_the_quoted_row(self):
+        """review81 of e681d65: the cap cut the table from the bottom, so a quoted row 10 never reached the verifier."""
+        rows = "".join(f"| scene {i} | {i}0.5 | {i}1.5 |\n" for i in range(1, 11))
+        draft = ("PR_DRAFT.md", "Numbers:\n\n| scene | main | this PR |\n|---|---|---|\n" + rows + "\nThat's all.\n")
+        f = dict(self.F, title="Scene 10 throughput drops", problem="row 10 goes from 100.5 to 101.5 samples/s")
+        got = V.measured_lines(f, draft)
+        self.assertEqual(len(got), V.MEASURED_MAX_LINES)
+        self.assertIn("| scene 10 | 100.5 | 101.5 |", got)
+        self.assertEqual(got[:2], ["| scene | main | this PR |", "|---|---|---|"])     # header first, then neighbours
+        self.assertIn("| scene 9 | 90.5 | 91.5 |", got)
+        self.assertNotIn("| scene 1 | 10.5 | 11.5 |", got)
+
+    def test_numbers_with_a_unit_attached(self):
+        take = {"frame time 16.7ms -> 22.1ms": ["16.7", "22.1"], "60fps": ["60"], "2.5x slower": ["2.5"],
+                "uses 45MB": ["45"], "drops 33%": ["33"], "| 97.5 | 32.5 |": ["97.5", "32.5"], "120 ms": ["120"]}
+        for text, want in take.items():
+            self.assertEqual(V._MEASURE_NUM.findall(text), want, text)
+        for text in ("file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "12abc", "16.7msx", "0x1F"):
+            self.assertEqual(V._MEASURE_NUM.findall(text), [], text)
+        draft = ("PR_DRAFT.md", "| | main | PR |\n|---|---|---|\n| frame | 16.7ms | 22.1ms |\n")
+        f = dict(self.F, title="Performance regression in the frame loop", problem="16.7ms -> 22.1ms per frame")
+        self.assertIn("| frame | 16.7ms | 22.1ms |", V.measured_lines(f, draft))
+        self.assertTrue(V.measured_lines(dict(f, title="Frame loop takes 22.1ms"), draft))
+
+    def test_line_references_are_not_measurements(self):
+        draft = ("PR_DRAFT.md", "The loop at line 120 was rewritten.\n\n| | main | PR |\n|---|---|---|\n| fps | 60 | 52 |\n")
+        f = dict(self.F, title="Slower frame loop", problem="see line 120 and lines 40-52")
+        self.assertEqual(V.measured_lines(f, draft), [])
+
+    def _wiring(self, batch):
+        """run_review hands the note (cut at the author's notes) to the per-finding verifier, and keeps such a
+        finding out of the batched arm."""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            repo, home = os.path.join(d, "r"), os.path.join(d, "home")
+            os.makedirs(repo)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env)
+            w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
+            g("init", "-q", "-b", "main"); w("a.js", "export const a = 1;\n"); g("add", "-A"); g("commit", "-qm", "base")
+            g("checkout", "-qb", "x"); w("a.js", "export const a = 2;\n"); g("commit", "-qam", "a is 2")
+            draft = os.path.join(d, "PR_DRAFT.md")
+            open(draft, "w").write("Fixes #1\n\n| | main | PR |\n|---|---|---|\n| samples/s | 20.8 | 14.8 |\n\n"
+                                   "## Explain it to me\n\nIt was 14.8 on the other box too.\n")
+
+            def finding(title, problem):
+                return {"severity": "medium", "file": "a.js", "line": 1, "title": title, "problem": problem,
+                        "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+                return {"summary": "s", "findings": [finding("Megakernel samples/s drop", "20.8 -> 14.8"),
+                                                     finding("Null check missing", "a is undefined")]}, 0
+            seen, batched = {}, []
+
+            def fake_verify(f, code, repo_, budget, tiers, *a, measured="", **kw):
+                seen[f["title"]] = measured
+                return {"keep": True, "severity": f["severity"], "confidence": "high", "method": "read",
+                        "actions": "a", "evidence": "e"}, []
+
+            def fake_batched(items, *a, **kw):
+                batched.extend(f["title"] for f, _ in items)
+                return [(f, {"keep": True, "severity": f["severity"], "confidence": "high", "method": "read",
+                             "actions": "a", "evidence": "e"}, None) for f, _ in items]
+            envs = {"CRUCIBLE_CACHE": os.path.join(home, "c")}
+            if batch:
+                envs["CRUCIBLE_VERIFY_BATCH"] = "1"
+            with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
+                    mock.patch.object(V, "claude", fake), mock.patch.object(V, "verify_tiered", fake_verify), \
+                    mock.patch.object(V, "verify_batched", fake_batched), mock.patch.dict(os.environ, envs):
+                out = V.run_review(repo, "main", offline=True, skip_checks=True, draft=draft, log=lambda *_: None)
+                self.assertEqual(U.read_json(os.path.join(out, "review.json"))["status"], "done")
+        return seen, batched
+
+    def test_run_review_passes_the_note(self):
+        seen, batched = self._wiring(batch=False)
+        self.assertIn("| samples/s | 20.8 | 14.8 |", seen["Megakernel samples/s drop"])
+        self.assertNotIn("other box", seen["Megakernel samples/s drop"])      # the author's notes aren't submitted
+        self.assertEqual(seen["Null check missing"], "")
+        self.assertEqual(batched, [])
+
+    def test_batched_arm_leaves_a_measured_claim_to_the_per_finding_check(self):
+        seen, batched = self._wiring(batch=True)
+        self.assertEqual(batched, ["Null check missing"])
+        self.assertIn("| samples/s | 20.8 | 14.8 |", seen["Megakernel samples/s drop"])
+
 
 class TestDraftScope(unittest.TestCase):
     """Lutris #7004 (2026-11-07): the review judged a stale PR_DRAFT.md; the verifier found the newer PR_BODY.v2.md,
