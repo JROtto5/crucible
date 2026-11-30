@@ -1651,36 +1651,49 @@ def draft_scope(f, draft_label):
 # draft for a finding on code, reasoned that removing work "can't plausibly cost 29%" and dropped it. A measurement
 # isn't refuted by reading code. Matching is on the numbers the finding quotes (title or problem) against the draft's
 # lines, so a perf claim the draft doesn't measure gets the prompt unchanged.
-_PERF_WORD = re.compile(r"\b(slow\w*|faster|speed\w*|throughput|latency|samples/s|fps|"
-                        r"frames?/s|ops/s|overhead)\b", re.I)
-_MEASURE_NUM = re.compile(r"(?<![\w#.:/-])(\d+\.\d+|\d{2,})(?![\w.]*[A-Za-z_/#])")
+# Numbers it must take: "20.8 -> 14.8 samples/s", "16.7ms", "60fps", "2.5x", "45MB", "33%", "| 97.5 | 32.5 |".
+# Ones it must let through: "file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "line 120", "lines 40-52".
+_PERF_WORD = re.compile(r"\b(slow\w*|faster|speed\w*|throughput|latency|samples/s|fps|frames?/s|ops/s|overhead|perf|"
+                        r"performance)\b|\d ?(ms|us|µs|ns|fps)\b", re.I)
+_MEASURE_UNIT = r"(?:ms|us|µs|ns|s|x|fps|Hz|[kKMG]Hz|[kKMG]i?B)"
+_MEASURE_NUM = re.compile(r"(?<![\w#.:/-])(\d+\.\d+|\d{2,})" + _MEASURE_UNIT + r"?(?![\w.]*[A-Za-z_/#])")
+_LINE_REF = re.compile(r"\b(?:lines?|L)\s*\d+(?:\s*[-–]\s*\d+)?", re.I)
 MEASURED_MAX_LINES = 8
 
 
+def _table_span(lines, i):
+    a = b = i
+    while a > 0 and lines[a - 1].lstrip().startswith("|"):
+        a -= 1
+    while b + 1 < len(lines) and lines[b + 1].lstrip().startswith("|"):
+        b += 1
+    return a, b
+
+
 def measured_lines(f, draft):
-    """The draft lines that state numbers this performance finding quotes (a table row brings its whole table). []
-    when the finding isn't about performance (its title says so), quotes nothing the draft measured, or is about the
-    description itself (draft_scope() already shows that one the draft). `draft`: (label, text) or None."""
+    """The draft lines that state numbers this performance finding quotes, plus the context of their table: its
+    header and separator, then the rows nearest a match, up to MEASURED_MAX_LINES. The matched lines themselves are
+    always kept (the first MEASURED_MAX_LINES of them). [] when the finding isn't about performance (its title says
+    so), quotes nothing the draft measured, or is about the description itself (draft_scope() already shows that one
+    the draft). `draft`: (label, text) or None."""
     if not draft or not draft[1] or f.get("file") == draft[0] or not _PERF_WORD.search(f.get("title") or ""):
         return []
-    draft_text = draft[1]
-    claim = f"{f.get('title', '')}\n{f.get('problem', '')}"
-    nums = {n for n in _MEASURE_NUM.findall(claim)}
+    claim = _LINE_REF.sub(" ", f"{f.get('title', '')}\n{f.get('problem', '')}")
+    nums = set(_MEASURE_NUM.findall(claim))
     if not nums:
         return []
-    lines = draft_text.split("\n")
-    keep = []
-    for i, ln in enumerate(lines):
-        if not nums & set(_MEASURE_NUM.findall(ln)):
-            continue
-        a = b = i
-        if ln.lstrip().startswith("|"):       # the whole table: the row that matters may be the one beside it
-            while a > 0 and lines[a - 1].lstrip().startswith("|"):
-                a -= 1
-            while b + 1 < len(lines) and lines[b + 1].lstrip().startswith("|"):
-                b += 1
-        keep.extend(j for j in range(a, b + 1) if j not in keep)
-    return [lines[i] for i in sorted(keep)[:MEASURED_MAX_LINES]]
+    lines = draft[1].split("\n")
+    hits = [i for i, ln in enumerate(lines) if nums & set(_MEASURE_NUM.findall(ln))]
+    keep = set(hits[:MEASURED_MAX_LINES])
+    # a row reads only with its header; after that, the rows beside a match (the one that matters may be next to it)
+    spans = {_table_span(lines, i) for i in hits if lines[i].lstrip().startswith("|")}
+    context = [j for a, b in sorted(spans) for j in (a, a + 1) if j <= b]
+    context += sorted((j for a, b in spans for j in range(a, b + 1)), key=lambda j: min(abs(j - h) for h in hits))
+    for j in context:
+        if len(keep) >= MEASURED_MAX_LINES:
+            break
+        keep.add(j)
+    return [lines[i] for i in sorted(keep)]
 
 
 def measured_note(f, draft):
@@ -2872,9 +2885,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                     return f, None, [], HELD_REASON
                 return f, None, [], str(e)
         # CRUCIBLE_VERIFY_BATCH: this round's own findings go to the batched keep-unless-disproved check; a re-check
-        # with its own context (an absence anchor that changed, a claim about the description) keeps the per-finding one
-        batched = [f for f in to_verify if not f.get("anchor_changed") and not (dctx and f["file"] == dctx[0])] \
-            if verify_batch_on() else []
+        # with its own context (an absence anchor that changed, a claim about the description, a perf claim the
+        # description measured) keeps the per-finding one
+        batched = [f for f in to_verify if not f.get("anchor_changed") and not (dctx and f["file"] == dctx[0])
+                   and not measured_note(f, dctx)] if verify_batch_on() else []
         per_call = [f for f in to_verify if not any(f is g for g in batched)]
         if batched:
             bmodel = tiers[-1]
