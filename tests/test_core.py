@@ -4943,10 +4943,12 @@ class TestMeasuredInDraft(unittest.TestCase):
 
     def test_numbers_with_a_unit_attached(self):
         take = {"frame time 16.7ms -> 22.1ms": ["16.7", "22.1"], "60fps": ["60"], "2.5x slower": ["2.5"],
-                "uses 45MB": ["45"], "drops 33%": ["33"], "| 97.5 | 32.5 |": ["97.5", "32.5"], "120 ms": ["120"]}
+                "uses 45MB": ["45"], "drops 33%": ["33"], "| 97.5 | 32.5 |": ["97.5", "32.5"], "120 ms": ["120"],
+                "60FPS -> 45FPS": ["60", "45"], "2.5X": ["2.5"], "4.5GB/s -> 3.1GB/s": ["4.5", "3.1"],
+                "14.8/s": ["14.8"], "16.7ms/frame": ["16.7"]}
         for text, want in take.items():
             self.assertEqual(V._MEASURE_NUM.findall(text), want, text)
-        for text in ("file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "12abc", "16.7msx", "0x1F"):
+        for text in ("file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "12abc", "16.7msx", "0x1F", "12/src"):
             self.assertEqual(V._MEASURE_NUM.findall(text), [], text)
         draft = ("PR_DRAFT.md", "| | main | PR |\n|---|---|---|\n| frame | 16.7ms | 22.1ms |\n")
         f = dict(self.F, title="Performance regression in the frame loop", problem="16.7ms -> 22.1ms per frame")
@@ -4957,6 +4959,8 @@ class TestMeasuredInDraft(unittest.TestCase):
         draft = ("PR_DRAFT.md", "The loop at line 120 was rewritten.\n\n| | main | PR |\n|---|---|---|\n| fps | 60 | 52 |\n")
         f = dict(self.F, title="Slower frame loop", problem="see line 120 and lines 40-52")
         self.assertEqual(V.measured_lines(f, draft), [])
+        self.assertIn("2.5x", V._LINE_REF.sub(" ", "parsing long lines 2.5x slower"))
+        self.assertEqual(V._LINE_REF.sub("", "at line 120. Then lines 40-52, l 7"), "at . Then , l 7")
 
     def _wiring(self, batch):
         """run_review hands the note (cut at the author's notes) to the per-finding verifier, and keeps such a
