@@ -70,12 +70,36 @@ def cmd_answer(a):
     from .review import load, verdict
     project, sha, d, rev, ans = load(_p(a.repo))
     if not rev or rev.get("status") != "done":
-        sys.exit("no completed review for this HEAD (a new commit needs a new review)")
+        # the usual case is a fix committed before answering: the finding lives on a first-parent ancestor's review
+        anc = _answer_ancestor(_p(a.repo), project, a.id)
+        if not anc:
+            sys.exit("no completed review for this HEAD (a new commit needs a new review), and no review of the "
+                     f"last {ANSWER_ANCESTORS} first-parent commits has finding {a.id}")
+        n, sha, d, rev = anc
+        ans = read_json(os.path.join(d, "answers.json"), {}) or {}
+        print(f"HEAD has no review; answering on the review of {sha[:10]} (HEAD~{n}). HEAD needs its own review "
+              "before it can be GREEN (the answer carries forward).")
     if a.id not in {f["id"] for f in rev["findings"]}:
         sys.exit(f"unknown finding {a.id} for HEAD {sha[:10]}")
     ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
     write_json(os.path.join(d, "answers.json"), ans)
     print(f"{a.id} → {a.disposition}. Verdict now {verdict(rev, ans)[0]}")
+
+
+ANSWER_ANCESTORS = 10
+
+
+def _answer_ancestor(repo, project, fid):
+    """(n, sha, dir, review) of the nearest first-parent ancestor whose completed review has finding fid."""
+    from . import review as V
+    from .util import git
+    shas = git(repo, "rev-list", "--first-parent", "-n", str(ANSWER_ANCESTORS + 1), "HEAD", check=False).split()
+    for n, sha in enumerate(shas[1:], 1):
+        d = os.path.join(V.HOME, "reviews", project, sha)
+        rev = read_json(os.path.join(d, "review.json"))
+        if rev and rev.get("status") == "done" and fid in {f["id"] for f in rev["findings"]}:
+            return n, sha, d, rev
+    return None
 
 
 def cmd_waive(a):
