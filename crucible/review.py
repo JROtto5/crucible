@@ -3129,10 +3129,11 @@ def carry_forward(repo, project, sha, record):
     Deferred and refuted answers still carry. A deferral doesn't depend on the anchor; a refutation can ("the test
     exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries until one is.
     A finding on the PR draft re-verified because the draft's text changed (`draft_changed`) is treated the same way:
-    no "fixed" when the re-check still holds it, since whatever edit was meant to fix it didn't. "Still holds" means
-    the re-check came back verified; an unverified (failed call, budget hold) or disputed re-check judged nothing, so
-    the answer carries."""
-    held = lambda f: (f.get("verification") or {}).get("status") == "verified"
+    no "fixed" when the re-check still holds it, since whatever edit was meant to fix it didn't. On either rule the
+    answer carries only when the re-check said the finding doesn't hold (disputed, or a transcribed "does not hold").
+    A failed or budget-held re-check counts as holding: its retry next round has lost both flags, so carrying "fixed"
+    here would make it stick even when that retry holds the finding (self-review review92)."""
+    cleared = lambda f: (f.get("verification") or {}).get("status") in ("disputed", "unverified") and not verify_failed(f)
     prev = next((s for s in reversed(branch_history(repo, project, sha)) if s != sha), None)
     if not prev:
         return
@@ -3155,7 +3156,7 @@ def carry_forward(repo, project, sha, record):
                 continue                           # the cited code changed: it must be re-answered
             moved = diff_mod.map_line(hunks.get(old["file"], []), old["line"])
             same = old["id"] == f["id"] or (moved is not None and abs(moved - f["line"]) <= 3 and similar_loose(f["title"], old["title"]))
-            if (same and (f.get("anchor_changed") or f.get("draft_changed")) and held(f)
+            if (same and (f.get("anchor_changed") or f.get("draft_changed")) and not cleared(f)
                     and prev_ans[old["id"]].get("disposition") == "fixed"):
                 break                              # what it answered changed and the re-check still holds it: stale
             if same:
