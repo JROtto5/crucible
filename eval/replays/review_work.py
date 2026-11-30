@@ -5,15 +5,16 @@ override) with status "done" and both stamps; stamps are naive local time (revie
 converted to UTC here, as in walltime_days.py.
 
 Work columns come from tokens_by_kind (one entry per call kind: review, verify, verify_cheap, ...):
-  calls   = model calls summed over kinds, cached results included (they cost no wall time and no $);
-  cached  = calls served from the review/verification cache;  unmetered = calls that reported no usage;
+  calls   = real model calls summed over kinds (a cache hit is not one: it is counted in `cached` only, as
+            util.Budget.cached_call does), so calls + cached is the number of results the review used;
+  cached  = results served from the review/verification cache;  unmetered = calls that reported no usage;
   out_tok = output tokens summed over kinds.
-A review with cached or unmetered calls is "partly metered": its call count is exact but its tokens undercount, so
-the rank correlations at the end use only fully metered reviews (same rule as stats.metered()).
+A review with cached or unmetered calls is "partly metered": its tokens and its calls leave out work that a cache hit
+or an unmetered call stood for, so the rank correlations at the end use only fully metered reviews (same rule as stats.metered()).
 
 Why `crucible stats` printed "No data" after 2026-11-28 22:03 although self-review review73..87 ran: stats leaves
-crucible's own self-reviews (repo JROtto5__crucible) out unless --include-self, and every review stored since then
-is a self-review. This script prints both groups and says how many rows each has.
+crucible's own self-reviews (repo JROtto5__crucible) out unless --include-self, and every review that finished after
+the last upstream one (lutris 92ec0fbb, 2026-11-28 22:03:37 local, shown to the minute) is a self-review. This script prints both groups and says how many rows each has.
 
 Store caveat (as walltime_days.py): one review.json per (repo, sha). A --force re-run of a commit overwrites its
 record, so n counts commits whose latest review finished in the window, not every run. Failed and running reviews
@@ -24,6 +25,10 @@ ROOT = os.path.expanduser(os.environ.get("CRUCIBLE_REVIEWS", "~/.crucible/review
 if len(sys.argv) not in (1, 3):
     sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
 first, last = sys.argv[1:3] if len(sys.argv) == 3 else ("2026-11-29", "2026-11-29")
+try:                                                    # the filter compares strings, so a malformed day must not pass
+    first, last = (dt.date.fromisoformat(d).isoformat() for d in (first, last))
+except ValueError:
+    sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
 
 
 def utc(stamp):
