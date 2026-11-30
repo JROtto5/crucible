@@ -10744,8 +10744,6 @@ class TestBoundPins(unittest.TestCase):
         self.assertFalse(ev("It fails " + "x" * 29 + " on main"))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class TestAnswerAfterCommit(unittest.TestCase):
@@ -10783,3 +10781,49 @@ class TestAnswerAfterCommit(unittest.TestCase):
             self._answer(cli, repo, "f-9-nope")
         self.assertIn("no review of the last", str(e.exception.code))
         self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
+
+    def _review(self, repo, rev, ids):
+        d = os.path.join(V.HOME, "reviews", U.project_key(repo), sh(repo, "git", "rev-parse", rev))
+        os.makedirs(d, exist_ok=True)
+        U.write_json(os.path.join(d, "review.json"), {"status": "done", "findings": [
+            {"id": i, "severity": "low"} for i in ids], "coverage": {"complete": True}, "checks": {}})
+        return d
+
+    def _commit(self, repo, k):
+        open(os.path.join(repo, "a.py"), "w").write(f"x = {k}\n")
+        sh(repo, "git", "commit", "-qam", f"c{k}")
+
+    def test_nearest_ancestor_with_the_id_wins(self):
+        cli, repo, d2 = self._setup()            # f-1-x review, then the fix commit
+        self._commit(repo, 4)
+        d1 = self._review(repo, "HEAD~1", ["f-2-y"])   # the fix commit's review lacks the id
+        self._commit(repo, 5)                    # now: HEAD~2 reviewed without f-1-x, HEAD~3 with it
+        out = self._answer(cli, repo, "f-1-x")
+        self.assertIn("(HEAD~3)", out)
+        self.assertIn("not HEAD", out)
+        self.assertFalse(os.path.exists(os.path.join(d1, "answers.json")))
+        self.assertIn("f-1-x", U.read_json(os.path.join(d2, "answers.json")))
+
+    def test_review_past_the_bound_is_not_used(self):
+        from crucible import cli
+        cli_, repo, d = self._setup()            # review at HEAD~1
+        for k in range(cli.ANSWER_ANCESTORS - 1):
+            self._commit(repo, 10 + k)           # review at HEAD~ANSWER_ANCESTORS: still in reach
+        self.assertIn(f"(HEAD~{cli.ANSWER_ANCESTORS})", self._answer(cli_, repo, "f-1-x"))
+        os.remove(os.path.join(d, "answers.json"))
+        self._commit(repo, 99)                   # one more: past the bound
+        with self.assertRaises(SystemExit):
+            self._answer(cli_, repo, "f-1-x")
+        self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
+
+    def test_failed_head_review_is_named(self):
+        cli, repo, d = self._setup()
+        h = os.path.join(V.HOME, "reviews", U.project_key(repo), sh(repo, "git", "rev-parse", "HEAD"))
+        os.makedirs(h, exist_ok=True)
+        U.write_json(os.path.join(h, "review.json"), {"status": "failed", "findings": []})
+        out = self._answer(cli, repo, "f-1-x")
+        self.assertIn("HEAD's review is failed", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
