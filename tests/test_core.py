@@ -1104,17 +1104,17 @@ class TestReviewLogic(unittest.TestCase):
         self.assertIn("CR-aaaa", ans)          # line 40 untouched → carried
         self.assertNotIn("CR-bbbb", ans)       # line 6 is within 3 of touched line 7 → re-answer
 
-    def _absence_round(self, disposition, touch, recheck=None):
+    def _absence_round(self, disposition, touch, recheck=None, judged=None):
         """An absence finding ("no test for the retry guard", anchored in test/a.test.js) answered `disposition` on
-        one commit; the next commit edits `touch`; split_prev decides carry vs re-check and the re-check keeps it
-        (verified, or `recheck` as its result).
+        one commit (verified there, or `judged`); the next commit edits `touch`; split_prev decides carry vs re-check
+        and the re-check keeps it (verified, or `recheck` as its result).
         -> the answers carried to the new commit."""
         src = "".join(f"line{i}\n" for i in range(1, 60))
         d = make_repo({"a.js": src, "b.js": "b\n", "test/a.test.js": "t\n"}, {"a.js": src.replace("line40\n", "retry()\n")})
         proj, prev = U.project_key(d), U.git(d, "rev-parse", "HEAD")
         f = {"id": "CR-abs1", "file": "a.js", "line": 40, "title": "No test for the retry guard", "severity": "medium",
              "source": "review", "anchor_files": ["test/a.test.js"],
-             "verification": {"status": "verified"}}
+             "verification": judged or {"status": "verified"}}
         pd = U.review_dir(proj, prev)
         U.write_json(os.path.join(pd, "review.json"), {"status": "done", "findings": [f]})
         U.write_json(os.path.join(pd, "answers.json"), {"CR-abs1": {"disposition": disposition, "note": "n"}})
@@ -1146,6 +1146,13 @@ class TestReviewLogic(unittest.TestCase):
         for v in ({"status": "disputed"}, {"status": "unverified", "tiers": ["claude-haiku-5-5"]}):
             self.assertEqual(self._absence_round("fixed", "test/a.test.js", v)["CR-abs1"]["disposition"], "fixed")
         self.assertNotIn("CR-abs1", self._absence_round("fixed", "test/a.test.js", {"status": "unverified"}))
+
+    def test_fixed_absence_answer_not_carried_when_a_never_judged_finding_is_retried(self):
+        """DRG-285: its verifier call failed, so split_prev retries it; the anchor changed too, and the retry holds it.
+        The retry branch ran before the anchor check, so the flag was never set and "fixed" carried."""
+        failed = {"status": "unverified", "reason": "model call failed: You've hit your 5-hour limit"}
+        self.assertNotIn("CR-abs1", self._absence_round("fixed", "test/a.test.js", judged=failed))
+        self.assertEqual(self._absence_round("fixed", "b.js", judged=failed)["CR-abs1"]["disposition"], "fixed")
 
     def _draft_round(self, disposition, draft_changed, verification=None):
         """A finding on the PR draft answered `disposition`; the next round re-verified it (draft_changed) with result
