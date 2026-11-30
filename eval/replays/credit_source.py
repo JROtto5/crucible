@@ -5,7 +5,8 @@ held-out 50 or FINAL 84 (only their SEAL key lists are read).
 A high item is credited when a candidate's covered_golden_indices holds it (the scorer's rule, as stage1.py). Each
 crediting candidate is joined to its review.json item (findings or nits) by the item's title, which the harness puts
 in the candidate message, with stage1.py's rule: the message starts with "[sev] title", and the longest such title
-wins. Each crediting candidate is tagged by producer: "sweep" (bug_sweep set), "both" (a `seats` list of 1 and 2:
+wins. Each crediting candidate is tagged by producer: its `stage`/`stages` when review.json has them (runs since
+11-30, see tag()); else "sweep" (bug_sweep set), "both" (a `seats` list of 1 and 2:
 dedupe merged one seat's raise into the other's), "seat1" / "seat2" (the item's seat, from CRUCIBLE_SEATS=2 runs),
 "nit" (source nit: the nit pass or nit sweep), else "review". An item whose crediting rows all carry one tag is counted
 under it; several tags count as "mixed"; a row with no matching item is "unmatched".
@@ -28,6 +29,11 @@ def seats_of(y):
 
 
 def tag(y):
+    """A review.json written since 11-30 carries `stage` (and `stages` when dedupe merged another step's raise into
+    it): the tag is those stages joined, kept item's own first ("first+sweep": the first pass raised it and the bug
+    sweep restated it). Older runs fall back to the flags below, which can't see a merged raise."""
+    if y.get("stage"):
+        return "+".join(y.get("stages") or [y["stage"]])
     if y.get("bug_sweep"):
         return "sweep"
     if len(seats_of(y)) > 1:

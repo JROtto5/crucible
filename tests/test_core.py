@@ -1045,7 +1045,7 @@ class TestReviewLogic(unittest.TestCase):
         self.assertEqual(len(out), 1); self.assertEqual(out[0]["severity"], "critical")
         # the merged item keeps its own place and severity, not just its title
         self.assertEqual(out[0]["merged"], [{"title": "Off by one in loop bound", "file": "a.js", "line": 10,
-                                             "severity": "important", "source": "review"}])
+                                             "severity": "important", "source": "review", "stage": "first"}])
         self.assertEqual(out[0]["also"], ["Off by one in loop bound"])
 
     def test_dedupe_records_every_merged_item_in_order_with_its_source(self):
@@ -8664,6 +8664,38 @@ class TestNitTier(unittest.TestCase):
                          verify_error=None, env={})
         self.assertFalse([f for f in r["dropped"] if f.get("bug_sweep")])
 
+    def test_stage_names_the_step_that_raised_each_finding(self):
+        """11-30 FOCUS item 1: stage 1's reads could not say which step raised a credited item."""
+        r = {"source": "review"}
+        cases = [(r, "first"), (dict(r, seat=1), "first"), (dict(r, seat=2), "seat2"), (dict(r, bug_sweep=True), "sweep"),
+                 ({"source": "nit"}, "nit"), ({"source": "nit", "sweep": True}, "nit_sweep"),
+                 ({"source": "nit", "house": True}, "house"), ({"source": "scanner"}, "scanner"),
+                 ({"source": "style"}, "style"), (dict(r, stage="seat2"), "seat2")]    # a set stage wins (carried)
+        for f, want in cases:
+            self.assertEqual(V.stage_of(f), want, f)
+            self.assertIn(want, V.STAGES)
+        # every raise is recorded on the kept item: the first pass's wording stays, the sweep's raise is in `stages`
+        a = {"file": "a.py", "line": 3, "title": "race on counter increment", "severity": "important", "source": "review"}
+        b = dict(a, title="race on the counter increment", severity="critical", bug_sweep=True)
+        c = {"file": "a.py", "line": 40, "title": "unrelated leak", "severity": "low", "source": "review"}
+        out = V.dedupe([dict(b), dict(a), dict(c), dict(a, line=4)])          # a second first-pass raise adds no stage
+        self.assertEqual([(f["title"], f["stage"], f.get("stages")) for f in out],
+                         [(a["title"], "first", ["first", "sweep"]), (c["title"], "first", None)])
+        self.assertEqual([m["stage"] for m in out[0]["merged"]], ["first", "sweep"])
+        # nit_pool re-sources nits as "review" for its dedupe; their stage survives it
+        nits = V.nit_pool([dict(a, source="nit", house=True), dict(c, source="nit", sweep=True)], [], "PR_DRAFT.md", False)
+        self.assertEqual([(f["source"], f["stage"]) for f in nits], [("nit", "house"), ("nit", "nit_sweep")])
+
+    def test_stage_reaches_review_json_with_the_merged_sweep_raise(self):
+        on, _ = self._run([], budget=5.0, findings=3, blocking=2,
+                          bug_out=[self._f("division by zero in function f", 1, "critical"),   # a restatement
+                                   self._f("breaks every existing caller", 20, "critical")])
+        items = on["findings"] + on["nits"] + on["dropped"]
+        self.assertTrue(items and all(f.get("stage") in V.STAGES for f in items))
+        f = next(f for f in on["findings"] if f["line"] == 1)
+        self.assertEqual((f["stage"], f["stages"]), ("first", ["first", "sweep"]))
+        self.assertEqual([f["stage"] for f in on["nits"] if f.get("bug_sweep")], ["sweep"])
+
     def test_dedupe_keeps_the_first_pass_wording(self):
         a = {"file": "a.py", "line": 3, "title": "race on counter increment", "severity": "important", "source": "review"}
         b = dict(a, title="race on the counter increment", severity="critical", bug_sweep=True)
@@ -11008,6 +11040,25 @@ class TestStage1Claims(unittest.TestCase):
                                                 3: {"review": None, "cands": []}})
         self.assertEqual(got, [(1, [0], "Same title"), (2, [0], "Same title"), (3, [9], "#9")])
 
+
+
+class TestCreditSourceTag(unittest.TestCase):
+    """eval/replays/credit_source.py tag(): the review.json `stage` field first, the old flags for stored runs."""
+    def test_stage_first_flags_for_older_runs(self):
+        import importlib.util, sys as _sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        _sys.path.insert(0, d)
+        try:
+            spec = importlib.util.spec_from_file_location("rb_credit", os.path.join(d, "credit_source.py"))
+            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        finally:
+            _sys.path.remove(d)
+        self.assertEqual(m.tag({"stage": "first", "stages": ["first", "sweep"], "source": "review"}), "first+sweep")
+        self.assertEqual(m.tag({"stage": "seat2", "seat": 2, "source": "review"}), "seat2")
+        self.assertEqual(m.tag({"bug_sweep": True, "source": "review"}), "sweep")        # a stored run, no stage
+        self.assertEqual(m.tag({"source": "review", "seat": 1, "seats": [1, 2]}), "both")
+        self.assertEqual(m.tag({"source": "nit"}), "nit")
+        self.assertEqual(m.tag({"source": "review"}), "review")
 
 if __name__ == "__main__":
     unittest.main()
