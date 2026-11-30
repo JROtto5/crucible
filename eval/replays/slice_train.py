@@ -1,4 +1,4 @@
-"""slice_train.py [<run>] : $0 replay of lever 1, a forward slice of calls on changed lines, on TRAIN (eval/NOTES
+"""slice_train.py [<run>] [--cap N] [--gate-only] : $0 replay of lever 1, a forward slice of calls on changed lines, on TRAIN (eval/NOTES
 2026-11-30 "lever 1 ... pre-registered"). No review-path change and no model call. TRAIN only: refuses any key of the
 sealed held-out 50 or FINAL 84.
 
@@ -7,6 +7,8 @@ defines skipped), in diff order; for each, up to 3 definitions (the def line + 2
 in other files (15 lines before through 2 after), same directory first, then path order; depth 1; 600 attached
 lines per PR at most. A flaw is reached when one line of its pre-registered locus is attached. Prints the gate (the 6
 never-credited flaws), reach on the 7 flaws that come and go (golden span as locus), and slice size per PR.
+--cap N replaces the 600-line cap (0 = none) and --gate-only slices only the 6 gate PRs: the uncapped side check of
+eval/NOTES 2026-11-30 is `--cap 0 --gate-only`. A gate PR the run lacks prints `absent`, not `-`.
 RB: the ReviewBench checkout (default ~/rb-work/ReviewBench); .try-agent-<run> must hold repos/ and pr/<key>/diff.patch."""
 import json, os, re, shutil, statistics, subprocess, sys, tempfile
 
@@ -129,8 +131,9 @@ def rank(sites, near, distinct=False):
     return out
 
 
-def slice_pr(root, files):
-    """{(path, line_no): text} attached for one PR, capped at CAP lines."""
+def slice_pr(root, files, cap=None):
+    """{(path, line_no): text} attached for one PR, capped at `cap` lines (default CAP; 0 = no cap)."""
+    cap = CAP if cap is None else cap
     added = {(f["path"], n) for f in files for h in f["hunks"] for k, _, _, n in h["lines"] if k == "+"}
     names = calls(files)
     idx, text = index(root, names, added)
@@ -141,7 +144,7 @@ def slice_pr(root, files):
         spans += [(p, no - PEER_BEFORE, no + PEER_AFTER) for p, no in rank(peers, near, distinct=True)[:MAX_PEERS]]
         for p, a, b in spans:
             for no in range(max(1, a), min(b, len(text[p])) + 1):
-                if len(got) >= CAP:
+                if cap and len(got) >= cap:
                     return got
                 got.setdefault((p, no), text[p][no - 1])
     return got
@@ -151,7 +154,7 @@ def reached(got, path_ok, line_ok):
     return path_ok is not None and any(path_ok(p) and line_ok(n, t) for (p, n), t in got.items())
 
 
-def main(run):
+def main(run, cap=None, gate_only=False):
     B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
     work = f"{B}/.try-agent-{run}"
     sealed = set()
@@ -160,6 +163,8 @@ def main(run):
     man = {f"{m['nwo'].replace('/', '_')}_{m['pr_number']}-{m['head'][:8]}": m
            for m in json.load(open(f"{B}/corpus/manifest.json"))}
     keys = [e["pr_key"] for e in json.load(open(f"{B}/runs/{run}/scoring/results.details.json"))]
+    if gate_only:
+        keys = [k for k in keys if k in {g[0] for g in GATE}]
     sizes, slices = {}, {}
     for k in keys:
         if k in sealed:
@@ -171,31 +176,35 @@ def main(run):
             subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout",
                             f"{work}/repos/{m['nwo'].replace('/', '_')}", tmp], check=True)
             subprocess.run(["git", "-C", tmp, "checkout", "-q", "--detach", m["head"]], check=True)
-            got = slice_pr(tmp, files)
+            got = slice_pr(tmp, files, cap)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         sizes[k] = len(got)
         if k in {g[0] for g in GATE} | {f[0] for f in FLAKY}:
             slices[k] = got
-        print(f"{k[:50]:50} {len(got):4} lines", flush=True)
+        print(f"{k[:50]:50} {len(got):5} lines {len(calls(files)):4} callees", flush=True)
     n = 0
     print("\ngate (pre-registered loci, b366890):")
     for k, flaw, path_ok, line_ok in GATE:
         r = k in slices and reached(slices[k], path_ok, line_ok)
         n += r
         hits = sorted({p for (p, no), t in slices.get(k, {}).items() if path_ok and path_ok(p) and line_ok(no, t)})
-        print(f"  {flaw:18} {'REACHED' if r else '-':8} {', '.join(hits)[:120]}")
+        print(f"  {flaw:18} {'REACHED' if r else '-' if k in slices else 'absent':8} {', '.join(hits)[:120]}")
     print(f"gate: {n} of 6 reached (bar >= 3): {'MET' if n >= 3 else 'NOT MET'}")
     print("\nflaky flaws (golden span as locus, printed only):")
     for k, idx in FLAKY:
-        g = json.load(open(f"{B}/golden/{k}.json"))["findings"]
+        g = json.load(open(f"{B}/golden/{k}.json"))["findings"] if k in slices else []
         r = k in slices and any(reached(slices[k], lambda p, f=g[i]["file"]: p == f,
                                         lambda no, t, x=g[i]: int(x["start_line"]) <= no <= int(x["end_line"]))
                                 for i in idx)
-        print(f"  {k.split('_', 1)[1][:40]:40} {idx} {'REACHED' if r else '-'}")
-    v = sorted(sizes.values())
-    print(f"\nslice size over {len(v)} PRs: median {statistics.median(v)}, max {v[-1]}, at cap {sum(x >= CAP for x in v)}")
+        print(f"  {k.split('_', 1)[1][:40]:40} {idx} {'REACHED' if r else '-' if k in slices else 'absent'}")
+    v = sorted(sizes.values()) or [0]
+    c = CAP if cap is None else cap
+    print(f"\nslice size over {len(v)} PRs: median {statistics.median(v)}, max {v[-1]}, at cap {sum(bool(c) and x >= c for x in v)}")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "r8train")
+    a = sys.argv[1:]
+    cap = int(a[a.index("--cap") + 1]) if "--cap" in a else None
+    pos = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or a[i - 1] != "--cap")]
+    main(pos[0] if pos else "r8train", cap, "--gate-only" in a)
