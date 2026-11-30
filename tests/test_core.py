@@ -1139,6 +1139,34 @@ class TestReviewLogic(unittest.TestCase):
         self.assertEqual(self._absence_round("deferred", "test/a.test.js")["CR-abs1"]["disposition"], "deferred")
 
 
+    def _draft_round(self, disposition, draft_changed):
+        """A finding on the PR draft answered `disposition`; the next round re-verified it (draft_changed) and it still
+        held, or the draft was unedited and it carried. -> the answers carried to the new commit."""
+        d = make_repo({"a.js": "a\n"}, {"a.js": "b\n"})
+        proj, prev = U.project_key(d), U.git(d, "rev-parse", "HEAD")
+        f = {"id": "CR-drf1", "file": "PR_DRAFT.md", "line": 3, "title": "Body claims 20% but table shows 12%",
+             "severity": "low", "source": "review"}
+        pd = U.review_dir(proj, prev)
+        U.write_json(os.path.join(pd, "review.json"), {"status": "done", "findings": [f]})
+        U.write_json(os.path.join(pd, "answers.json"), {"CR-drf1": {"disposition": disposition, "note": "n"}})
+        U.write_json(os.path.join(U.project_dir(proj), "branches.json"), {"fix": [prev]})
+        open(os.path.join(d, "a.js"), "a").write("c\n")
+        sh(d, "git", "commit", "-qam", "next round")
+        new = U.git(d, "rev-parse", "HEAD")
+        rec = {"findings": [dict(f, draft_changed=True) if draft_changed else dict(f)]}
+        V.carry_forward(d, proj, new, rec)
+        return U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"), {}) or {}
+
+    def test_fixed_and_refuted_draft_answers_not_carried_after_a_draft_edit(self):
+        """COMMITMENTS 706: the answer was about wording the edited draft no longer has; the re-check still holds it."""
+        self.assertNotIn("CR-drf1", self._draft_round("fixed", True))
+        self.assertNotIn("CR-drf1", self._draft_round("refuted", True))
+
+    def test_draft_answers_carry_when_the_draft_is_unedited_or_deferred(self):
+        self.assertEqual(self._draft_round("fixed", False)["CR-drf1"]["disposition"], "fixed")
+        self.assertEqual(self._draft_round("refuted", False)["CR-drf1"]["disposition"], "refuted")
+        self.assertEqual(self._draft_round("deferred", True)["CR-drf1"]["disposition"], "deferred")
+
 class TestStyle(unittest.TestCase):
     def test_median_and_density(self):
         self.assertEqual(S.median_int([10, 30, 20]), 20)
@@ -3207,6 +3235,9 @@ class TestRunReviewAmended(unittest.TestCase):
                 r1 = run()
                 self.assertEqual(r1["status"], "done", r1.get("reason"))
                 self.assertEqual(len(verified), 1)
+                f1 = next(f for f in r1["findings"] if f["title"] == "Draft quotes a stale cost")
+                U.write_json(os.path.join(U.review_dir(U.project_key(repo), r1["sha"]), "answers.json"),
+                             {f1["id"]: {"disposition": "fixed", "note": "cost updated"}})
                 # round 2: a new commit and an edited draft: the draft finding is verified again, not carried
                 w(os.path.join(repo, "a.js"), "export const a = 3;\n"); g("commit", "-qam", "a is 3")
                 w(draft, "Sets a to 3. Costs $0.57 (was $0.63).\n")
@@ -3219,6 +3250,9 @@ class TestRunReviewAmended(unittest.TestCase):
                 self.assertNotIn("carried_from", f2)
                 self.assertEqual(len(verified), 1)
                 self.assertIn("Costs $0.57", verified[0])                  # it read the draft as it is now
+                # COMMITMENTS 706: round 1's "fixed" was about the old wording; the re-check still holds it
+                ans2 = U.read_json(os.path.join(U.review_dir(U.project_key(repo), r2["sha"]), "answers.json"), {}) or {}
+                self.assertNotIn(f2["id"], ans2)
                 # round 3: a new commit, the draft untouched: carried as before
                 w(os.path.join(repo, "a.js"), "export const a = 4;\n"); g("commit", "-qam", "a is 4")
                 verified.clear()
