@@ -2760,3 +2760,35 @@ carry it, so any future arm image needs a rebuild from main.
 **Item 3 (open).** `stage1.py` groups *credited* items into claims by their crediting finding. A missed flaw has no
 finding to group by (AO #4/#17 above were grouped by hand). Grouping golden items into flaws needs a rule fixed
 before it is applied. Left for a later shift.
+
+### 2026-11-30 · item 3 pre-registered: grouping golden high items into distinct flaws ($0, before any tool applies it)
+
+Written before `stage1.py` or any script groups golden items, and before anyone re-reads which arm credited what. The
+rule fixes the unit "flaw" that the 11-30 entries used by hand (katana [21, 22, 26, 31]; AO #4/#17).
+
+**Scope.** TRAIN golden items with `severity == "high"` and `tp_fp == "tp"`, credited and missed alike, so both sides
+are counted in the same unit. Grouping never crosses PRs.
+
+**Rule.** Two such items of one PR are **one flaw** when both hold:
+1. **Same defect.** Their golden texts name the same faulty element (an identifier, literal, path, call or missing
+   step) used wrongly in the same way. Being in different files or scripts doesn't split them; sitting in one file or
+   on adjacent lines doesn't merge them.
+2. **One fix.** One edit, the same change applied at each site, makes both items false. If fixing one would leave the
+   other still true, they are two flaws.
+
+Grouping is transitive within a PR, as in `claims()`. **When the golden text and the diff at the PR head can't settle
+(1) or (2), merge.** Every flaw bar so far is a "reaches ≥ N" gate, so merging is the stricter side. Each unsure pair is
+listed so the count can be read both ways.
+
+**How it is applied.** Once, by one read of the golden texts plus the PR diff, **blind to every run's credits**
+(no review.json, results or stage1 output open). The read is committed as `eval/replays/data/flaws_train.tsv` (pr ·
+golden indices · one-line flaw · `sure`/`unsure`) before any tool reads it. Changing a row afterwards needs a dated NOTES
+line giving the reason. `claims()` keeps its by-finding view as a printed aid. It is not the flaw unit.
+
+**Check on the two hand groupings.** Under this rule, katana [21, 22, 26, 31] (SKU impls read the variant cache without
+syncing it: one element, one fix at four sites) and AO #4/#17 (a moved script's stale `ao.js` path in two scripts) must
+each come out as one flaw. If the blind read disagrees with either, the read wins and the earlier entry gets a dated
+correction, not the other way round.
+
+**Bars.** Bars already pre-registered in items stay in items. A flaw count is printed beside them. A bar counts in flaws
+only when it is pre-registered that way, after `flaws_train.tsv` is committed.
