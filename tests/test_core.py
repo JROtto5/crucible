@@ -3377,6 +3377,51 @@ class TestRunReviewAmended(unittest.TestCase):
                 else:
                     os.environ["CRUCIBLE_CACHE"] = olds[3]
 
+    def test_carried_finding_from_a_record_without_stage_gets_one(self):
+        # self-review review103: carried and re-verified items skip dedupe, so a round before `stage` left them without it
+        with tempfile.TemporaryDirectory() as d:
+            repo, home = os.path.join(d, "r"), os.path.join(d, "home")
+            os.makedirs(repo)
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
+            g("init", "-q", "-b", "main"); w("a.js", "export const a = 1;\n"); w("b.js", "export const b = 1;\n")
+            g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+                if "findings" in schema["properties"]:
+                    found = [{"severity": "medium", "file": "a.js", "line": 1, "title": "a is exported mutable",
+                              "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
+                              "wrong_if": "w", "fix": "f"}] if "a.js" in prompt else []
+                    return {"summary": "s", "findings": found}, 0.01
+                return {"keep": True, "severity": "medium", "method": "read", "actions": "read",
+                        "evidence": "a.js:1", "confidence": "high"}, 0.001
+
+            olds = (V.HOME, U.HOME, V.claude, os.environ.get("CRUCIBLE_CACHE"))
+            V.HOME = U.HOME = home
+            os.environ["CRUCIBLE_CACHE"] = os.path.join(home, "cache")
+            V.claude = fake
+            run = lambda: V.run_review(repo, "main", offline=True, skip_checks=True, no_tiers=True, log=lambda *_: None)
+            try:
+                w("a.js", "export const a = 2;\n"); g("commit", "-qam", "a")
+                p1 = os.path.join(run(), "review.json")
+                r1 = U.read_json(p1)
+                self.assertEqual([f["stage"] for f in r1["findings"]], ["first"])
+                for f in r1["findings"]:
+                    f.pop("stage")                                     # a record written before 3bfbaeb
+                open(p1, "w").write(json.dumps(r1))
+                w("b.js", "export const b = 2;\n"); g("commit", "-qam", "b")
+                r2 = U.read_json(os.path.join(run(), "review.json"))
+                self.assertEqual((r2.get("incremental") or {}).get("from"), r1["sha"])
+                self.assertEqual([(f["title"], f.get("stage")) for f in r2["findings"]], [("a is exported mutable", "first")])
+            finally:
+                V.HOME, U.HOME, V.claude = olds[:3]
+                if olds[3] is None:
+                    os.environ.pop("CRUCIBLE_CACHE", None)
+                else:
+                    os.environ["CRUCIBLE_CACHE"] = olds[3]
+
     def test_amend_is_incremental(self):
         with tempfile.TemporaryDirectory() as d:
             repo, home = os.path.join(d, "r"), os.path.join(d, "home")
