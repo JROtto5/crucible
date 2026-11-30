@@ -3637,6 +3637,58 @@ class TestEvalTwoCommitCase(unittest.TestCase):
             self.assertEqual(sorted(E._git_ls(repo)), ["README.md", "a.py"])
 
 
+class TestEvalDraftCase(unittest.TestCase):
+    """An eval case can carry the PR description (draft.md), so verifier rules that read the draft get eval cases."""
+
+    def _case(self, d, draft):
+        case = os.path.join(d, "case")
+        for side in ("base", "change"):
+            os.makedirs(os.path.join(case, side))
+            open(os.path.join(case, side, "a.py"), "w").write(f"x = '{side}'\n")
+        if draft is not None:
+            open(os.path.join(case, "draft.md"), "w").write(draft)
+        return case
+
+    def _run(self, E, case):
+        """run_case with the review subprocess stubbed (git still runs); returns the review command it built."""
+        from types import SimpleNamespace
+        from unittest import mock
+        seen, real = {}, subprocess.run
+        def side(*a, **kw):
+            if "review" in a[0]:
+                seen["cmd"] = a[0]
+                return SimpleNamespace(returncode=1, stdout="", stderr="stub")
+            return real(*a, **kw)
+        args = SimpleNamespace(review_model=None, verify_model=None, cheap_model=None, no_tiers=False, budget=1.0)
+        with mock.patch.object(E.subprocess, "run", side_effect=side):
+            E.run_case("case", case, {"kind": "clean", "message": "m"}, args, None)
+        return seen
+
+    def test_draft_is_untracked_pr_draft_and_passed_to_review(self):
+        from crucible import evalrun as E
+        with tempfile.TemporaryDirectory() as d:
+            case = self._case(d, "Fix x.\n\n| run | samples/s |\n|---|---|\n| main | 20.8 |\n| here | 14.8 |\nkey __SECRET_AWS__\n")
+            out = os.path.join(d, "out"); os.makedirs(out)
+            repo = E.build_repo(case, {"message": "m"}, out)
+            self.assertEqual(E._git_ls(repo), ["a.py"])                     # not committed: the diff is the change only
+            text = open(os.path.join(repo, "PR_DRAFT.md")).read()
+            self.assertIn("| here | 14.8 |", text)
+            self.assertNotIn("__SECRET_AWS__", text)                         # substituted like the fixture trees
+            seen = self._run(E, case)
+            i = seen["cmd"].index("--draft")
+            self.assertEqual(os.path.basename(seen["cmd"][i + 1]), "PR_DRAFT.md")
+
+    def test_no_draft_no_flag(self):
+        from crucible import evalrun as E
+        with tempfile.TemporaryDirectory() as d:
+            case = self._case(d, None)
+            out = os.path.join(d, "out"); os.makedirs(out)
+            repo = E.build_repo(case, {"message": "m"}, out)
+            self.assertFalse(os.path.exists(os.path.join(repo, "PR_DRAFT.md")))
+            seen = self._run(E, case)
+            self.assertNotIn("--draft", seen["cmd"])
+
+
 class TestVerifyFailedRetried(unittest.TestCase):
     """A finding left unverified because its verifier call failed (supavisor #1142 review2 hit the 5-hour limit) is
     re-verified by a plain re-run of the same commit and on the next commit, instead of staying unverified for good.
