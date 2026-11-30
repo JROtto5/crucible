@@ -10939,5 +10939,51 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self.assertIn("HEAD's review is failed", out)
 
 
+class TestStage1Claims(unittest.TestCase):
+    """eval/replays/stage1.py claims(): gained/lost high items grouped by the finding that credits them (11-30 seat
+    addendum: katana's 4 lost items were one also_at finding)."""
+    @staticmethod
+    def _mod():
+        import importlib.util
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "stage1.py")
+        spec = importlib.util.spec_from_file_location("rb_stage1", p)
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_items_sharing_a_finding_are_one_claim(self):
+        m = self._mod()
+        rev = {"findings": [{"title": "Cache read unsynced", "severity": "high"}], "nits": []}
+        cands = [{"message": "[high] Cache read unsynced: p", "covered_golden_indices": [21, 22]},
+                 {"message": "[high] Cache read unsynced (same flaw as above)", "covered_golden_indices": [26, 31]}]
+        got = m.claims([(90, 21), (90, 22), (90, 26), (90, 31)], {90: {"review": rev, "cands": cands}})
+        self.assertEqual(got, [(90, [21, 22, 26, 31], "Cache read unsynced")])
+
+    def test_separate_findings_stay_apart_and_bridges_merge(self):
+        m = self._mod()
+        # "A" is a prefix of "AB": the longest title wins, so the two rows are two findings.
+        rev = {"findings": [{"title": "A", "severity": "high"}, {"title": "AB", "severity": "high"},
+                            {"title": "C", "severity": "low"}], "nits": []}
+        cands = [{"message": "[high] A: x", "covered_golden_indices": [1]},
+                 {"message": "[high] AB: y", "covered_golden_indices": [3]},
+                 {"message": "[low] C: z", "covered_golden_indices": [4]},
+                 {"message": "unmatched row", "covered_golden_indices": [5]}]
+        st = {7: {"review": rev, "cands": cands}}
+        self.assertEqual(m.claims([(7, 1), (7, 3), (7, 4), (7, 5)], st),
+                         [(7, [1], "A"), (7, [3], "AB"), (7, [4], "C"), (7, [5], "unmatched row")])
+        # item 2 is credited by both A and AB, so it bridges 1 and 3 into one claim, in any order
+        cands.append({"message": "[high] A: again", "covered_golden_indices": [2]})
+        cands.append({"message": "[high] AB: again", "covered_golden_indices": [2]})
+        for order in ([(7, 1), (7, 3), (7, 2)], [(7, 2), (7, 1), (7, 3)]):
+            self.assertEqual(m.claims(order, st), [(7, [1, 2, 3], "A")])
+
+    def test_other_prs_never_merge_and_no_review_falls_back(self):
+        m = self._mod()
+        c = [{"message": "[high] Same title: p", "covered_golden_indices": [0]}]
+        rev = {"findings": [{"title": "Same title", "severity": "high"}]}
+        got = m.claims([(1, 0), (2, 0), (3, 9)], {1: {"review": rev, "cands": c}, 2: {"review": rev, "cands": c},
+                                                3: {"review": None, "cands": []}})
+        self.assertEqual(got, [(1, [0], "Same title"), (2, [0], "Same title"), (3, [9], "#9")])
+
+
 if __name__ == "__main__":
     unittest.main()
