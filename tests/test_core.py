@@ -11186,5 +11186,78 @@ class TestFlawsReach(unittest.TestCase):
                     with contextlib.redirect_stdout(io.StringIO()):
                         m.main(["ra"])
 
+
+class TestSliceTrain(unittest.TestCase):
+    """eval/replays/slice_train.py (lever 1, pre-registered b366890): which names count as calls and definitions, and
+    what one PR's slice attaches."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_slice", os.path.join(d, "slice_train.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_defined_name(self):
+        m = self._mod()
+        for line, want in [("def load_designer(self, x):", "load_designer"),
+                           ("func (s *Srv) CreateCredential(ctx context.Context) error {", "CreateCredential"),
+                           ("export async function upsertRef<T>(a: T) {", "upsertRef"),
+                           ("const fetchAll = async (q) => {", "fetchAll"),
+                           ("\t\tinternal override bool ProcessAssemblyDesigner (AssemblyDefinition a)", "ProcessAssemblyDesigner"),
+                           ("  async createEntity(input: Partial<T>): Promise<T> {", "createEntity"),
+                           ("    return this.createEntity(input,", None),          # a statement, not a head
+                           ("    var x = Resolve (name,", None),
+                           ("  if (fixLegacyStep.ProcessAssemblyDesigner (assembly)) {", None),
+                           ("    Log.LogDebugMessage ($\"x\");", None)]:
+            with self.subTest(line=line):
+                self.assertEqual(m.defined_name(line), want)
+
+    def _files(self, path, added):
+        return [{"path": path, "hunks": [{"lines": [("+", t, None, n) for n, t in added]}]}]
+
+    def test_calls_skip_keywords_comments_short_and_own(self):
+        m = self._mod()
+        files = self._files("src/a.ts", [(1, "if (ok(x)) { doThing(new Widget(y)); }"),
+                                         (2, "// commented(z)"), (3, "function helper(a) { return fetchAll(a); }"),
+                                         (4, "helper(1); doThing(2);")])
+        self.assertEqual(list(m.calls(files)), ["doThing", "Widget", "fetchAll"])   # ok: <= 2 chars; helper: own
+
+    def test_slice_attaches_defs_and_peers_ranked_and_capped(self):
+        import tempfile, subprocess
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as root:
+            def w(p, body):
+                os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
+                open(os.path.join(root, p), "w").write(body)
+            w("src/a.py", "x = 1\nresult = compute(x)\n")
+            w("src/lib.py", "".join(f"# pad {i}\n" for i in range(40)) + "def compute(v):\n    if v is None:\n        return 0\n")
+            w("src/b.py", "".join(f"# b {i}\n" for i in range(20)) + "y = compute(2)\n")
+            w("other/c.py", "z = compute(3)\n")
+            w("other/d.py", "z = compute(4)\n")
+            w("other/e.py", "z = compute(5)\n")
+            w("node_modules/x/f.py", "def compute(v):\n    pass\n")
+            subprocess.run(["git", "init", "-q", root], check=True)
+            subprocess.run(["git", "-C", root, "add", "-A"], check=True)
+            got = m.slice_pr(root, self._files("src/a.py", [(2, "result = compute(x)")]))
+            self.assertIn(("src/lib.py", 41), got)                  # the definition line
+            self.assertIn(("src/lib.py", 43), got)                  # within the 29 after it
+            self.assertNotIn(("node_modules/x/f.py", 1), got)       # vendored: skipped
+            self.assertNotIn(("src/a.py", 2), got)                  # the call itself is no peer
+            self.assertIn(("src/b.py", 6), got)                     # same-dir peer: 15 lines before its call at :21
+            self.assertNotIn(("src/b.py", 5), got)
+            peers = {p for p, _ in got if p.startswith("other/")}
+            self.assertEqual(peers, {"other/c.py", "other/d.py"})   # 3 distinct peer files, src/b.py first
+            m.CAP = 5
+            self.assertEqual(len(m.slice_pr(root, self._files("src/a.py", [(2, "result = compute(x)")]))), 5)
+
+    def test_reached_and_unreachable_locus(self):
+        m = self._mod()
+        got = {("a.cs", 88): "if (x == null) return false;", ("b.cs", 3): "ManualOnly"}
+        self.assertTrue(m.reached(got, lambda p: p == "a.cs", lambda n, t: 87 <= n <= 90))
+        self.assertFalse(m.reached(got, lambda p: p == "a.cs", lambda n, t: 91 <= n <= 95))
+        self.assertTrue(m.reached(got, lambda p: p != "gen.cs", lambda n, t: "ManualOnly" in t))
+        self.assertFalse(m.reached(got, None, None))                # AO: no line to attach
+        self.assertEqual(len(m.GATE), 6)
+
 if __name__ == "__main__":
     unittest.main()
