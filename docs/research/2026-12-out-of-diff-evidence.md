@@ -181,8 +181,9 @@ dashboard/`; that the repo uses SvelteKit-style routing is inferred from the pat
 
 **$0 replay.** Add to `mentions_train.py`: URL-path literals (and template literals with the `${}` parts cut) on added
 lines, mapped to `src/routes/<path>/`, `app/<path>/`, `pages/<path>` at HEAD. Reached when a mapped file is in the
-entebus locus. Expected 2 with AO. Alone it fails the gate. Unioned with lever 1 as measured (dotnet only, and only
-uncapped at 1,832 lines; obot not reached), it would reach 3 shapes at most.
+entebus locus. Expected 2 with AO. Alone it fails the gate. Unioned with lever 1 as measured, in flaws: 3 at the cap
+(entebus, AO, and lever 1's loose mississippi docs hit) and 4 uncapped (plus dotnet at 1,832 lines; obot not reached).
+So a union could clear >= 3 only on the strength of the loose hit, or with an uncapped slice.
 The gate is per lever; whether a union of deterministic notes counts as one lever should be decided before running
 it. **$/PR.** +$0.01 to +$0.05.
 
@@ -233,7 +234,7 @@ Rows other than lever 1 are on paper; lever 1's row is the measured result (eval
 | 2 peer majority rule | no | likely | no | no | no | no |
 | 3 BM25 similar code | no | possible | possible | no | possible | possible, unknown |
 | 4 assumption anchors (bound) | yes | yes | yes (via 6) | yes | yes (type hop) | yes as a bound; real reach depends on the model |
-| 6 route + path resolution | no | no | likely | yes | no | no; with lever 1 uncapped, 3 at most |
+| 6 route + path resolution | no | no | likely | yes | no | no; with lever 1, 3 at cap (one loose) / 4 uncapped |
 | 7 co-change | no | possible | possible | no | n/a | unlikely |
 
 ## Top 3
@@ -244,8 +245,8 @@ Rows other than lever 1 are on paper; lever 1's row is the measured result (eval
 2. **BM25 similar-code windows (entry 3).** One deterministic retriever that might reach S2, S3 and J at once; cheap
    to replay; mixed evidence for review (AACR-Bench), so it needs the size/noise count beside reach.
 3. **Route + path resolution added to mentions (entry 6), reported unioned with lever 1.** Near-certain S3 + S4 at
-   almost no cost; with lever 1 uncapped (S1 only, measured) it covers 3 at most. Decide before running whether the
-   gate may count a union.
+   almost no cost; with lever 1 as measured it reaches 3 flaws at the cap (one the loose mississippi docs hit) and 4
+   uncapped. Before running, decide whether the gate may count a union, and whether the loose hit counts in one.
 
 Also worth doing, $0 and independent of any lever: record the tool trace (reads, greps) of future paid runs.
 
