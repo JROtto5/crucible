@@ -3378,24 +3378,32 @@ class TestRunReviewAmended(unittest.TestCase):
                     os.environ["CRUCIBLE_CACHE"] = olds[3]
 
     def test_carried_finding_from_a_record_without_stage_gets_one(self):
-        # self-review review103: carried and re-verified items skip dedupe, so a round before `stage` left them without it
+        # self-review review103/104: carried, re-verified and carried-dropped items skip dedupe, so a round before
+        # `stage` left them without it. Round 2 touches a.js (its finding re-verifies) and c.js (b.js's finding carries,
+        # b.js's drop carries).
         with tempfile.TemporaryDirectory() as d:
             repo, home = os.path.join(d, "r"), os.path.join(d, "home")
             os.makedirs(repo)
             env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
                        GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
             g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
-            w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
-            g("init", "-q", "-b", "main"); w("a.js", "export const a = 1;\n"); w("b.js", "export const b = 1;\n")
+
+            def w(p, t):
+                with open(os.path.join(repo, p), "w") as fh:
+                    fh.write(t)
+            g("init", "-q", "-b", "main")
+            for n in "abc":
+                w(f"{n}.js", f"export const {n} = 1;\n")
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+            titles = {"a.js": "a is exported mutable", "b.js": "b is exported mutable", "b.js ": "b shadows a global"}
 
             def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
                 if "findings" in schema["properties"]:
-                    found = [{"severity": "medium", "file": "a.js", "line": 1, "title": "a is exported mutable",
-                              "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
-                              "wrong_if": "w", "fix": "f"}] if "a.js" in prompt else []
+                    found = [{"severity": "medium", "file": f.strip(), "line": 1, "title": t, "problem": "p",
+                              "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "f"}
+                             for f, t in titles.items() if f.strip() in prompt]
                     return {"summary": "s", "findings": found}, 0.01
-                return {"keep": True, "severity": "medium", "method": "read", "actions": "read",
+                return {"keep": "shadows" not in prompt, "severity": "medium", "method": "read", "actions": "read",
                         "evidence": "a.js:1", "confidence": "high"}, 0.001
 
             olds = (V.HOME, U.HOME, V.claude, os.environ.get("CRUCIBLE_CACHE"))
@@ -3403,18 +3411,27 @@ class TestRunReviewAmended(unittest.TestCase):
             os.environ["CRUCIBLE_CACHE"] = os.path.join(home, "cache")
             V.claude = fake
             run = lambda: V.run_review(repo, "main", offline=True, skip_checks=True, no_tiers=True, log=lambda *_: None)
+            pick = lambda r, key: sorted((f["title"], f.get("stage"), bool(f.get("carried_from"))) for f in r.get(key) or []
+                                         if f["title"] in titles.values())
             try:
-                w("a.js", "export const a = 2;\n"); g("commit", "-qam", "a")
+                w("a.js", "export const a = 2;\n"); w("b.js", "export const b = 2;\n"); g("commit", "-qam", "a b")
                 p1 = os.path.join(run(), "review.json")
                 r1 = U.read_json(p1)
-                self.assertEqual([f["stage"] for f in r1["findings"]], ["first"])
-                for f in r1["findings"]:
-                    f.pop("stage")                                     # a record written before 3bfbaeb
-                open(p1, "w").write(json.dumps(r1))
-                w("b.js", "export const b = 2;\n"); g("commit", "-qam", "b")
+                self.assertEqual(pick(r1, "findings"), [("a is exported mutable", "first", False),
+                                                        ("b is exported mutable", "first", False)])
+                self.assertEqual(pick(r1, "dropped"), [("b shadows a global", "first", False)])
+                for f in r1["findings"] + r1["dropped"]:
+                    f.pop("stage", None)                               # a record written before 3bfbaeb
+                with open(p1, "w") as fh:
+                    fh.write(json.dumps(r1))
+                w("a.js", "export const a = 3;\n"); w("c.js", "export const c = 2;\n"); g("commit", "-qam", "a c")
                 r2 = U.read_json(os.path.join(run(), "review.json"))
                 self.assertEqual((r2.get("incremental") or {}).get("from"), r1["sha"])
-                self.assertEqual([(f["title"], f.get("stage")) for f in r2["findings"]], [("a is exported mutable", "first")])
+                self.assertEqual(r2["incremental"]["reverified"], 1)
+                self.assertEqual(pick(r2, "findings"), [("a is exported mutable", "first", False),     # re-verified
+                                                        ("b is exported mutable", "first", True)])     # carried
+                self.assertEqual([x for x in pick(r2, "dropped") if x[2]],                              # carried drop
+                                 [("b shadows a global", "first", True)])                # (a re-raise is a fresh one)
             finally:
                 V.HOME, U.HOME, V.claude = olds[:3]
                 if olds[3] is None:
