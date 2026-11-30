@@ -53,7 +53,7 @@ Readiness checks whether the linked issue is still unclaimed and whether another
 
 `crucible answer ID fixed|refuted|deferred "note" [--repo R]`
 
-Answers a finding on HEAD's review. The note is the evidence: the fixing commit, or why the claim is wrong. Answers carry to later rounds by finding id, and `stats` counts them. If HEAD has no review yet (you committed the fix first), the answer goes on the review of the nearest first-parent commit, up to 10 back, that has that finding; the command names that commit and prints that review's verdict, not HEAD's. HEAD still needs its own completed review to be GREEN, and the answer reaches it only when that commit is the last one reviewed and the cited lines are unchanged.
+Answers a finding on HEAD's review. The note is the evidence: the fixing commit, or why the claim is wrong. Answers carry to later rounds by finding id, and `stats` counts them. If HEAD has no completed review (you committed the fix first, or its review failed or is still running), the answer goes on the review of the nearest first-parent commit, up to 10 back, that has that finding; the command names that commit and prints that review's verdict, not HEAD's. HEAD still needs its own completed review to be GREEN, and the answer reaches it only when that commit is the last one reviewed and the cited lines are unchanged.
 
 ## waive
 
