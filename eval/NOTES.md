@@ -2730,3 +2730,33 @@ And one flaw at many sites makes single-run high counts noisy on this subset: a 
 **Next.** The mentions arm (`r9mn`) is registered for the same 13. Before spending ~$48 on it, check its target at $0
 from stored runs: how many of the 13 missed items have their evidence in a reader of a changed value. Also add a
 `stage` field to the findings JSON (first pass / sweep / seat) so the next run can attribute its credits.
+
+### 2026-11-30 · how many of TRAIN's missed high items the mentions note can reach: 2 items, 1 flaw; no paid `r9mn` ($0)
+
+FOCUS 11-30 item 2. The gate set then: a paid mentions run only if the stored runs show **≥ 3 reachable missed high
+items**. `eval/replays/mentions_train.py r8train` re-run on blaze-3 at 3bfbaeb (mentions.py unchanged since the
+11-27 entry), all 60 TRAIN PRs, the reach rule as before (a listed line within a golden item's span ±3, same file):
+- **39 lines on 8 PRs** (max 9 per PR), the same as the 11-27 shipped row. The lines tagged with a high item are **only AO #4
+  (`ao-update.sh:61`) and AO #17 (`ao-doctor.sh:325`)**, both on agent-orchestrator 1277, both the "missing repo path"
+  list. No high item, credited or missed, is tagged on any other PR.
+- Neither is credited in any stored TRAIN round: r8base, r8train, seat-s1 and rf-s1 all miss both (agent-orchestrator
+  is one of the 13 stage-1 PRs). Not checked against r7, since its 25 dev PRs aren't TRAIN.
+- **They are one flaw.** A moved script still runs `$REPO_ROOT/packages/agent-orchestrator/bin/ao.js`, named in two
+  scripts. Per distinct flaw (item 3's rule), the note reaches **1**. entebus #32 is listed by evidence only (the old
+  id format's readers, not the comparing page), as on 11-27, so it isn't reached at the line.
+- **Gate: not met (2 items < 3; 1 flaw).** No `r9mn` spend. The pre-registered arm stays registered, unrun. If it ran
+  and passed, its pass bar (a) could only ever say "the model acts on a listed line" for one flaw, which is what
+  the 11-27 caveat already said. So the next lever has to reach the never-raised misses some other way.
+
+**Item 1 (built, 3bfbaeb): `stage` on every finding.** review.json now records the step that raised each finding
+(`first`, `seat2`, `sweep`, `nit`, `nit_sweep`, `house`, `scanner`, `style`), and `stages` when dedupe merged another
+step's raise into a kept item (`["first", "sweep"]`). That is the case the rf-s1 entry couldn't settle for katana: a sweep
+restatement merged into a first-pass item left no mark. The ReviewBench findings JSON is unchanged. Its scorer keeps
+only file/lines/message per candidate (`results.details.json` has no `producer`), so attribution stays a join of
+the candidate message to review.json (`credit_source.py`, which now tags by `stage`/`stages`, e.g. `first+sweep`).
+Stored runs predate it and keep the old flag-based tags. Images built before 3bfbaeb (r9seat, r9rf, r9mn) don't
+carry it, so any future arm image needs a rebuild from main.
+
+**Item 3 (open).** `stage1.py` groups *credited* items into claims by their crediting finding. A missed flaw has no
+finding to group by (AO #4/#17 above were grouped by hand). Grouping golden items into flaws needs a rule fixed
+before it is applied. Left for a later shift.

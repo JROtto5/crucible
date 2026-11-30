@@ -2683,6 +2683,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             # a drop on an edited draft isn't carried either: this round's pass may raise it again on the new text
             carried_dropped, _ = split_prev(prev_rev.get("dropped", []), ranges, hunks, prev_sha,
                                             draft_files=dfiles_moved)
+            for f in carried + reverify + carried_dropped:    # an earlier round's record may predate `stage`
+                f["stage"] = stage_of(f)
             prior_dropped = later_touched(prev_rev.get("dropped", []), ranges, changed)
             digested = catalog.digest_files(dfiles, lambda p: git_blob(repo, prev_sha, p), lambda p: git_blob(repo, sha, p))
             chunks, uncovered = diff_mod.chunk(dfiles)
