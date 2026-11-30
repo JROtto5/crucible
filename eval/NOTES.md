@@ -2671,8 +2671,12 @@ The verdict doesn't change: (a), (b) and (c) fail, so stage 1 fails. Four points
    fails ($3.61); the script prints it as `FAIL (ref itself 3.61)`. So "(e) fail" above is the as-first-written reading.
    The stop rule agrees with the decision: `STOP: FAIL, no re-run: (a) one-round gains 1 < 3 ...; (c) 1 ... needs 2`.
 2. **Per-seat counts exist in review.json** (each finding and drop carries `seat`), though not in the judge's findings
-   JSON. Over the 13 PRs: seat 1 raised 106 findings and kept 98; seat 2 raised 65 and kept 47. Of the 8 credited high
-   items, seat 1 alone carries 6, seat 2 alone 1 (ia-dev-environment #28, the one gain), and both 1 (entebus #27).
+   JSON, and a claim both seats raised is one item with `seats: [1, 2]` (dedupe merges them). Over the 13 PRs, a merged
+   claim counting for both: seat 1 raised 106 findings and kept 98; seat 2 raised 77 and kept 59. Of the 8 credited
+   high items, seat 1 alone carries 3 (Maui #22, mississippi #12, swarmbase #43), seat 2 alone 1 (ia-dev-environment
+   #28, the one gain, so bar (c) reads 1 either way), and the other 4 (entebus #0 #22 #27 #28) carry seat 2 as well as
+   seat 1: one merged claim, or one row from each seat. So the second seat raised 4 of the 7 items R8-train also credits
+   on these PRs, alongside seat 1, and added 1.
 3. **katana's 4 items are one claim, and the first pass has raised it too.** In R8-train all 4 (#21 #22 #26 #31) are
    credited by one bug-sweep finding ("New SKU-resolving impls read the variant cache without syncing it", `bug_sweep:
    true`, proposed important, three `also_at` sites), which supports the attribution above. But R8-base, which has no
