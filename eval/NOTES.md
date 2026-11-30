@@ -2902,14 +2902,25 @@ flaw's golden span as its locus. If the gate fails, lever 1 gets a one-line writ
   AO and entebus: not reached.
 - **The cap binds almost everywhere:** 42 of 60 PRs reach 600 attached lines (median 600). Flaky flaws: 1 of 7 reached
   (katana [21…31]), printed only.
-- **Side check, not counted (no cap, the 6 gate PRs only):** dotnet #0 **is** reached at 1,832 lines (24 callees), so the
+- **Side check, not counted (no cap, the 6 gate PRs only; `slice_train.py r8train --cap 0 --gate-only` reproduces it, added after self-review review108):** dotnet #0 **is** reached at 1,832 lines (24 callees), so the
   cap and diff order cost it. obot isn't reached even uncapped, despite the tuned window: `modelprovider.go` doesn't
   rank into the 3 peer slots for `CreateCredential(` (~20 sites). nestjs, AO and entebus stay unreached, as on paper.
   mississippi reaches docs and a sample `Program.cs` at 9,477 lines (225 callees). So even an unbounded slice reaches
-  2 of 6, one of them loose, at 1,700–9,500 lines per PR: below the gate and far too large to put in front of the
+  2 of 6, one of them loose, at 1,800–9,500 lines per PR: below the gate and far too large to put in front of the
   first pass.
 
 **Write-off.** Lever 1 gets no paid arm. A call slice reaches the callee-body shape (dotnet) once the cap is lifted,
 but not the peer-convention, value-reader, repo-tree or type-fact shapes that make up the rest. Four $0 gates have now
 failed on these 6 flaws (seat, recall-first, mentions, slice). The next candidate has to come from the outside research
 (FOCUS 11-30 b item 2, `docs/research/2026-12-*.md`), not from another variant of "attach more context".
+
+**Research (FOCUS 11-30 b item 2), `docs/research/2026-12-out-of-diff-evidence.md`.** Its top 3, none built: (1) an
+upper-bound "assumptions" resolver: every name, path, URL literal and type on changed lines looked up every way
+(definition, peers, route file, existence, one-hop type). If even that bound reaches < 3 of the 6, no context lever
+can, and the problem is the model's attention, not the context it is given. (2) BM25 similar-code retrieval per hunk
+(RepoCoder style), with mixed evidence (one benchmark reports lower F1 with BM25 context). (3) route/path resolution
+added to the mentions note. Before any of these: **stored runs don't record which files the reviewer opened**
+(`claude -p --output-format json` keeps no tool log), so for the 3 right-line-other-claim flaws "never looked" and
+"looked and dismissed" can't be told apart. Next shift: save the reviewer's read/grep calls in review.json ($0, no
+prompt change), then run lever (1) as an upper-bound replay with its gate pre-registered first.
+

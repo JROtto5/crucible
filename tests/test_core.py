@@ -11259,5 +11259,31 @@ class TestSliceTrain(unittest.TestCase):
         self.assertFalse(m.reached(got, None, None))                # AO: no line to attach
         self.assertEqual(len(m.GATE), 6)
 
+    def test_main_refuses_sealed_and_marks_absent_gate_prs(self):
+        import io, contextlib, tempfile
+        from unittest import mock
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as rb:
+            for d in ("corpus/heldout50", "corpus/final84", "runs/ra/scoring"):
+                os.makedirs(f"{rb}/{d}")
+            with open(f"{rb}/corpus/manifest.json", "w") as f:
+                json.dump([], f)
+            def run(results, sealed_in=None):
+                for n in ("heldout50", "final84"):
+                    with open(f"{rb}/corpus/{n}/SEAL.json", "w") as f:
+                        json.dump({"keys": ["x_1-a"] if n == sealed_in else []}, f)
+                with open(f"{rb}/runs/ra/scoring/results.details.json", "w") as f:
+                    json.dump(results, f)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), mock.patch.dict(os.environ, {"RB": rb}):
+                    m.main("ra")
+                return out.getvalue()
+            for split in ("heldout50", "final84"):          # either seal refuses, before any checkout
+                with self.subTest(split=split), self.assertRaises(SystemExit):
+                    run([{"pr_key": "x_1-a"}], split)
+            out = run([])                                   # a run without the gate PRs: absent, not "-"
+            self.assertEqual(out.count(" absent"), len(m.GATE) + len(m.FLAKY))
+            self.assertIn("gate: 0 of 6", out)
+
 if __name__ == "__main__":
     unittest.main()
