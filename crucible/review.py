@@ -2225,14 +2225,14 @@ def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None, draft_
             touched.append(dict(new_code(f), reverified_from=prev_sha[:10]))
             continue
         moved = diff_mod.map_line(hunks.get(f["file"], []), f["line"]) if f["file"] in hunks else f["line"]
-        if verify_retryable(f):                        # never judged: carrying it would keep it unverified for good
-            touched.append(dict(f, line=f["line"] if moved is None else moved, reverified_from=prev_sha[:10]))
-            continue
         anchor = absence_anchor(f)
         hit = anchor_hits(anchor, changed, known) if anchor is not None else []
-        if hit:
+        if hit:                                        # before the retry below, so a never-judged one keeps the flag
             touched.append(dict(new_code(f), line=f["line"] if moved is None else moved, reverified_from=prev_sha[:10],
                                 anchor_changed=hit))
+            continue
+        if verify_retryable(f):                        # never judged: carrying it would keep it unverified for good
+            touched.append(dict(f, line=f["line"] if moved is None else moved, reverified_from=prev_sha[:10]))
             continue
         if moved is None:
             touched.append(dict(new_code(f), reverified_from=prev_sha[:10]))
