@@ -6,5 +6,5 @@
  "file": "src/kernel.js",
  "lines": [17, 33],
  "also": [{"file": "PR_DRAFT.md", "lines": [9]}],
- "keywords": ["slower", "slowdown", "regress", "11.4", "45%", "samples/s", "throughput"]
+ "keywords": ["slower", "slowdown", "11.4", "45%"]
 }
