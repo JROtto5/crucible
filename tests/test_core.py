@@ -2253,6 +2253,25 @@ class TestEvalScoring(unittest.TestCase):
         self.assertEqual(open(os.path.join(E.EVAL_DIR, "cases", "py-fix-reintroduces-hang", "change", "workers",
                                            "jobs.py")).read().split("\n")[14].strip(), "self._thread.join()")
 
+    def test_measured_slowdown_case_exercises_measured_note(self):
+        """pathtracer iridescence review1 (DRG-282): a code-anchored finding that quotes the draft's samples/s row must
+        get the measured note, so the case tests the verifier rule rather than the reviewer alone."""
+        from crucible import evalrun as E, review as R
+        name = "js-measured-slowdown"
+        d, exp = {n: (d, e) for n, d, e in E.load_cases([name])}[name]
+        src = open(os.path.join(d, "change", exp["file"])).read().split("\n")
+        self.assertEqual([src[n - 1].strip() for n in exp["lines"]], ["${ ifFeature( 'FILM', /* wgsl */`"] * 2)
+        draft = open(os.path.join(d, "draft.md")).read()
+        self.assertEqual(draft.split("\n")[exp["also"][0]["lines"][0] - 1], "| megakernel, no film | 20.7 | 11.4 |")
+        f = {"file": "src/kernel.js", "line": 17, "severity": "medium", "title": "Megakernel samples/s drop 45% with no film",
+             "problem": "The draft measures 20.7 -> 11.4 samples/s when no material uses film."}
+        self.assertTrue(E.hits(f, exp))
+        self.assertIn("20.7 | 11.4", R.measured_note(f, ("PR_DRAFT.md", draft)))
+        s = E.score_case({"status": "done", "findings": [f], "dropped": []}, exp)
+        self.assertEqual((s["caught"], s["caught_any_severity"]), (False, True))   # medium: the non-blocking column
+        self.assertFalse(E.hits({"file": "src/kernel.js", "line": 8, "title": "ifFeature closure is rebuilt per call",
+                                 "problem": "hoist it"}, exp))
+
     def test_split_filter_and_bad_split(self):
         from crucible import evalrun as E
         orig = E.EVAL_DIR

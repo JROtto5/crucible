@@ -1,0 +1,10 @@
+{
+ "kind": "bug",
+ "split": "build",
+ "source": "shape of three-gpu-pathtracer iridescence-guard review1 (2026-11-27): the reviewer flagged the draft's measured megakernel slowdown and the verifier dropped it by reasoning that the change only removes work; DRG-260 measured_note was tuned on that incident, so this case is build, not holdout. The draft here leaves out the original's 'it is slower' sentence, so the slowdown is undisclosed. Not copied from the PR.",
+ "message": "kernel: leave the thin-film code out of the kernels when no material uses it",
+ "file": "src/kernel.js",
+ "lines": [17, 33],
+ "also": [{"file": "PR_DRAFT.md", "lines": [9]}],
+ "keywords": ["slower", "slowdown", "regress", "11.4", "45%", "samples/s", "throughput"]
+}
