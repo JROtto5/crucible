@@ -9,6 +9,9 @@ It is left out of bug recall and clean-case false blocking, so the nit tier's re
 runs with --nits.
 An optional change2/ (the tree after a second commit, subject "message2") makes a two-commit change whose planted
 problem is in the first commit, as in a PR with follow-up commits: "caused by this change" is the whole range.
+An optional draft.md is the PR description: it goes into the repo as an untracked PR_DRAFT.md, where an author keeps
+it, and the review is pointed at it with --draft. Verifier rules that read the draft (measured_note, draft_scope) can
+only be exercised by a case that has one.
 `also` lists other places a correct finding may anchor (the callee that really blocks, say); keywords apply there too.
 `split` defaults to "build". Build cases are the ones prompts and verification have been tuned against, so their
 recall flatters the reviewer. Holdout cases come from real catches and are never used to justify a prompt change; the
@@ -82,8 +85,8 @@ def _git(repo, *a):
 
 
 def build_repo(case_dir, exp, where):
-    """base/ committed on main, change/ (then change2/, if present) committed on branch `change`. Returns the repo
-    path (named after the case)."""
+    """base/ committed on main, change/ (then change2/, if present) committed on branch `change`, and draft.md (if
+    present) left untracked as PR_DRAFT.md. Returns the repo path (named after the case)."""
     repo = os.path.join(where, os.path.basename(case_dir))
     os.makedirs(repo)
     _git(repo, "init", "-q", "-b", "main")
@@ -99,6 +102,12 @@ def build_repo(case_dir, exp, where):
             os.remove(os.path.join(repo, p))
         _copy_tree(os.path.join(case_dir, "change2"), repo)
         _git(repo, "add", "-A"); _git(repo, "commit", "-q", "-m", exp.get("message2", "follow-up"))
+    draft = os.path.join(case_dir, "draft.md")
+    if os.path.isfile(draft):          # after the commits, so it stays untracked like a real PR_DRAFT.md
+        txt = open(draft, encoding="utf-8").read()
+        for k, v in SUBST.items():
+            txt = txt.replace(k, v)
+        open(os.path.join(repo, "PR_DRAFT.md"), "w", encoding="utf-8").write(txt)
     return repo
 
 
@@ -175,6 +184,8 @@ def run_case(name, case_dir, exp, args, cache_dir):
             env["CRUCIBLE_VERIFY_CHEAP"] = args.cheap_model
         cmd = [sys.executable, "-m", "crucible", "review", repo, "--base", "main", "--offline", "--skip-checks",
                "--budget", str(args.budget)]
+        if os.path.isfile(os.path.join(repo, "PR_DRAFT.md")):
+            cmd += ["--draft", os.path.join(repo, "PR_DRAFT.md")]
         if args.no_tiers:
             cmd.append("--no-tiers")
         if getattr(args, "nits", False):
