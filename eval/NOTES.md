@@ -2596,3 +2596,33 @@ of every 23-26 right drops it audits, about half, and each ships as a disputed f
 instruction for the arm's ReviewBench stage: read high precision and disputed-kept per PR beside recall. Next evidence, which
 replaces any more replay rounds: an arm run in which a high item is dropped on an inferred intent or precedent and the audit lets it
 stand. Spent on this entry: $2.93 in replays.
+
+### 2026-11-30 · one row per review: wall time beside its model work (BLAZE's 11-30 ask, $0)
+
+**Question.** BLAZE (11-30 note) asked for crucible's per-review model work (calls or output tokens) for every review
+completed on UTC 11-29 and 11-30, as a template for its own rank correlation of wall time against work. Also: why
+`crucible stats --since "2026-11-29 18:00"` said "No data, newest 2026-11-28 22:03" though self-review review73..87
+ran that day.
+**Method.** `eval/replays/review_work.py [first last]` reads every done review.json, converts its naive local stamps
+to UTC, and prints one row per review completed in the window: UTC time, group (self / upstream), sha, wall s, $,
+model calls, cached calls, unmetered calls and output tokens (all summed over `tokens_by_kind`). It then prints n,
+median wall and $ per group and Spearman rho of wall against calls, output tokens and $ over the fully metered
+reviews (no cached or unmetered call; under 5 says "too few"). Same store caveat as walltime_days.py: one record per
+(repo, sha), so n counts commits, not runs.
+**Result** (`review_work.py 2026-11-29 2026-11-30`, read 02:3xZ 11-30, the 11-30 day partial):
+| window (UTC) | group | n | median wall s | median $ | rho (calls, wall) | rho (out_tok, wall) | rho ($, wall) |
+|---|---|---|---|---|---|---|---|
+| 11-29 | self | 38 | 139 | 0.49 | 0.70 | 0.88 | 0.88 |
+| 11-29 | upstream | 3 | 121 | 0.56 | too few | too few | too few |
+| 11-29..11-30 | self | 46 | 137 | 0.47 | 0.72 | 0.89 | 0.87 |
+All 49 are fully metered (0 cached, 0 unmetered calls). One outlier: c8e7c69b (11-29 08:28Z) took 1018 s for 5 calls
+and $1.32, the longest in the window, so one slow call (provider latency or a long verifier probe) can dominate a
+review; calls alone rank wall time worse (0.70) than output tokens (0.88).
+**Why stats said "No data".** `crucible stats` leaves crucible's own self-reviews (repo `JROtto5__crucible`) out
+unless `--include-self`, and every review stored after 2026-11-28 22:03 local is a self-review. With
+`--include-self` the same window holds 10 reviews. Not a store fault, no change: the default is the real-PR
+precision log, which self-reviews would skew.
+**Reading.** Output tokens are the better per-review work count for ranking wall time (calls are coarse: a verifier
+call can be 3 k or 50 k output tokens). For BLAZE, the template is the row: (completed UTC, wall s, $, calls, cached,
+out_tok); a review with any cached call is excluded from the correlation, since its tokens undercount. Falsifier
+(as 11-29): a day whose median out_tok is flat while its median wall time doubles is latency, not work.

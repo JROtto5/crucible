@@ -1,0 +1,102 @@
+"""review_work.py [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
+model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
+work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
+override) with status "done" and both stamps; stamps are naive local time (review.py: dt.datetime.now()) and are
+converted to UTC here, as in walltime_days.py.
+
+Work columns come from tokens_by_kind (one entry per call kind: review, verify, verify_cheap, ...):
+  calls   = model calls summed over kinds, cached results included (they cost no wall time and no $);
+  cached  = calls served from the review/verification cache;  unmetered = calls that reported no usage;
+  out_tok = output tokens summed over kinds.
+A review with cached or unmetered calls is "partly metered": its call count is exact but its tokens undercount, so
+the rank correlations at the end use only fully metered reviews (same rule as stats.metered()).
+
+Why `crucible stats` printed "No data" after 2026-11-28 22:03 although self-review review73..87 ran: stats leaves
+crucible's own self-reviews (repo JROtto5__crucible) out unless --include-self, and every review stored since then
+is a self-review. This script prints both groups and says how many rows each has.
+
+Store caveat (as walltime_days.py): one review.json per (repo, sha). A --force re-run of a commit overwrites its
+record, so n counts commits whose latest review finished in the window, not every run. Failed and running reviews
+are not counted."""
+import datetime as dt, glob, json, os, statistics, sys
+
+ROOT = os.path.expanduser(os.environ.get("CRUCIBLE_REVIEWS", "~/.crucible/reviews"))
+if len(sys.argv) not in (1, 3):
+    sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+first, last = sys.argv[1:3] if len(sys.argv) == 3 else ("2026-11-29", "2026-11-29")
+
+
+def utc(stamp):
+    t = dt.datetime.fromisoformat(stamp)
+    return (t if t.tzinfo else t.astimezone()).astimezone(dt.timezone.utc)   # naive = local, as review.py writes it
+
+
+def work(r):
+    """-> (calls, cached, unmetered, output tokens), or None when the review stored no per-kind counts."""
+    kinds = r.get("tokens_by_kind")
+    if not kinds:
+        return None
+    g = lambda k: sum(v.get(k, 0) or 0 for v in kinds.values())
+    return g("calls"), g("cached_calls"), g("unmetered_calls"), g("output")
+
+
+rows = []
+for p in sorted(glob.glob(os.path.join(ROOT, "*", "*", "review.json"))):
+    try:
+        r = json.load(open(p))
+    except (OSError, ValueError):
+        continue
+    if r.get("status") != "done" or not r.get("started") or not r.get("finished"):
+        continue
+    s, f = utc(r["started"]), utc(r["finished"])
+    if not first <= f.date().isoformat() <= last:
+        continue
+    repo = r.get("repo") or p.split(os.sep)[-3]
+    rows.append({"group": "self" if repo.endswith("__crucible") else "upstream", "done": f, "sha": (r.get("sha") or "")[:8],
+                 "wall": (f - s).total_seconds(), "cost": r.get("cost_usd") or 0.0, "work": work(r)})
+rows.sort(key=lambda x: x["done"])
+
+print(f"Reviews completed {first}..{last} (UTC), read under {ROOT.replace(os.path.expanduser('~'), '~')}: {len(rows)} "
+      f"({sum(x['group'] == 'self' for x in rows)} self, {sum(x['group'] == 'upstream' for x in rows)} upstream).")
+print("| completed UTC | group | sha | wall s | $ | calls | cached | unmetered | out_tok |")
+print("|---|---|---|---|---|---|---|---|---|")
+for x in rows:
+    w = x["work"]
+    cols = " | ".join(str(v) for v in w) if w else "- | - | - | -"
+    print(f"| {x['done']:%Y-%m-%d %H:%M} | {x['group']} | {x['sha']} | {x['wall']:.0f} | {x['cost']:.2f} | {cols} |")
+
+
+def ranks(xs):
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    r, i = [0.0] * len(xs), 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[order[k]] = (i + j) / 2                   # ties share their mean rank
+        i = j + 1
+    return r
+
+
+def rho(a, b):
+    a, b = ranks(a), ranks(b)
+    return statistics.correlation(a, b) if len(set(a)) > 1 and len(set(b)) > 1 else float("nan")
+
+
+print()
+for group in ("self", "upstream"):
+    sel = [x for x in rows if x["group"] == group]
+    full = [x for x in sel if x["work"] and not x["work"][1] and not x["work"][2]]
+    if not sel:
+        print(f"{group}: no reviews in the window.")
+        continue
+    print(f"{group}: n={len(sel)}, median wall {statistics.median(x['wall'] for x in sel):.0f} s, median "
+          f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
+    if len(full) < 5:
+        print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")
+        continue
+    wall = [x["wall"] for x in full]
+    print(f"{group}: Spearman rho over {len(full)} fully metered reviews: (calls, wall) "
+          f"{rho([x['work'][0] for x in full], wall):.2f}, (out_tok, wall) {rho([x['work'][3] for x in full], wall):.2f}, "
+          f"($, wall) {rho([x['cost'] for x in full], wall):.2f}. One window of one group: a template, not a rate.")
