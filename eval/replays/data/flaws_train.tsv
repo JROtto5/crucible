@@ -1,0 +1,26 @@
+# TRAIN golden high tp items grouped into distinct flaws (rule: eval/NOTES 2026-11-30 "item 3 pre-registered").
+# One blind read of golden text + PR diff, 2026-11-30, no run credits open. Columns: pr_key, golden indices, flaw, sure|unsure.
+# 30 items, 17 PRs, 22 flaws. Changing a row needs a dated eval/NOTES line.
+pr_key	indices	flaw	confidence
+CommunityToolkit_Maui_3181-1e8d2e2f	3	Tizen PlatformUpdateSource throws NotSupportedException synchronously through a discarded ValueTask	sure
+CommunityToolkit_Maui_3181-1e8d2e2f	22	non-seekable stream with unset spec length sets bytesRemaining=-1, then the <0 guard throws	sure
+ComposioHQ_agent-orchestrator_1277-76652c7c	4,17	scripts still run the old packages/agent-orchestrator/bin/ao.js path	sure
+Gibbs-Morris_mississippi_471-fdc4ff8d	12	resume handler applies a stale recovery plan without revalidating saga state	sure
+Gibbs-Morris_mississippi_471-fdc4ff8d	16,19	generated controllers and MCP tools need ISagaRecoveryService but no gateway registration is generated	sure
+Gibbs-Morris_mississippi_471-fdc4ff8d	20	pending disposition ignores step-level ManualOnly, projects AutomaticPending	sure
+NestDevLab_nestjs-yalc_123-3ce6ba57	0	upsert creates an entity without the caller-supplied guid primary key	sure
+Nixbug_entebus-web-executive_120-630b29d5	0,22,27,28	companySchema still requires ownerName after the Company shape dropped it	sure
+Nixbug_entebus-web-executive_120-630b29d5	32	dashboard URL passes the raw apiId; pages compare it to COMP-### ids	sure
+capawesome-team_cli_126-2d997db6	0	create has no --apple-api-key-id option, so non-interactive API-key auth always exits	sure
+cjolivier01_hm-cupano_14-03aa0246	0	ctx.execute for the FFmpeg build keeps Bazel's 600 s default timeout	sure
+dotnet_android_11084-ac02d09a	0	unresolved designer makes ProcessAssemblyDesigner return false and the library is silently not rewritten	sure
+dotnet_android_11084-ac02d09a	2	TrimmerRootDescriptor removed for every TypeMap implementation; only LlvmIr gets the pre-trimming fix	sure
+dougborg_katana-openapi-client_309-dfc5d17b	21,22,26,31	SKU-resolving impls read the variant cache without syncing it	sure
+edercnj_ia-dev-environment_198-76a99258	28	new core skill without updated golden fixtures breaks GoldenFileTest	sure
+hughdidit_DAISy-Agency_309-ac6e2196	16	remote probe keeps escaped quotes, so command -v looks up "jq" with its quotes	sure
+mamu7211_feirb-mailclient_215-d15c6ca6	2	setHtml writes innerHTML, bypassing Quill's delta, so isEmpty() stays true	sure
+mareklesko_ProxmoxMCP-Plus_1-b44013c3	0	devcontainer installs .[dev] but pyproject has no dev extra	sure
+obot-platform_obot_6351-343e5688	0	CreateCredential called on an existing credential without deleting it first	sure
+saasquatch_program-tools_490-7a9aa6b4	0	mutations request code but the code reads errorPath, always undefined	sure
+swarmbase_swarmbase_161-46963834	43	applying a snapshot never fires remote update handlers	sure
+whispr-messenger_mobile-app_64-9e7742e5	0	getBackupCodes called with an empty TOTP token	sure
