@@ -2630,3 +2630,31 @@ precision log, which self-reviews would skew.
 0.88 on 11-29 self) because one call can be 3 k or 50 k output tokens. For BLAZE, the template is the row: (completed UTC, wall s, $, calls, cached,
 out_tok); a review with any cached call is excluded from the correlation, since its tokens undercount. Falsifier
 (as 11-29): a day whose median out_tok is flat while its median wall time doubles is latency, not work.
+
+### 2026-11-30 · the second seat, stage 1 (13 TRAIN PRs, `crucible-rb:r9seat`): FAILS, stays a knob
+
+Run `runs/seat-s1` on blaze-3, account #16 (fresh after its 11-29 22:00 reset), `SET=train60 IMG=r9seat
+PRS="7 8 13 25 29 86 90 92 151 192 2 5 19"`, same harness and Sonnet 5 judge as R8. Reference `runs/r8train` on the
+same PRs. High view = golden `tp` items of severity high, credited when a candidate's `covered_golden_indices` holds them.
+
+| bar (pre-registered 11-25) | needed | seat-s1 | result |
+|---|---|---|---|
+| (a) high items credited on the 10 miss PRs | ≥ 12 + 3 = 15 | **8** (R8-train 12, of 23) | fail |
+| (b) R8-train's credited high items lost | ≤ 1 | **5** (katana 4, mississippi 1) | fail |
+| (c) gains carried by seat 2 alone | ≥ 2 | 1 gain in total (ia-dev-environment), so ≤ 1 | fail |
+| (e) mean $/PR over the 13 | ≤ 3.00 | **3.72** ($48.38; R8-train on the same 13: $46.93, $3.61) | fail |
+
+(d) not read: the four bars above already decide it. Per-seat counts (raised/new/kept/credited) are not available,
+because the findings JSON keeps only `producer`, not `seat`/`seats`. That is a gap in the harness for the next seat run.
+
+**Where the loss is.** katana (PR 90) went 4 → 0. In R8-train its log has `Bug sweep: second look at 2 of 4 pass(es),
+5 new finding(s)`. In seat-s1 the log has `Bug sweep skipped: off: the second review seat took its budget`. So
+the seat's design swaps the bug sweep out, and on this PR the sweep was where the credit came from. Untested
+hypothesis: the seat is not a substitute for the sweep. Stacking both would cost more, and that would fail (e) further.
+
+**Also learned about the bar.** These 13 PRs are expensive under R8 too ($3.61/PR), so (e) at $3.00 on this subset
+was not a fair cost bar. That is noted for the next arms' stage 1. Their bars stay as registered (no moving goalposts):
+they are read against R8-train's $/PR on the same 13 as a reported figure, not a replacement.
+
+**Decision.** The seat stays a knob, off by default. No stage 2 or 3. The held-out set was not touched. Next is the
+recall-first arm's stage 1 (`r9rf`) on the same 13, as registered.
