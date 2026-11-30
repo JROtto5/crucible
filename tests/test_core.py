@@ -4960,7 +4960,8 @@ class TestMeasuredInDraft(unittest.TestCase):
         f = dict(self.F, title="Slower frame loop", problem="see line 120 and lines 40-52")
         self.assertEqual(V.measured_lines(f, draft), [])
         for text, num in (("parsing long lines 2.5x slower", "2.5x"), ("long lines 10x slower", "10x"),
-                          ("lines 40% slower", "40%"), ("lines 120 ms slower", "120"),
+                          ("lines 40% slower", "40%"), ("lines 120 ms slower", "120"), ("lines 10-20% slower", "10-20%"),
+                          ("lines 10-20x slower", "10-20x"), ("lines 64KB", "64KB"),
                           ("Throughput drops on long lines\n120 ms -> 180 ms", "120")):
             self.assertIn(num, V._LINE_REF.sub(" ", text), text)
         self.assertEqual(V._LINE_REF.sub("", "at line 120. Then lines 40-52, l 7"), "at . Then , l 7")
