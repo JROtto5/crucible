@@ -4,10 +4,13 @@ held-out 50 or FINAL 84 (only their SEAL key lists are read).
 
 A high item is credited when a candidate's covered_golden_indices holds it (the scorer's rule, as stage1.py). Each
 crediting candidate is joined to its review.json item (findings or nits) by the item's title, which the harness puts
-in the candidate message, and tagged by producer: "sweep" (bug_sweep set), "seat1" / "seat2" (the item's seat, from
-CRUCIBLE_SEATS=2 runs), "nit" (source nit: the nit pass or nit sweep), else "review". An item whose crediting rows all
-carry one tag is counted under it; several tags count as "mixed"; a row whose title is not found is "unmatched".
-Also prints raised (findings + dropped) and kept findings per seat, when the run has seats.
+in the candidate message, with stage1.py's rule: the message starts with "[sev] title", and the longest such title
+wins. Each crediting candidate is tagged by producer: "sweep" (bug_sweep set), "both" (a `seats` list of 1 and 2:
+dedupe merged one seat's raise into the other's), "seat1" / "seat2" (the item's seat, from CRUCIBLE_SEATS=2 runs),
+"nit" (source nit: the nit pass or nit sweep), else "review". An item whose crediting rows all carry one tag is counted
+under it; several tags count as "mixed"; a row with no matching item is "unmatched".
+Also prints, per seat, the findings it raised (kept + dropped, a merged claim counting for every seat in its `seats`)
+and the kept ones, when the run has seats.
 RB: the ReviewBench checkout (default ~/rb-work/ReviewBench); review.json is read from .try-agent-<run>."""
 import json, os, sys
 from collections import Counter
@@ -15,9 +18,24 @@ from collections import Counter
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 
 
+def seats_of(y):
+    """Every seat that raised this item: its `seats` list when dedupe merged a claim both seats raised, else its seat."""
+    return set(y.get("seats") or ([y["seat"]] if y.get("seat") else []))
+
+
+def item_of(msg, items):
+    """stage1.py seat_of's rule: the item whose '[sev] title' starts the message; a title that is a prefix of
+    another's must not win, so the longest one does."""
+    hits = [y for y in items if (y.get("title") or "").strip()
+            and msg.startswith(f"[{y.get('severity', 'medium')}] {y['title'].strip()}")]
+    return max(hits, key=lambda y: len(y["title"].strip())) if hits else None
+
+
 def tag(y):
     if y.get("bug_sweep"):
         return "sweep"
+    if len(seats_of(y)) > 1:
+        return "both"
     if y.get("seat"):
         return f"seat{y['seat']}"
     return "nit" if y.get("source") == "nit" else "review"
@@ -39,17 +57,17 @@ def main(runs):
             d = json.load(open(rj)) if os.path.isfile(rj) else {}
             items = [y for t in ("findings", "nits") for y in d.get(t) or []]
             for y in d.get("findings") or []:
-                if y.get("seat"):
-                    seats[(y["seat"], "kept")] += 1
+                for s in seats_of(y):
+                    seats[(s, "kept")] += 1
             for y in (d.get("findings") or []) + (d.get("dropped") or []):
-                if y.get("seat"):
-                    seats[(y["seat"], "raised")] += 1
+                for s in seats_of(y):
+                    seats[(s, "raised")] += 1
             by = {}
             for c in p["candidate_findings"]:
                 msg = c.get("message") or ""
                 for i in set(c.get("covered_golden_indices") or []) & high:
-                    hit = [tag(y) for y in items if y.get("title") and y["title"] in msg]
-                    by.setdefault(i, set()).add(hit[0] if hit else "unmatched")
+                    y = item_of(msg, items)
+                    by.setdefault(i, set()).add(tag(y) if y else "unmatched")
             for i, tags in sorted(by.items()):
                 t = next(iter(tags)) if len(tags) == 1 else "mixed"
                 totals[t] += 1
