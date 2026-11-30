@@ -2855,3 +2855,40 @@ flaws):**
 
 Next shift: build lever 1's slicer as a $0 replay (`eval/replays/`, no review-path change) and count what it reaches
 per flaw. If it's < 3, write it off here. Research (FOCUS b item 2) goes into `docs/research/2026-12-*.md`.
+
+### 2026-11-30 · lever 1 (forward slice of calls on changed lines): gate and mechanics pre-registered ($0, before the replay exists)
+
+Written before any slicer code exists and before anything has been sliced. The evidence loci below were fixed by hand
+on PR-head checkouts (blaze-3 `/tmp/slice-loci`) from the 08a49ca table, with no review.json open.
+
+**Mechanics (the replay, `eval/replays/slice_train.py`, no review-path change).** Per TRAIN PR, at the PR head:
+1. *Calls*: every `name(` on an added line (comment lines skipped, language keywords and names of ≤ 2 chars skipped,
+   `new Foo(` keeps `Foo`), unique per PR, in diff order. A name defined on an added line of the same PR is skipped:
+   its body is already in the diff.
+2. *Definitions*: up to 3 lines in tracked files (vendored, `dist`, minified and > 1 MB files skipped) that define
+   `name` by a language-agnostic regex set (`def|function|func|fn` with an optional Go receiver; a JS `name = (…) =>` or
+   `= function`; a C-family or TS method head with no trailing `;` that doesn't start with a statement keyword).
+   Ranked: same directory as the call first, then path order. Each attaches the definition line and the 29 after it.
+3. *Peer calls*: up to 3 other `name(` call sites in distinct files (not definition lines, not the call itself), ranked
+   as in 2. Each attaches the 15 lines before through 2 after. **The 15 was chosen after seeing obot's locus** (16 to 8
+   lines above the peer call at `modelprovider.go:310`), so an obot reach is marked *tuned*.
+4. Depth 1 only. A cap of 600 attached lines per PR (a line attached twice counts once). Callees are taken in diff
+   order until the cap is hit.
+
+**Reach.** A flaw is reached when at least one line of its locus is among the attached lines.
+
+| never-credited flaw (08a49ca) | locus at the PR head | on paper |
+|---|---|---|
+| dotnet/android #0 | `src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs:87-90` (`designerAssembly == null \|\| designerType == null` → `return false`) | likely: the `ProcessAssemblyDesigner (assembly)` call is on an added line, and its override starts at :69, 18 lines above the locus. The abstract and the other override compete for the 3 slots |
+| obot #0 | `pkg/api/handlers/modelprovider.go:294-302` (delete, then recreate) | depends on ranking: `CreateCredential(` has ~20 peer sites, 5 in the same directory. *Tuned* if reached |
+| nestjs-yalc #0 | `examples/omnikernel-module/src/base/omni-base.entity.ts:7-8` (`@PrimaryColumn` guid, no generator) | no: `createEntity` → `super.createEntity` → the entity is 2+ hops, and the fact is a type, not a callee |
+| AO [4, 17] | the repo tree at HEAD (the path is absent) | no, by construction: there is no line to attach |
+| entebus #32 | any line under `src/routes/company/dashboard/` | no: the changed line's calls are `encodeURIComponent`/`String`/`charAt`. The readers are of a value, not a callee |
+| mississippi #20 | any line naming `ManualOnly` outside `src/Inlet.*Generators/` | unknown |
+
+**Gate: ≥ 3 of these 6 distinct flaws reached.** Of the 4 out-of-diff flaws (dotnet, obot, AO, entebus), at most 2
+are reachable by a call slice at all. So the lever can pass only with nestjs or mississippi as well. The on-paper
+expectation is **1 or 2, a fail**. The replay still runs, so the write-off rests on a count, not on this table.
+Printed beside the gate, not counted: the slice's size per PR over all 60 TRAIN PRs (median and max attached lines,
+the cost proxy), and reach on the 7 flaws that come and go between runs (08a49ca), using the same rule with each
+flaw's golden span as its locus. If the gate fails, lever 1 gets a one-line write-off here and no paid arm.
