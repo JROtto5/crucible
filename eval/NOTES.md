@@ -2701,3 +2701,32 @@ The verdict doesn't change: (a), (b) and (c) fail, so stage 1 fails. Four points
    *Added later on 11-30 (tooling, $0):* `stage1.py` now prints gained/lost **claims** beside items for every arm
    (one round, and confirmed with `--rerun`); on seat-s1 it reads `lost: 5 item(s) in 2 claim(s)` (katana [21, 22,
    26, 31] one claim; mississippi [16]) and `gained: 1 item(s) in 1 claim(s)`. No bar changes.
+
+### 2026-11-30 · recall-first contract, stage 1 (13 TRAIN PRs, `crucible-rb:r9rf`): FAILS; correction to the seat entry's cause
+
+Run `runs/rf-s1`, account #16, same harness and the same 13 PRs. The judge timed out once, on dotnet/android: the classifier
+gave no answer within 3480 s. A judge-only rerun resumed from its checkpoint. High view scored exactly as in the seat entry.
+
+| bar (pre-registered 11-26) | needed | rf-s1 | result |
+|---|---|---|---|
+| (a) high items credited on the 10 miss PRs | ≥ 15 | **8** (R8-train 12, of 23) | fail |
+| (b) R8-train's credited high items lost | ≤ 1 | **5** (katana 4, mississippi 1) | fail |
+| (d) mean $/PR over the 13 | ≤ 3.00 | **3.81** ($49.54; R8-train $3.61) | fail |
+
+The one gain was Maui (#3). (c) was not read.
+
+**Correction to the seat entry (ff707ff).** katana's 4 credited items in R8-train are **one flaw**: SKU impls read the
+variant cache without syncing it. The sibling-call-site rule (c9501a5) wrote it up at 4 sites. Raising that one flaw
+is a single event worth 4 items. Both arms missed it. The seat switched the bug sweep off by design. Recall-first left
+the sweep on, but it was skipped for budget ("$0.00 left after the nit reserve…"). The findings JSON's `producer` is
+`try-agent` for every finding, so it can't say whether R8's catch came from the first pass or the sweep. The seat
+entry's "the seat swapped out the sweep that found them" is **not shown**. Withdrawn as a cause, kept as a hypothesis.
+
+**What the two stage 1s say together.** Without katana, the seat and recall-first both credit 8, the same as R8-train's
+8. On the other 9 miss PRs, neither lever moved the 13 missed high items: seat 1 gained and 1 lost, recall-first
+1 gained and 1 lost. Both cost more. The miss items are not reached by a second cheap look or by a looser stopping cue.
+And one flaw at many sites makes single-run high counts noisy on this subset: a 13-PR stage 1 can't tell ±4.
+
+**Next.** The mentions arm (`r9mn`) is registered for the same 13. Before spending ~$48 on it, check its target at $0
+from stored runs: how many of the 13 missed items have their evidence in a reader of a changed value. Also add a
+`stage` field to the findings JSON (first pass / sweep / seat) so the next run can attribute its credits.
