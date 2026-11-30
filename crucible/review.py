@@ -902,7 +902,8 @@ def verify_nits(nits, codes, repo, budget, model, fresh=False, drop_any=True, ba
 def nit_pool(nit_cands, findings, dlabel, measured):
     """The nits worth verifying: not a repeat of a finding (kept or not) or of each other, not a description-length
     nit (the length check owns that)."""
-    nits = [f for f in dedupe([dict(f, source="review") for f in nit_cands]) if not any(similar(f, g) for g in findings)]
+    nits = [f for f in dedupe([dict(f, source="review", stage=stage_of(f)) for f in nit_cands])
+            if not any(similar(f, g) for g in findings)]
     return [dict(f, source="nit") for f in nits if not (measured and length_only(f, dlabel))]
 
 
@@ -1439,11 +1440,34 @@ def similar_loose(a, b):
     return len(wa & wb) / max(1, len(wa | wb)) >= 0.25
 
 
+STAGES = ("first", "seat2", "sweep", "nit", "nit_sweep", "house", "scanner", "style")
+
+
+def stage_of(f):
+    """The step that raised a finding, from the flags each step sets: "first" (a first-seat review pass), "seat2",
+    "sweep" (the bug sweep), "nit" (a pass's nits), "nit_sweep", "house" (house-style nits), "scanner", "style". A
+    `stage` already set wins: nit_pool re-sources nits as "review" before its dedupe, and a carried item keeps the
+    round it came from. Stage 1 of the seat and recall-first arms (eval/NOTES 11-30) could not tell from review.json
+    which step raised a credited item once dedupe had merged a sweep restatement into a first-pass one."""
+    if f.get("stage"):
+        return f["stage"]
+    if f.get("bug_sweep"):
+        return "sweep"
+    if f.get("seat") == 2:
+        return "seat2"
+    if f.get("source") == "nit":
+        return "house" if f.get("house") else "nit_sweep" if f.get("sweep") else "nit"
+    return f.get("source") if f.get("source") in ("scanner", "style") else "first"
+
+
 def dedupe(findings):
     out = []
     # the reviewer's own items first, then the bug sweep's (a restatement never replaces what the first pass wrote:
     # eval 11-24, a sweep rewording of py-race's caught bug won on severity and the verifier refuted it), the first
     # seat's before the second's (same reason), then severity. Two seats' items also merge under same_claim.
+    # Every item gets its `stage`; a kept item that absorbed another step's raise lists both in `stages`.
+    for f in findings:
+        f["stage"] = stage_of(f)
     for f in sorted(findings, key=lambda f: (f.get("source") != "review", bool(f.get("bug_sweep")), f.get("seat", 1),
                                              SEV.index(f["severity"]))):
         dup = next((g for g in out if similar(f, g) or
@@ -1453,8 +1477,11 @@ def dedupe(findings):
             # where the merged item pointed and how severe it was, before the kept item takes the max: a later
             # count of merged items that sit on a known issue is then a read of review.json, not a reconstruction.
             # `also` (titles only) stays for existing readers of review.json; `merged` is the superset.
-            dup.setdefault("merged", []).append({k: f.get(k) for k in ("title", "file", "line", "severity", "source")}
+            dup.setdefault("merged", []).append({k: f.get(k) for k in ("title", "file", "line", "severity", "source",
+                                                                       "stage")}
                                                 | ({"seat": f["seat"]} if "seat" in f else {}))
+            if f["stage"] not in (dup.get("stages") or [dup["stage"]]):
+                dup["stages"] = (dup.get("stages") or [dup["stage"]]) + [f["stage"]]   # the kept item's own first
             if "seat" in f and "seat" in dup and f["seat"] not in (dup.get("seats") or [dup["seat"]]):
                 dup["seats"] = sorted(set(dup.get("seats") or [dup["seat"]]) | {f["seat"]})   # both seats raised it
             if SEV.index(f["severity"]) < SEV.index(dup["severity"]):
