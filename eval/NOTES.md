@@ -2658,3 +2658,38 @@ they are read against R8-train's $/PR on the same 13 as a reported figure, not a
 
 **Decision.** The seat stays a knob, off by default. No stage 2 or 3. The held-out set was not touched. Next is the
 recall-first arm's stage 1 (`r9rf`) on the same 13, as registered.
+
+### 2026-11-30 · seat stage 1, $0 addendum: the cost bar as amended, per-seat counts, one claim = 4 items, a seat-2 drop
+
+Read after the entry above, from the stored run only (`stage1.py seat seat-s1`, `stage1_spend.py --live seat seat-s1`,
+`drops_train.py seat-s1`, and the new `eval/replays/credit_source.py r8base r8train seat-s1`, all on blaze-3, $0).
+The verdict doesn't change: (a), (b) and (c) fail, so stage 1 fails. Four points the entry above should read with:
+
+1. **(e) as amended passes.** The cost bar was amended on 11-29, before any run (entry "stage-1 bars read off by a
+   script"): the $3.00 target scaled to these 13 PRs by R8-train's mean on them over its TRAIN mean, a cap of $4.05.
+   `stage1.py` prints `PASS mean <= ... 3.72 vs 4.05`. The $3.00 form is the bar as first written, which R8-train itself
+   fails ($3.61); the script prints it as `FAIL (ref itself 3.61)`. So "(e) fail" above is the as-first-written reading.
+   The stop rule agrees with the decision: `STOP: FAIL, no re-run: (a) one-round gains 1 < 3 ...; (c) 1 ... needs 2`.
+2. **Per-seat counts exist in review.json** (each finding and drop carries `seat`), though not in the judge's findings
+   JSON. Over the 13 PRs: seat 1 raised 106 findings and kept 98; seat 2 raised 65 and kept 47. Of the 8 credited high
+   items, seat 1 alone carries 6, seat 2 alone 1 (ia-dev-environment #28, the one gain), and both 1 (entebus #27).
+3. **katana's 4 items are one claim, and the first pass has raised it too.** In R8-train all 4 (#21 #22 #26 #31) are
+   credited by one bug-sweep finding ("New SKU-resolving impls read the variant cache without syncing it", `bug_sweep:
+   true`, proposed important, three `also_at` sites), which supports the attribution above. But R8-base, which has no
+   bug sweep, credits #21 #22 #26 from its **first pass**. In seat-s1 neither seat raised the claim and the sweep was
+   off. So the claim is within the first pass's reach, and each round either raises it or doesn't. One claim is 4 of
+   TRAIN's 30 high items, and (b) counts items, so a single claim's flip decides (b). For the next arms' reads (no bar
+   changes): report gained/lost **claims** beside items. By producer (`credit_source.py`), R8-train's 18 credited:
+   review 12, bug sweep 5 (katana's 4 + Maui #22), nit 1; R8-base's 17: review 16, nit 1. In seat-s1, Maui #22 came
+   from seat 1, so 1 of the 5 sweep credits came back without the sweep. mississippi #16, the fifth loss: its file
+   (`SagaControllerGenerator.cs`) is in `coverage.missing` in both runs (budget), and R8-train credited it anyway.
+4. **The 11-28 falsifier fired once, in a weak form.** Maui #3 (a synchronous `NotSupportedException` out of
+   `PlatformUpdateSource`, through `MapSource`, can crash the app) was **raised by seat 2 at the golden line**
+   (`MediaManager.tizen.cs:193`: "The throw comes out of the Source property-changed handler and can surface as an app
+   crash"). It was proposed **low**, so only the Haiku tier checked it, and that tier dropped it as "Tizen not a
+   supported target for this release; exception intentional". The reasons were the finder's own `wrong_if`, and the drop
+   cites a line (`Directory.Build.props:251`, Tizen TFM opt-in). This is a high item raised in the right file and then
+   dropped by the per-claim verifier, which the 11-28 entry said stored rounds never showed (0 of 25). It is weak
+   because it was raised at low and the drop cites a line, so `cited()` would send it to the batch arm's audit rather
+   than keep it. Read with `drops_train.py` on every later arm, as that entry says. Not a reason to change anything
+   before recall-first's stage 1.
