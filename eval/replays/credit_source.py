@@ -15,6 +15,8 @@ RB: the ReviewBench checkout (default ~/rb-work/ReviewBench); review.json is rea
 import json, os, sys
 from collections import Counter
 
+from stage1 import item_of  # one title rule for both scripts
+
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 
 
@@ -23,12 +25,6 @@ def seats_of(y):
     return set(y.get("seats") or ([y["seat"]] if y.get("seat") else []))
 
 
-def item_of(msg, items):
-    """stage1.py seat_of's rule: the item whose '[sev] title' starts the message; a title that is a prefix of
-    another's must not win, so the longest one does."""
-    hits = [y for y in items if (y.get("title") or "").strip()
-            and msg.startswith(f"[{y.get('severity', 'medium')}] {y['title'].strip()}")]
-    return max(hits, key=lambda y: len(y["title"].strip())) if hits else None
 
 
 def tag(y):

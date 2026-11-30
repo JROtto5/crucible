@@ -6,6 +6,8 @@ were the seat/rf arm; eval/NOTES 11-29): seat/rf (a) and (b) count a loss only i
 again (the mentions rule) and a gain only if the re-run credits it again, and their cost bar is the $3.00 target scaled by ref's mean on the 13 over its TRAIN mean. Each bar as
 first written is still printed. Seat (c) reads "carried by the second seat alone" strictly: every crediting row is
 seat-2-only; the looser count (any crediting row seat-2-only) is printed beside it.
+Added 2026-11-30, printed only (no bar reads it): gained and lost items grouped by claim, the finding that credits them
+(eval/NOTES 11-30: katana's 4 lost items were one claim), one round and, with --rerun, confirmed.
 
 arm: seat | rf | mentions | check (check: every TRAIN PR in <run>, no bars; prints high micro P/R to compare with
 results.json, which is how this file's counting was checked against the scorer). TRAIN only: refuses any key of the
@@ -69,16 +71,56 @@ def pr_stats(key, cands, run):
             for c in hm), "hp_n": len(hm), "cost": (rev or {}).get("cost_usd"), "review": rev, "cands": cands}
 
 
+def item_of(msg, items):
+    """The review.json item a candidate message came from (to_findings.py writes '[sev] title: problem', or '[sev]
+    title (same flaw as ...)' for a site row), or None. A title that is a prefix of another's must not win, so the
+    longest matching title does."""
+    hits = [y for y in items if (y.get("title") or "").strip()
+            and msg.startswith(f"[{y.get('severity', 'medium')}] {y['title'].strip()}")]
+    return max(hits, key=lambda y: len(y["title"].strip())) if hits else None
+
+
 def seat_of(cand, rev):
-    """The review.json item a candidate came from (to_findings.py writes '[sev] title: problem', or '[sev] title (same
-    flaw as ...)' for a site row): 'seat2-only' when it has seat 2 and no seats list, else 'seat1', or None."""
-    msg = cand.get("message") or ""
-    hits = [f for f in (rev or {}).get("findings", []) + (rev or {}).get("nits", [])
-            if (f.get("title") or "").strip() and msg.startswith(f"[{f.get('severity', 'medium')}] {f['title'].strip()}")]
-    if not hits:
+    """'seat2-only' when the candidate's item has seat 2 and no seats list, else 'seat1', or None when unmatched."""
+    f = item_of(cand.get("message") or "", (rev or {}).get("findings", []) + (rev or {}).get("nits", []))
+    if f is None:
         return None
-    f = max(hits, key=lambda f: len(f["title"].strip()))  # a title that is a prefix of another's must not win
     return "seat2-only" if f.get("seat") == 2 and not f.get("seats") else "seat1"
+
+
+def claims(changes, stats):
+    """Group (pr, golden index) changes into claims (eval/NOTES 11-30 seat addendum: one finding with also_at sites
+    credited 4 of TRAIN's 30 high items, so one claim flipping decided (b)). A claim is the review.json item a crediting
+    candidate came from (its message when unmatched); two items of one PR credited through a shared claim are one
+    claim, transitively. stats: the run that credits these items (ref's for losses, the arm's for gains). Returns
+    [(pr, [golden indices], claim title)], largest first."""
+    groups = []  # [pr, set of golden indices, set of claim keys]
+    for i, g in changes:
+        rev = stats[i]["review"] or {}
+        items = (rev.get("findings") or []) + (rev.get("nits") or [])
+        keys = set()
+        for c in stats[i]["cands"]:
+            if g in (c.get("covered_golden_indices") or []):
+                y = item_of(c.get("message") or "", items)
+                keys.add(y["title"].strip() if y else (c.get("message") or "")[:80])
+        keys = keys or {f"#{g}"}
+        hit = [x for x in groups if x[0] == i and x[2] & keys]
+        merged = [i, {g}, keys]
+        for x in hit:
+            merged[1] |= x[1]; merged[2] |= x[2]; groups.remove(x)
+        groups.append(merged)
+    out = [(i, sorted(gs), min(ks)) for i, gs, ks in groups]
+    return sorted(out, key=lambda x: (-len(x[1]), x[0], x[1]))
+
+
+def print_claims(label, changes, stats):
+    """One line per claim, with the item count beside the claim count. Printed only, no bar reads it."""
+    if not changes:
+        return
+    cs = claims(changes, stats)
+    print(f"  {label}: {len(changes)} item(s) in {len(cs)} claim(s)")
+    for i, gs, title in cs:
+        print(f"    {i} {gs} {title[:90]}")
 
 
 def main(argv):
@@ -147,10 +189,15 @@ def main(argv):
         gained = [(i, g) for i in on for g in sorted(a[i]["credited"] - r[i]["credited"])]
         print(f"  as first written, (a) >= ref + 3 on one round: {'PASS' if got >= had + GAIN_MIN else 'FAIL'} ({got} vs {had});"
               f" (b) at most 1 lost with no re-run: {'PASS' if len(lost) <= LOST_MAX else 'FAIL'} ({len(lost)})")
+        print_claims("one round, lost by claim (ref's crediting finding)", lost, r)
+        print_claims("one round, gained by claim (the arm's crediting finding)", gained, a)
         both = confirm(lost, gained)
         if both is None:
             return 2
         lost, gained = both
+        if rerun:
+            print_claims("confirmed lost by claim", lost, r)
+            print_claims("confirmed gained by claim", gained, a)
         net = had - len(lost) + len(gained)  # ref's credited, less confirmed losses, plus confirmed gains
         fp_clean = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in CLEAN3)
         bars += [("(a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run)",
@@ -180,10 +227,14 @@ def main(argv):
         for nwo, gi in MENTIONS_TARGETS:
             i = next(i for i in idx if nwo in man[i]["nwo"])
             tg.append((nwo, gi, gi in a[i]["credited"]))
-        both = confirm([(i, g) for i in idx for g in sorted(r[i]["credited"] - a[i]["credited"])])
+        lost = [(i, g) for i in idx for g in sorted(r[i]["credited"] - a[i]["credited"])]
+        print_claims("one round, lost by claim (ref's crediting finding)", lost, r)
+        both = confirm(lost)
         if both is None:
             return 2
         lost = both[0]
+        if rerun:
+            print_claims("confirmed lost by claim", lost, r)
         fp = sum(a[i]["hp_n"] - a[i]["hp_tp"] for i in idx)
         bars += [("(a) >= 2 of AO #4, AO #17, entebus #32 credited", sum(t[2] for t in tg) >= TARGETS_MIN, str(tg)),
                  ("(b) at most 1 of ref's credited high lost (confirmed by a re-run)", len(lost) <= LOST_MAX and (rerun or not lost),
