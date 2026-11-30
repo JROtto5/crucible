@@ -11122,5 +11122,34 @@ class TestCreditSourceTag(unittest.TestCase):
         self.assertEqual(m.tag({"source": "nit"}), "nit")
         self.assertEqual(m.tag({"source": "review"}), "review")
 
+
+class TestFlawsReach(unittest.TestCase):
+    """eval/replays/flaws_reach.py: the committed flaw grouping loads, and where() ranks kept-near over dropped-near
+    over same-file over budget."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_flaws", os.path.join(d, "flaws_reach.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_tsv_is_22_flaws_over_30_items(self):
+        fl = self._mod().flaws()
+        self.assertEqual(len(fl), 22)
+        self.assertEqual(sum(len(i) for _, i, _, _ in fl), 30)
+        self.assertEqual(len({(k, i) for k, idx, _, _ in fl for i in idx}), 30)   # no item in two flaws
+
+    def test_where_ranks(self):
+        m = self._mod()
+        x = [{"file": "a.py", "start_line": 10, "end_line": 12}]
+        far = {"file": "a.py", "line": 40, "title": "far"}
+        near = {"file": "a.py", "line": 14, "title": "near"}
+        site = {"file": "b.py", "line": 1, "title": "via site", "also_at": [{"file": "a.py", "line": 8}]}
+        self.assertEqual(m.where(x, {"findings": [far], "dropped": [near]})[0], "dnear")
+        self.assertEqual(m.where(x, {"findings": [site], "dropped": [near]})[0], "near")
+        self.assertEqual(m.where(x, {"nits": [far]})[0], "file")
+        self.assertEqual(m.where(x, {"coverage": {"missing": ["a.py"]}})[0], "budget")
+        self.assertEqual(m.where(x, {"findings": [{"file": "c.py", "line": 11}]})[0], "none")
+
 if __name__ == "__main__":
     unittest.main()
