@@ -2892,3 +2892,24 @@ expectation is **1 or 2, a fail**. The replay still runs, so the write-off rests
 Printed beside the gate, not counted: the slice's size per PR over all 60 TRAIN PRs (median and max attached lines,
 the cost proxy), and reach on the 7 flaws that come and go between runs (08a49ca), using the same rule with each
 flaw's golden span as its locus. If the gate fails, lever 1 gets a one-line write-off here and no paid arm.
+
+### 2026-11-30 · lever 1 (forward slice of calls on changed lines): 1 of 6, gate NOT met, written off ($0)
+
+`eval/replays/slice_train.py r8train` on blaze-3, as pre-registered in b366890, all 60 TRAIN PRs.
+- **Gate: 1 of 6 reached (bar ≥ 3): NOT MET.** The one hit is mississippi #20, and it is a loose one: the attached lines
+  naming `ManualOnly` are in `docs/Docusaurus/…/spring-sample/…` pages, not the runtime planner. The locus as
+  written ("any line naming `ManualOnly` outside the generators") counts it, so it stays counted. dotnet, obot, nestjs,
+  AO and entebus: not reached.
+- **The cap binds almost everywhere:** 42 of 60 PRs reach 600 attached lines (median 600). Flaky flaws: 1 of 7 reached
+  (katana [21…31]), printed only.
+- **Side check, not counted (no cap, the 6 gate PRs only):** dotnet #0 **is** reached at 1,832 lines (24 callees), so the
+  cap and diff order cost it. obot isn't reached even uncapped, despite the tuned window: `modelprovider.go` doesn't
+  rank into the 3 peer slots for `CreateCredential(` (~20 sites). nestjs, AO and entebus stay unreached, as on paper.
+  mississippi reaches docs and a sample `Program.cs` at 9,477 lines (225 callees). So even an unbounded slice reaches
+  2 of 6, one of them loose, at 1,700–9,500 lines per PR: below the gate and far too large to put in front of the
+  first pass.
+
+**Write-off.** Lever 1 gets no paid arm. A call slice reaches the callee-body shape (dotnet) once the cap is lifted,
+but not the peer-convention, value-reader, repo-tree or type-fact shapes that make up the rest. Four $0 gates have now
+failed on these 6 flaws (seat, recall-first, mentions, slice). The next candidate has to come from the outside research
+(FOCUS 11-30 b item 2, `docs/research/2026-12-*.md`), not from another variant of "attach more context".
