@@ -11163,10 +11163,10 @@ class TestFlawsReach(unittest.TestCase):
                 f.write("pr_key\tindices\tflaw\tconfidence\nx_P-1\t0\tthe flaw\tsure\n")
             with open(f"{rb}/golden/x_P-1.json", "w") as f:
                 json.dump({"findings": [{"file": "a.py", "start_line": 1, "end_line": 2}]}, f)
-            def seal(keys):
+            def seal(keys, split="final84"):
                 for n in ("heldout50", "final84"):
                     with open(f"{rb}/corpus/{n}/SEAL.json", "w") as f:
-                        json.dump({"keys": keys if n == "final84" else []}, f)
+                        json.dump({"keys": keys if n == split else []}, f)
             with open(f"{rb}/runs/ra/scoring/results.details.json", "w") as f:
                 json.dump([{"pr_key": "x_P-1", "candidate_findings": [{"covered_golden_indices": [0]}]}], f)
             with open(f"{rb}/runs/rb/scoring/results.details.json", "w") as f:
@@ -11180,10 +11180,11 @@ class TestFlawsReach(unittest.TestCase):
                 m.main(["ra", "rb"])
             row = out.getvalue().splitlines()[0].split()
             self.assertEqual(row[2:4], ["C", "-"])          # credited in ra; rb has no result for the PR
-            seal(["x_P-1"])
-            with self.assertRaises(SystemExit):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    m.main(["ra"])
+            for split in ("heldout50", "final84"):          # either seal refuses
+                seal(["x_P-1"], split)
+                with self.subTest(split=split), self.assertRaises(SystemExit):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        m.main(["ra"])
 
 if __name__ == "__main__":
     unittest.main()
