@@ -14,6 +14,14 @@ seat: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
   high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
   as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  one round, lost by claim (ref's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
+  one round, gained by claim (the arm's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
   changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
   gained 13#19 credited by ['seat1']
   gained 86#2 credited by ['seat1']
@@ -41,6 +49,14 @@ seat: r8train vs r8base on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.27
   high micro P 11/11 [74.1, 100.0]; $ mean 3.61 over 13 (ref 3.07)
   as first written, (a) >= ref + 3 on one round: FAIL (12 vs 10); (b) at most 1 lost with no re-run: FAIL (2)
+  one round, lost by claim (ref's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
+  one round, gained by claim (the arm's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
   changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
   gained 13#16 credited by ['seat1']
   gained 29#0 credited by ['seat1', 'seat1']
@@ -70,6 +86,14 @@ seat: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
   high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
   as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  one round, lost by claim (ref's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
+  one round, gained by claim (the arm's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
   as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
   FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 12, confirmed gains []
   PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
@@ -94,6 +118,14 @@ rf: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 19
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
   high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
   as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  one round, lost by claim (ref's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
+  one round, gained by claim (the arm's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
   changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
   as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
   FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 10 vs 12, confirmed gains [(13, 19), (86, 2)] (unconfirmed: re-run first)
@@ -118,6 +150,14 @@ rf: r8train vs r8base on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 19
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $2.27
   high micro P 11/11 [74.1, 100.0]; $ mean 3.61 over 13 (ref 3.07)
   as first written, (a) >= ref + 3 on one round: FAIL (12 vs 10); (b) at most 1 lost with no re-run: FAIL (2)
+  one round, lost by claim (ref's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
+  one round, gained by claim (the arm's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
   changes on [13, 29, 86, 90, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
   as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.07)
   FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 10, confirmed gains [(13, 16), (29, 0), (90, 31), (192, 43)] (unconfirmed: re-run first)
@@ -142,6 +182,14 @@ rf: r8base vs r8train on manifest indices [7, 8, 13, 25, 29, 86, 90, 92, 151, 19
    19 Martian-Engineering_lossless-claw_307-9b9a04b6   high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.39
   high micro P 7/7 [64.6, 100.0]; $ mean 3.07 over 13 (ref 3.61)
   as first written, (a) >= ref + 3 on one round: FAIL (10 vs 12); (b) at most 1 lost with no re-run: FAIL (4)
+  one round, lost by claim (ref's crediting finding): 4 item(s) in 4 claim(s)
+    13 [16] Generated saga controller now needs ISagaRecoveryService<T>, but nothing generated registe
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    90 [31] New SKU-resolving impls read the variant cache without syncing it
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
+  one round, gained by claim (the arm's crediting finding): 2 item(s) in 2 claim(s)
+    13 [19] Generated MCP tools constructor now requires ISagaRecoveryService<TSaga>, which no generat
+    86 [2] Comment describes a removed mechanism and claims a guarantee the code only gives on one ty
   as first written, mean <= $3.00 over the 13: FAIL (ref itself 3.61)
   FAIL (a) high credited on the 10 >= ref + 3 (gains and losses confirmed by a re-run): 12 vs 12, confirmed gains []
   PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
@@ -159,6 +207,9 @@ mentions: r8base vs r8train on manifest indices [8, 29, 57, 68, 69, 192, 199, 21
   199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.64
   215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.72
   high micro P 2/2 [34.2, 100.0]; $ mean 2.74 over 8 (ref 3.41)
+  one round, lost by claim (ref's crediting finding): 2 item(s) in 2 claim(s)
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
   changes on [29, 192] need one re-run of those PRs (--rerun) before the bars that confirm them are read
   FAIL (a) >= 2 of AO #4, AO #17, entebus #32 credited: [('agent-orchestrator', 4, False), ('agent-orchestrator', 17, False), ('entebus', 32, False)]
   FAIL (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost [(29, 0), (192, 43)] (unconfirmed: re-run first)
@@ -190,6 +241,9 @@ mentions: r8base vs r8train on manifest indices [8, 29, 57, 68, 69, 192, 199, 21
   199 tile-ai_TileOPs_864-574d04dc                     high 0/0 (ref 0) gained [] lost [] highP 0/0 $1.64
   215 charmbracelet_catwalk_268-69124a43               high 0/0 (ref 0) gained [] lost [] highP 0/0 $0.72
   high micro P 2/2 [34.2, 100.0]; $ mean 2.74 over 8 (ref 3.41)
+  one round, lost by claim (ref's crediting finding): 2 item(s) in 2 claim(s)
+    29 [0] Add Company form can never submit: ownerName was removed from the fields but companySchema
+    192 [43] Applying a remote snapshot changes _document but never fires remote update handlers
   FAIL (a) >= 2 of AO #4, AO #17, entebus #32 credited: [('agent-orchestrator', 4, False), ('agent-orchestrator', 17, False), ('entebus', 32, False)]
   PASS (b) at most 1 of ref's credited high lost (confirmed by a re-run): lost []
   PASS (c) 0 high-view false positives on the 8: 0

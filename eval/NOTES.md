@@ -2697,3 +2697,7 @@ The verdict doesn't change: (a), (b) and (c) fail, so stage 1 fails. Four points
    because it was raised at low and the drop cites a line, so `cited()` would send it to the batch arm's audit rather
    than keep it. Read with `drops_train.py` on every later arm, as that entry says. Not a reason to change anything
    before recall-first's stage 1.
+
+   *Added later on 11-30 (tooling, $0):* `stage1.py` now prints gained/lost **claims** beside items for every arm
+   (one round, and confirmed with `--rerun`); on seat-s1 it reads `lost: 5 item(s) in 2 claim(s)` (katana [21, 22,
+   26, 31] one claim; mississippi [16]) and `gained: 1 item(s) in 1 claim(s)`. No bar changes.
