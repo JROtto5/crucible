@@ -4887,6 +4887,49 @@ class TestDraftCitation(unittest.TestCase):
                 os.environ["CRUCIBLE_CACHE"] = olds[3]
 
 
+class TestMeasuredInDraft(unittest.TestCase):
+    """pathtracer-iridescence review1 (2026-11-27, DRG-260): the verifier dropped "megakernel samples/s drop ~29%"
+    as implausible from reading the code, though the draft's own table measured it (20.8 -> 14.8). The sheen guard's
+    "throughput drops 33%" went the same way. A perf finding quoting the draft's numbers gets those lines and the rule
+    that code-reading can't refute a measurement; everything else keeps its prompt byte for byte."""
+    DRAFT = ("PR_DRAFT.md",
+             "Related to #1010.\n\nSamples/s, median of 3:\n\n| | main | this PR |\n|---|---|---|\n"
+             "| megakernel, no iridescence | 20.7 | 11.4 |\n| megakernel, iridescence | 20.9 | 20.8 |\n\n"
+             "It's 14.8 with only the film blocks guarded. See GLTFShadingModel.js:259.\n")
+    F = {"title": "Megakernel samples/s drop ~29% in the common no-iridescence case", "file": "src/a.js", "line": 259,
+         "severity": "medium", "wrong_if": "w",
+         "problem": "The PR's own numbers show the megakernel going from 20.8 to 14.8 samples/s."}
+
+    def test_perf_claim_gets_the_whole_table_and_the_rule(self):
+        got = V.measured_lines(self.F, self.DRAFT)
+        self.assertIn("| megakernel, no iridescence | 20.7 | 11.4 |", got)    # the row beside the matched one
+        self.assertIn("| | main | this PR |", got)
+        self.assertTrue(any("14.8" in ln for ln in got))
+        self.assertNotIn("Related to #1010.", got)
+        note = V.measured_note(self.F, self.DRAFT)
+        p = V.verify_prompt(self.F, "code", measured=note)
+        self.assertIn("not refuted by reading code", p)
+        self.assertLess(p.index("not refuted"), p.index("Code around the cited line at HEAD:"))
+        self.assertRegex(p, r"(?m)^Do the falsification test")      # still dedented
+
+    def test_unchanged_without_a_match(self):
+        base = V.verify_prompt(self.F, "code")
+        self.assertEqual(base, V.verify_prompt(self.F, "code", measured=V.measured_note(self.F, None)))
+        for f in (dict(self.F, title="Null check missing on the 20.8 path"),          # not about performance
+                  dict(self.F, title="Megakernel is slower", problem="no numbers"),  # quotes no number
+                  dict(self.F, problem="drops from 50.1 to 40.2"),                   # numbers the draft doesn't have
+                  dict(self.F, file="PR_DRAFT.md"),                                  # about the description itself
+                  dict(self.F, title="Only the random test can catch a regression")):
+            self.assertEqual(V.measured_lines(f, self.DRAFT), [], f["title"])
+        # issue and line references are not measurements
+        self.assertEqual(V.measured_lines(dict(self.F, problem="see #1010 and GLTFShadingModel.js:259"), self.DRAFT), [])
+
+    def test_note_changes_the_cache_key(self):      # verify_tiered keys the verdict cache on the prompt
+        a = V.verify_prompt(self.F, "code")
+        b = V.verify_prompt(self.F, "code", measured=V.measured_note(self.F, self.DRAFT))
+        self.assertNotEqual(a, b)
+
+
 class TestDraftScope(unittest.TestCase):
     """Lutris #7004 (2026-11-07): the review judged a stale PR_DRAFT.md; the verifier found the newer PR_BODY.v2.md,
     judged that instead and dropped a true finding. The verifier is held to the judged draft, and readiness says when
