@@ -69,21 +69,25 @@ def cmd_status(a):
 def cmd_answer(a):
     from .review import load, verdict
     project, sha, d, rev, ans = load(_p(a.repo))
+    via = None
     if not rev or rev.get("status") != "done":
         # the usual case is a fix committed before answering: the finding lives on a first-parent ancestor's review
+        head = f"HEAD's review is {rev.get('status') or 'incomplete'}" if rev else "HEAD has no review"
         anc = _answer_ancestor(_p(a.repo), project, a.id)
         if not anc:
             sys.exit("no completed review for this HEAD (a new commit needs a new review), and no review of the "
                      f"last {ANSWER_ANCESTORS} first-parent commits has finding {a.id}")
         n, sha, d, rev = anc
         ans = read_json(os.path.join(d, "answers.json"), {}) or {}
-        print(f"HEAD has no review; answering on the review of {sha[:10]} (HEAD~{n}). HEAD needs its own review "
-              "before it can be GREEN (the answer carries forward).")
+        via = f"{sha[:10]} (HEAD~{n})"
+        # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
+        print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
+              "reaches it only if that is the last reviewed commit and the cited lines are unchanged.")
     if a.id not in {f["id"] for f in rev["findings"]}:
         sys.exit(f"unknown finding {a.id} for HEAD {sha[:10]}")
     ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
     write_json(os.path.join(d, "answers.json"), ans)
-    print(f"{a.id} → {a.disposition}. Verdict now {verdict(rev, ans)[0]}")
+    print(f"{a.id} → {a.disposition}. Verdict now {verdict(rev, ans)[0]}" + (f" for {via}, not HEAD" if via else ""))
 
 
 ANSWER_ANCESTORS = 10
