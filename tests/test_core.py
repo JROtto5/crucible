@@ -11151,5 +11151,39 @@ class TestFlawsReach(unittest.TestCase):
         self.assertEqual(m.where(x, {"coverage": {"missing": ["a.py"]}})[0], "budget")
         self.assertEqual(m.where(x, {"findings": [{"file": "c.py", "line": 11}]})[0], "none")
 
+    def test_main_refuses_sealed_and_marks_cells(self):
+        import io, contextlib, tempfile
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as rb:
+            os.makedirs(f"{rb}/corpus/heldout50"); os.makedirs(f"{rb}/corpus/final84"); os.makedirs(f"{rb}/golden")
+            for run in ("ra", "rb"):
+                os.makedirs(f"{rb}/runs/{run}/scoring")
+            tsv = os.path.join(rb, "flaws.tsv")
+            with open(tsv, "w") as f:
+                f.write("pr_key\tindices\tflaw\tconfidence\nx_P-1\t0\tthe flaw\tsure\n")
+            with open(f"{rb}/golden/x_P-1.json", "w") as f:
+                json.dump({"findings": [{"file": "a.py", "start_line": 1, "end_line": 2}]}, f)
+            def seal(keys):
+                for n in ("heldout50", "final84"):
+                    with open(f"{rb}/corpus/{n}/SEAL.json", "w") as f:
+                        json.dump({"keys": keys if n == "final84" else []}, f)
+            with open(f"{rb}/runs/ra/scoring/results.details.json", "w") as f:
+                json.dump([{"pr_key": "x_P-1", "candidate_findings": [{"covered_golden_indices": [0]}]}], f)
+            with open(f"{rb}/runs/rb/scoring/results.details.json", "w") as f:
+                json.dump([], f)
+            m.B = rb
+            real = m.flaws
+            m.flaws = lambda: real(tsv)
+            seal([])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["ra", "rb"])
+            row = out.getvalue().splitlines()[0].split()
+            self.assertEqual(row[2:4], ["C", "-"])          # credited in ra; rb has no result for the PR
+            seal(["x_P-1"])
+            with self.assertRaises(SystemExit):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    m.main(["ra"])
+
 if __name__ == "__main__":
     unittest.main()
