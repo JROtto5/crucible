@@ -1655,16 +1655,18 @@ def draft_scope(f, draft_label):
 # "| 97.5 | 32.5 |". A line word before a measurement leaves it alone: "lines 2.5x slower", "lines 10x slower",
 # "lines 40% slower", "lines 120 ms slower", "lines 10-20% slower", "lines 64KB", and "...on long lines" ending the
 # title with "120 ms" opening the problem (so the line-ref match stays on one line).
-# Ones it must let through: "file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "line 120", "lines 40-52", "12/src".
+# Ones it must let through: "file2.js", "v1.2", "GLTFShadingModel.js:259", "#1010", "line 120", "lines 40-52", "12/src",
+# "line 120 – 33% slower", "lines 40-52 - now allocates".
 _PERF_WORD = re.compile(r"\b(slow\w*|faster|speed\w*|throughput|latency|samples/s|fps|frames?/s|ops/s|overhead|perf|"
                         r"performance)\b|\d ?(ms|us|µs|ns|fps)\b", re.I)
 _MEASURE_UNIT = r"(?:ms|us|µs|ns|s|x|fps|Hz|[kKMG]Hz|[kKMG]i?B)"
 _MEASURE_NUM = re.compile(r"(?<![\w#.:/-])(\d+\.\d+|\d{2,})" + _MEASURE_UNIT + r"?(?:/(?:s|sec|frame))?"
                           r"(?![\w.]*[A-Za-z_/#])", re.I)
 _LINE_NO = r"\d+(?!\.?\d|[ \t]*(?:%|(?i:" + _MEASURE_UNIT + r")\b))"     # not "10x", "40%", "120 ms", "64KB"
-# a dash left over means the range end was a measurement ("10-20%"), so the whole thing is one
+# a "-20" left over means the range end was a measurement ("10-20%"), so the whole thing is one; a spaced dash is
+# punctuation ("line 120 – 33% slower"), and the reference is still stripped
 _LINE_REF = re.compile(r"\b(?:(?i:lines?)|L)[ \t]*" + _LINE_NO + r"(?:[ \t]*[-–][ \t]*" + _LINE_NO + r")?"
-                       r"(?![ \t]*[-–])")
+                       r"(?![-–]\d)")
 MEASURED_MAX_LINES = 8
 
 

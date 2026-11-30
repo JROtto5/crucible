@@ -4965,6 +4965,10 @@ class TestMeasuredInDraft(unittest.TestCase):
                           ("Throughput drops on long lines\n120 ms -> 180 ms", "120")):
             self.assertIn(num, V._LINE_REF.sub(" ", text), text)
         self.assertEqual(V._LINE_REF.sub("", "at line 120. Then lines 40-52, l 7"), "at . Then , l 7")
+        for text in ("Hot loop at line 120 – 33% slower", "line 120 - the loop now allocates", "lines 40-52 - now allocates"):
+            self.assertEqual(V._MEASURE_NUM.findall(V._LINE_REF.sub(" ", text)), ["33"] if "33" in text else [], text)
+        self.assertEqual(V.measured_lines(dict(self.F, title="Slower loop at line 120 - the rewrite", problem="x"),
+                                          ("PR_DRAFT.md", "The loop at line 120 was rewritten.")), [])
 
     def _wiring(self, batch):
         """run_review hands the note (cut at the author's notes) to the per-finding verifier, and keeps such a
