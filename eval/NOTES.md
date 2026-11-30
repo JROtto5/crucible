@@ -2792,3 +2792,15 @@ correction, not the other way round.
 
 **Bars.** Bars already pre-registered in items stay in items. A flaw count is printed beside them. A bar counts in flaws
 only when it is pre-registered that way, after `flaws_train.tsv` is committed.
+
+### 2026-11-30 · item 3 applied: `flaws_train.tsv` committed, 30 TRAIN high items = 22 flaws ($0, blind)
+
+One read of the 30 golden high tp items' texts, plus the PR diff where a pair was close (dotnet/android 11084,
+mississippi 471, via `gh pr diff`). No review.json, results or stage1 output was open. Committed before any tool reads
+it. Result: **22 flaws** on 17 PRs, every row `sure`, so no merge-on-doubt fired. Multi-item flaws: katana [21, 22, 26,
+31], entebus [0, 22, 27, 28] (companySchema still requires ownerName), mississippi [16, 19] (generators need
+ISagaRecoveryService but emit no registration; #19's own text says "just like the generated controllers"), AO [4, 17].
+Both hand groupings check out (katana one flaw, AO one flaw), so no correction is due.
+Close call, kept apart: dotnet/android #0 (an unresolved designer silently skips the rewrite) and #2 (the root
+descriptor is removed for every TypeMap implementation). Keeping the descriptor would make both false (rule 2), but
+the texts name different faulty elements (rule 1), and the rule needs both. Read as one, TRAIN has 21 flaws.
