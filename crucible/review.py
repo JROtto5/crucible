@@ -3127,7 +3127,9 @@ def carry_forward(repo, project, sha, record):
     answer isn't carried when that anchor changed and the re-check (split_prev's `anchor_changed`) still holds the
     finding, so an incomplete fix is re-answered instead of passing as fixed (BLAZE's two-anchor rule, 2026-11-18).
     Deferred and refuted answers still carry. A deferral doesn't depend on the anchor; a refutation can ("the test
-    exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries until one is."""
+    exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries until one is.
+    A finding on the PR draft re-verified because the draft's text changed (`draft_changed`) and still held gets no
+    fixed or refuted answer carried: both were about wording the draft no longer has. A deferral still carries."""
     prev = next((s for s in reversed(branch_history(repo, project, sha)) if s != sha), None)
     if not prev:
         return
@@ -3152,6 +3154,8 @@ def carry_forward(repo, project, sha, record):
             same = old["id"] == f["id"] or (moved is not None and abs(moved - f["line"]) <= 3 and similar_loose(f["title"], old["title"]))
             if same and f.get("anchor_changed") and prev_ans[old["id"]].get("disposition") == "fixed":
                 break                              # its anchor moved and the re-check still holds it: "fixed" is stale
+            if same and f.get("draft_changed") and prev_ans[old["id"]].get("disposition") in ("fixed", "refuted"):
+                break                              # the draft text it answered is gone and the re-check still holds it
             if same:
                 carried[f["id"]] = dict(prev_ans[old["id"]], carried_from=prev[:10], carried_finding=old["id"])
                 used.add(old["id"])
