@@ -1104,7 +1104,7 @@ class TestReviewLogic(unittest.TestCase):
         self.assertIn("CR-aaaa", ans)          # line 40 untouched → carried
         self.assertNotIn("CR-bbbb", ans)       # line 6 is within 3 of touched line 7 → re-answer
 
-    def _absence_round(self, disposition, touch):
+    def _absence_round(self, disposition, touch, status="verified"):
         """An absence finding ("no test for the retry guard", anchored in test/a.test.js) answered `disposition` on
         one commit; the next commit edits `touch`; split_prev decides carry vs re-check and the re-check keeps it.
         -> the answers carried to the new commit."""
@@ -1112,7 +1112,7 @@ class TestReviewLogic(unittest.TestCase):
         d = make_repo({"a.js": src, "b.js": "b\n", "test/a.test.js": "t\n"}, {"a.js": src.replace("line40\n", "retry()\n")})
         proj, prev = U.project_key(d), U.git(d, "rev-parse", "HEAD")
         f = {"id": "CR-abs1", "file": "a.js", "line": 40, "title": "No test for the retry guard", "severity": "medium",
-             "source": "review", "anchor_files": ["test/a.test.js"], "verification": {"status": "verified"}}
+             "source": "review", "anchor_files": ["test/a.test.js"], "verification": {"status": status}}
         pd = U.review_dir(proj, prev)
         U.write_json(os.path.join(pd, "review.json"), {"status": "done", "findings": [f]})
         U.write_json(os.path.join(pd, "answers.json"), {"CR-abs1": {"disposition": disposition, "note": "n"}})
@@ -1138,10 +1138,15 @@ class TestReviewLogic(unittest.TestCase):
     def test_deferred_absence_answer_carries_across_an_anchor_change(self):
         self.assertEqual(self._absence_round("deferred", "test/a.test.js")["CR-abs1"]["disposition"], "deferred")
 
+    def test_fixed_absence_answer_carries_when_the_re_check_judged_nothing(self):
+        """review91 CR-ff3b7324: a failed or disputed re-check didn't hold the finding, so "fixed" isn't stale."""
+        for status in ("unverified", "disputed"):
+            self.assertEqual(self._absence_round("fixed", "test/a.test.js", status)["CR-abs1"]["disposition"], "fixed")
 
-    def _draft_round(self, disposition, draft_changed):
-        """A finding on the PR draft answered `disposition`; the next round re-verified it (draft_changed) and it still
-        held, or the draft was unedited and it carried. -> the answers carried to the new commit."""
+
+    def _draft_round(self, disposition, draft_changed, status="verified"):
+        """A finding on the PR draft answered `disposition`; the next round re-verified it (draft_changed) with result
+        `status`, or the draft was unedited and it carried. -> the answers carried to the new commit."""
         d = make_repo({"a.js": "a\n"}, {"a.js": "b\n"})
         proj, prev = U.project_key(d), U.git(d, "rev-parse", "HEAD")
         f = {"id": "CR-drf1", "file": "PR_DRAFT.md", "line": 3, "title": "Body claims 20% but table shows 12%",
@@ -1153,19 +1158,24 @@ class TestReviewLogic(unittest.TestCase):
         open(os.path.join(d, "a.js"), "a").write("c\n")
         sh(d, "git", "commit", "-qam", "next round")
         new = U.git(d, "rev-parse", "HEAD")
-        rec = {"findings": [dict(f, draft_changed=True) if draft_changed else dict(f)]}
+        f = dict(f, verification={"status": status})
+        rec = {"findings": [dict(f, draft_changed=True) if draft_changed else f]}
         V.carry_forward(d, proj, new, rec)
         return U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"), {}) or {}
 
-    def test_fixed_and_refuted_draft_answers_not_carried_after_a_draft_edit(self):
-        """COMMITMENTS 706: the answer was about wording the edited draft no longer has; the re-check still holds it."""
+    def test_fixed_draft_answer_not_carried_after_a_draft_edit(self):
+        """COMMITMENTS 706: the draft was edited and the re-check still holds the finding, so the edit didn't fix it."""
         self.assertNotIn("CR-drf1", self._draft_round("fixed", True))
-        self.assertNotIn("CR-drf1", self._draft_round("refuted", True))
 
-    def test_draft_answers_carry_when_the_draft_is_unedited_or_deferred(self):
+    def test_draft_answers_carry_when_unedited_refuted_deferred_or_not_re_checked(self):
+        """Refuted and deferred carry as on an anchor change (review91 CR-d5694bea: any draft edit set draft_changed on
+        every draft finding); an unverified or disputed re-check judged nothing (review91 CR-ff3b7324)."""
         self.assertEqual(self._draft_round("fixed", False)["CR-drf1"]["disposition"], "fixed")
         self.assertEqual(self._draft_round("refuted", False)["CR-drf1"]["disposition"], "refuted")
+        self.assertEqual(self._draft_round("refuted", True)["CR-drf1"]["disposition"], "refuted")
         self.assertEqual(self._draft_round("deferred", True)["CR-drf1"]["disposition"], "deferred")
+        self.assertEqual(self._draft_round("fixed", True, "unverified")["CR-drf1"]["disposition"], "fixed")
+        self.assertEqual(self._draft_round("fixed", True, "disputed")["CR-drf1"]["disposition"], "fixed")
 
 class TestStyle(unittest.TestCase):
     def test_median_and_density(self):
