@@ -181,7 +181,8 @@ dashboard/`; that the repo uses SvelteKit-style routing is inferred from the pat
 
 **$0 replay.** Add to `mentions_train.py`: URL-path literals (and template literals with the `${}` parts cut) on added
 lines, mapped to `src/routes/<path>/`, `app/<path>/`, `pages/<path>` at HEAD. Reached when a mapped file is in the
-entebus locus. Expected 2 with AO. Alone it fails the gate; **unioned with lever 1** (dotnet, obot) it reaches 4 shapes.
+entebus locus. Expected 2 with AO. Alone it fails the gate. Unioned with lever 1 as measured (dotnet only, and only
+uncapped at 1,832 lines; obot not reached), it would reach 3 shapes at most.
 The gate is per lever; whether a union of deterministic notes counts as one lever should be decided before running
 it. **$/PR.** +$0.01 to +$0.05.
 
@@ -223,14 +224,16 @@ here is entry 4: hypotheses that each carry a lookup target.
 
 ## Reach on paper
 
+Rows other than lever 1 are on paper; lever 1's row is the measured result (eval/NOTES 2026-11-30).
+
 | entry | S1 dotnet | S2 obot | S3 entebus | S4 AO | J nestjs | can pass >= 3 alone? |
 |---|---|---|---|---|---|---|
-| lever 1 (being measured) | likely | tuned | no | no | uncertain | only with nestjs or mississippi |
+| lever 1 (measured, written off) | uncapped only | not reached | no | no | not reached | no: 1 of 6 at cap, 2 uncapped (one a docs hit) |
 | 1 callee on consumed return | yes | no | no | no | no | no |
 | 2 peer majority rule | no | likely | no | no | no | no |
 | 3 BM25 similar code | no | possible | possible | no | possible | possible, unknown |
 | 4 assumption anchors (bound) | yes | yes | yes (via 6) | yes | yes (type hop) | yes as a bound; real reach depends on the model |
-| 6 route + path resolution | no | no | likely | yes | no | no; with lever 1, 4 |
+| 6 route + path resolution | no | no | likely | yes | no | no; with lever 1 uncapped, 3 at most |
 | 7 co-change | no | possible | possible | no | n/a | unlikely |
 
 ## Top 3
@@ -241,7 +244,8 @@ here is entry 4: hypotheses that each carry a lookup target.
 2. **BM25 similar-code windows (entry 3).** One deterministic retriever that might reach S2, S3 and J at once; cheap
    to replay; mixed evidence for review (AACR-Bench), so it needs the size/noise count beside reach.
 3. **Route + path resolution added to mentions (entry 6), reported unioned with lever 1.** Near-certain S3 + S4 at
-   almost no cost; with lever 1's S1/S2 it covers 4 shapes. Decide before running whether the gate may count a union.
+   almost no cost; with lever 1 uncapped (S1 only, measured) it covers 3 at most. Decide before running whether the
+   gate may count a union.
 
 Also worth doing, $0 and independent of any lever: record the tool trace (reads, greps) of future paid runs.
 
