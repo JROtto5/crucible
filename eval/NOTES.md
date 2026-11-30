@@ -2817,10 +2817,12 @@ review.json item: `near` (kept, at the item's span ±3, also_at sites counted), 
 | flaws credited | **13 / 22** | **12 / 22** | 5 / 15 | 5 / 15 |
 | near / dnear / file / budget / none | 4 / 0 / 3 / 1 / 1 | 4 / 1 / 2 / 1 / 2 | 5 / 2 / 1 / 1 / 1 | 4 / 0 / 3 / 2 / 1 |
 
-In flaws, r8base ∪ r8train credits 15 of 22 (items: 17 and 18 of 30). **Seven flaws come and go between rounds**
-(Maui #3, mississippi [16, 19], hm-cupano #0, dotnet #2, katana [21…31], ia-dev #28, swarmbase #43): each is credited in
-at least one stored round and missed in another. **Six flaws are never credited in any of the four runs**, and each is
-also never raised: no near drop and no dedupe merge in any run.
+In flaws, r8base ∪ r8train credits 14 of 22 (items: 17 and 18 of 30). Between those two rounds, 3 flaws are credited
+in exactly one (hm-cupano #0, dotnet #2 in r8base; swarmbase #43 in r8train). Over all four runs, the two 13-PR arms
+included, **7 flaws are credited in some run and missed in another** (those 3, plus Maui #3, mississippi [16, 19],
+katana [21…31], ia-dev #28), 16 are credited somewhere, and **6 are never credited in any of the four runs**. Each of
+the 6 is also never raised: no near drop and no dedupe merge in any run. (Counted by script from the output above; a
+first by-hand count of 15 for the r8 union was wrong, self-review review105.)
 
 | never-credited flaw | where lost (all 4 runs) | evidence a reviewer needs | in the diff? |
 |---|---|---|---|
@@ -2847,8 +2849,8 @@ flaws):**
    holds here too: reach means the fact is in front of the model, not that the model uses it.
 2. *Dangling repo path in a changed file* (deterministic, no model call): a string literal that looks like a repo path
    and doesn't exist at HEAD. It reaches AO only (1 flaw).
-3. *Round variance*: the 7 flaws that come and go are a sampling problem, not a reach problem. The R8 union entry
-   (11-25) already measured +3 items for a second full round. In flaws, the r8base ∪ r8train union credits 15 vs 13/12.
+3. *Round variance*: the flaws that come and go (3 between the two r8 rounds, 7 over all four runs) are a sampling problem, not a reach problem. The R8 union entry
+   (11-25) already measured +3 items for a second full round. In flaws, the r8base ∪ r8train union credits 14 vs 13/12.
    A cheaper way to get that union (k samples of the first pass only, voted or unioned) is the research item.
 
 Next shift: build lever 1's slicer as a $0 replay (`eval/replays/`, no review-path change) and count what it reaches
