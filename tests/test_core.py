@@ -2271,6 +2271,11 @@ class TestEvalScoring(unittest.TestCase):
         self.assertEqual((s["caught"], s["caught_any_severity"]), (False, True))   # medium: the non-blocking column
         self.assertFalse(E.hits({"file": "src/kernel.js", "line": 8, "title": "ifFeature closure is rebuilt per call",
                                  "problem": "hoist it"}, exp))
+        # naming the unit or another regression is not naming the slowdown (self-review review102)
+        self.assertFalse(E.hits({"file": "PR_DRAFT.md", "line": 7, "title": "Table has no wavefront-with-film row",
+                                 "problem": "no samples/s or throughput for wavefront with film"}, exp))
+        self.assertFalse(E.hits({"file": "src/kernel.js", "line": 25, "title": "film rendering regresses",
+                                 "problem": "the mix weight is applied twice"}, exp))
 
     def test_split_filter_and_bad_split(self):
         from crucible import evalrun as E
