@@ -2804,3 +2804,52 @@ Both hand groupings check out (katana one flaw, AO one flaw), so no correction i
 Close call, kept apart: dotnet/android #0 (an unresolved designer silently skips the rewrite) and #2 (the root
 descriptor is removed for every TypeMap implementation). Keeping the descriptor would make both false (rule 2), but
 the texts name different faulty elements (rule 1), and the rule needs both. Read as one, TRAIN has 21 flaws.
+
+### 2026-11-30 · FOCUS 11-30 b item 1: TRAIN's high misses by flaw, where each is lost and what evidence it needs ($0)
+
+`eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on blaze-3 at d43d108, reading `flaws_train.tsv`
+(committed blind above). It reads credits (`covered_golden_indices`) and, for each uncredited flaw, the closest
+review.json item: `near` (kept, at the item's span ±3, also_at sites counted), `dnear` (only dropped ones there), `file`,
+`budget` (file in coverage.missing), `none`. seat-s1 and rf-s1 ran only the 13 stage-1 PRs.
+
+| | r8base | r8train | seat-s1 (13 PRs) | rf-s1 (13 PRs) |
+|---|---|---|---|---|
+| flaws credited | **13 / 22** | **12 / 22** | 5 / 15 | 5 / 15 |
+| near / dnear / file / budget / none | 4 / 0 / 3 / 1 / 1 | 4 / 1 / 2 / 1 / 2 | 5 / 2 / 1 / 1 / 1 | 4 / 0 / 3 / 2 / 1 |
+
+In flaws, r8base ∪ r8train credits 15 of 22 (items: 17 and 18 of 30). **Seven flaws come and go between rounds**
+(Maui #3, mississippi [16, 19], hm-cupano #0, dotnet #2, katana [21…31], ia-dev #28, swarmbase #43): each is credited in
+at least one stored round and missed in another. **Six flaws are never credited in any of the four runs**, and each is
+also never raised: no near drop and no dedupe merge in any run.
+
+| never-credited flaw | where lost (all 4 runs) | evidence a reviewer needs | in the diff? |
+|---|---|---|---|
+| nestjs-yalc #0 (upsert creates without guid) | near: other claims at :63-72 (raw Error, check-then-insert, trim) | the entity's `@PrimaryColumn` with no `@Generated` | yes, another changed file (`omni-base.entity.ts`) |
+| dotnet/android #0 (designer unresolved → silently not rewritten) | near: a comment nit at :65 | the callee: `ProcessAssemblyDesigner` returns false when `LoadDesigner` only logs at debug level | no (`FixLegacyResourceDesignerStep`, untouched) |
+| obot #0 (CreateCredential on an existing credential) | near: "spec saved before the credential write" at :197 (3 runs); file (rf-s1) | the API's update convention, delete then recreate, in a peer caller (`modelprovider.go:299`) | no |
+| AO [4, 17] (stale `packages/agent-orchestrator/bin/ao.js`) | file | the repo tree at HEAD: that path no longer exists | the moved scripts are in the diff; the tree isn't |
+| entebus #32 (raw apiId in the dashboard URL) | file (near once, another claim: empty id) | the consumer pages that compare `?id=` with `COMP-001` | no |
+| mississippi #20 (step-level ManualOnly ignored) | budget (file in coverage.missing in all 4) | the runtime planner's treatment of ManualOnly | no |
+
+**Reading.** Of the 6, 4 need a fact from a file the diff doesn't touch: a callee body, a peer call of the same API,
+the readers of a changed value, the repo tree. 1 needs a join of two changed files, and 1 is budget. In 3 (nestjs,
+dotnet, obot) the first pass sat at the golden line in every run and wrote a different claim. The reviewer has read
+tools, so "it could have looked" is true for all of them. What's missing is a reason to look at the one fact. The
+mentions note covered the readers-of-a-value case and reached only AO, at the line (11-30 above).
+
+**Candidate levers, on paper only (none built; the gate is a mechanical $0 replay reaching ≥ 3 distinct missed
+flaws):**
+1. *Forward slice of calls on changed lines*: for each call on a changed line to a symbol defined outside that line's
+   hunk, attach its definition (body head, early returns) and up to N other call sites of the same callee. By hand, the
+   slice would hold the evidence for dotnet #0 (callee), obot #0 (peer caller) and nestjs #0 (`createEntity` →
+   `super.createEntity` → the entity class: two hops, so uncertain). **2 sure + 1 uncertain = the gate at best.** The
+   $0 replay builds the slice on each PR head checkout and checks that the evidence line is in it. The mentions caveat
+   holds here too: reach means the fact is in front of the model, not that the model uses it.
+2. *Dangling repo path in a changed file* (deterministic, no model call): a string literal that looks like a repo path
+   and doesn't exist at HEAD. It reaches AO only (1 flaw).
+3. *Round variance*: the 7 flaws that come and go are a sampling problem, not a reach problem. The R8 union entry
+   (11-25) already measured +3 items for a second full round. In flaws, the r8base ∪ r8train union credits 15 vs 13/12.
+   A cheaper way to get that union (k samples of the first pass only, voted or unioned) is the research item.
+
+Next shift: build lever 1's slicer as a $0 replay (`eval/replays/`, no review-path change) and count what it reaches
+per flaw. If it's < 3, write it off here. Research (FOCUS b item 2) goes into `docs/research/2026-12-*.md`.
