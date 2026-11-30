@@ -1652,14 +1652,15 @@ def draft_scope(f, draft_label):
 # isn't refuted by reading code. Matching is on the numbers the finding quotes (title or problem) against the draft's
 # lines, so a perf claim the draft doesn't measure gets the prompt unchanged.
 # Numbers it must take: "20.8 -> 14.8 samples/s", "16.7ms", "60FPS", "2.5x", "45MB", "4.5GB/s", "14.8/s", "33%",
-# "| 97.5 | 32.5 |", "lines 2.5x slower". Ones it must let through: "file2.js", "v1.2", "GLTFShadingModel.js:259",
+# "| 97.5 | 32.5 |", "lines 2.5x slower", "lines 10x slower", "lines 40% slower". Ones it must let through: "file2.js", "v1.2", "GLTFShadingModel.js:259",
 # "#1010", "line 120", "lines 40-52", "12/src".
 _PERF_WORD = re.compile(r"\b(slow\w*|faster|speed\w*|throughput|latency|samples/s|fps|frames?/s|ops/s|overhead|perf|"
                         r"performance)\b|\d ?(ms|us|µs|ns|fps)\b", re.I)
 _MEASURE_UNIT = r"(?:ms|us|µs|ns|s|x|fps|Hz|[kKMG]Hz|[kKMG]i?B)"
 _MEASURE_NUM = re.compile(r"(?<![\w#.:/-])(\d+\.\d+|\d{2,})" + _MEASURE_UNIT + r"?(?:/(?:s|sec|frame))?"
                           r"(?![\w.]*[A-Za-z_/#])", re.I)
-_LINE_REF = re.compile(r"\b(?:(?i:lines?)|L)\s*\d+(?!\.?\d)(?:\s*[-–]\s*\d+(?!\.?\d))?")
+_LINE_NO = r"\d+(?!\.?\d|[ \t]*(?:%|(?i:x|ms|us|µs|ns|fps|s)\b))"     # not "10x", "40%", "120 ms"
+_LINE_REF = re.compile(r"\b(?:(?i:lines?)|L)[ \t]*" + _LINE_NO + r"(?:[ \t]*[-–][ \t]*" + _LINE_NO + ")?")
 MEASURED_MAX_LINES = 8
 
 
