@@ -2621,7 +2621,8 @@ calls): calls are coarse, tokens track it. Without it the 11-29 self rhos are (c
 0.88, ($, wall) 0.87 over 37, so the gap between calls and tokens does not rest on it.
 **Why stats said "No data".** `crucible stats` leaves crucible's own self-reviews (repo `JROtto5__crucible`) out
 unless `--include-self`. The last upstream review is lutris 92ec0fbb, finished 2026-11-28 22:03:37 local (stats
-prints the minute; local is UTC-5, so it is the third 11-29 UTC upstream row above), and every review that finished
+prints the minute; local is UTC-5, so that is 03:03Z 11-29, the latest of the 3 reviews in the table's 11-29 upstream
+row), and every review that finished
 after it is a self-review. With `--include-self`, the window `--since "2026-11-29 18:00"` (local, the check-in's
 window, not the UTC days of the table) holds 10 reviews. Not a store fault, no change: the default is the real-PR
 precision log, which self-reviews would skew.

@@ -29,6 +29,8 @@ try:                                                    # the filter compares st
     first, last = (dt.date.fromisoformat(d).isoformat() for d in (first, last))
 except ValueError:
     sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+if first > last:
+    sys.exit(f"review_work.py: first day {first} is after last day {last}")
 
 
 def utc(stamp):
