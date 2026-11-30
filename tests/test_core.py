@@ -10746,3 +10746,40 @@ class TestBoundPins(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAnswerAfterCommit(unittest.TestCase):
+    """DRG-283: `crucible answer` after committing the fix lands on the parent's review instead of refusing."""
+
+    def _setup(self):
+        from crucible import cli
+        repo = make_repo({"a.py": "x = 1\n"}, {"a.py": "x = 2\n"})
+        project, parent = U.project_key(repo), sh(repo, "git", "rev-parse", "HEAD")
+        d = os.path.join(V.HOME, "reviews", project, parent)
+        os.makedirs(d, exist_ok=True)
+        U.write_json(os.path.join(d, "review.json"), {"status": "done", "findings": [
+            {"id": "f-1-x", "severity": "low"}], "coverage": {"complete": True}, "checks": {}})
+        open(os.path.join(repo, "a.py"), "w").write("x = 3\n")
+        sh(repo, "git", "commit", "-qam", "fix")
+        return cli, repo, d
+
+    def _answer(self, cli, repo, fid):
+        import argparse, contextlib, io
+        a = argparse.Namespace(id=fid, disposition="fixed", note="in the next commit", repo=repo)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cli.cmd_answer(a)
+        return out.getvalue()
+
+    def test_answer_lands_on_first_parent_review(self):
+        cli, repo, d = self._setup()
+        out = self._answer(cli, repo, "f-1-x")
+        self.assertIn("HEAD~1", out)
+        self.assertEqual(U.read_json(os.path.join(d, "answers.json"))["f-1-x"]["disposition"], "fixed")
+
+    def test_unknown_finding_still_refuses(self):
+        cli, repo, d = self._setup()
+        with self.assertRaises(SystemExit) as e:
+            self._answer(cli, repo, "f-9-nope")
+        self.assertIn("no review of the last", str(e.exception.code))
+        self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
