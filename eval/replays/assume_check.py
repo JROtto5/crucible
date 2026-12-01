@@ -52,14 +52,17 @@ def build_input(pr, diff):
 
 def ask(pr_dir, force=False):
     """A PR already in OUT without an error is kept (no re-spend) unless force; OUT is rewritten after every call, so
-    an interrupt loses at most the call in flight. A failed call is charged and stored at PER_CALL (its cost is unknown,
-    `cost_estimated`), and the cap counts the stored total, so re-runs together stay under TOTAL (review120, review121)."""
+    an interrupt loses at most the call in flight. A failed call is charged at PER_CALL (its cost is unknown,
+    `cost_estimated`). `spent_usd` in OUT is a ledger of every charged call over all runs: it only grows (a retry and
+    --force add to it, never replace), and the cap reads it, so all runs together stay under TOTAL (review120-122).
+    A file from before the ledger starts it at the sum of its per-PR costs."""
     from crucible.util import MODELS, Budget, Failed, claude
-    model, spent = MODELS["opus"], 0.0
+    model = MODELS["opus"]
     out = {"model": model, "effort": "medium", "prs": {}}
-    if os.path.exists(OUT) and not force:
-        out = json.load(open(OUT))
-        spent = sum(r.get("cost_usd", 0) for r in out["prs"].values())
+    old = json.load(open(OUT)) if os.path.exists(OUT) else None
+    spent = (old.get("spent_usd", sum(r.get("cost_usd", 0) for r in old["prs"].values())) if old else 0.0)
+    if old and not force:
+        out = old
     for k, flaw, _, _ in A.GATE:
         if k in out["prs"] and not out["prs"][k].get("error"):
             print(f"{flaw:26} kept from {os.path.basename(OUT)}")
@@ -78,16 +81,16 @@ def ask(pr_dir, force=False):
         finally:
             shutil.rmtree(cwd, ignore_errors=True)
         cost = b.spent if not err else max(b.spent, PER_CALL)
-        spent += cost - out["prs"].get(k, {}).get("cost_usd", 0)      # a re-asked failed PR replaces its charge
+        spent += cost
         out["prs"][k] = {"flaw": flaw, "cut_chars": cut, "cost_usd": round(cost, 4), "error": err,
                          **({"cost_estimated": True} if err else {}),
                          "assumptions": (res or {}).get("assumptions", [])}
         print(f"{flaw:26} {len(out['prs'][k]['assumptions']):3} assumptions  cut {cut:7}  ${cost:.2f}"
               + (f"  ERROR {err}" if err else ""), flush=True)
         out["total_usd"] = round(sum(r.get("cost_usd", 0) for r in out["prs"].values()), 4)
+        out["spent_usd"] = round(spent, 4)
         json.dump(out, open(OUT, "w"), indent=1)
-    print(f"stored total ${out.get('total_usd', 0):.2f} (failed calls charged ${PER_CALL:.2f}, cap ${TOTAL:.2f}) "
-          f"-> {OUT}")
+    print(f"spent over all runs ${spent:.2f} (failed calls charged ${PER_CALL:.2f}, cap ${TOTAL:.2f}) -> {OUT}")
 
 
 def norm(target, kind):

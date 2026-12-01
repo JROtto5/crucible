@@ -11561,24 +11561,47 @@ class TestAssumeCheck(unittest.TestCase):
         self.assertEqual(seen, [1, 2, 3, 4, 5])
         self.assertEqual(rec[first]["assumptions"], [{}])
         self.assertEqual(sum(1 for r in rec.values() if r["error"]), 1)
-        self.assertIn("stored total $1.40", so.getvalue())            # 0.10 kept + 4 x 0.20 + the failed call at 0.50
+        self.assertIn("spent over all runs $1.40", so.getvalue())     # 0.10 kept + 4 x 0.20 + the failed call at 0.50
         failed = next(r for r in rec.values() if r["error"])
         self.assertEqual((failed["cost_usd"], failed.get("cost_estimated")), (0.5, True))
-        # the cap counts the stored total: with $2.80 stored, re-asking the failed PR ($0.50 charged) is refused
-        data = json.load(open(out))
-        next(r for r in data["prs"].values() if not r["error"] and r["cost_usd"] == 0.2)["cost_usd"] = 1.6
-        with open(out, "w") as fh:
-            json.dump(data, fh)
+        # retries add to the ledger, never replace: three more failed retries of that PR cost 0.50 each
+        def always_fail(*a, **kw):
+            calls.append(1)
+            raise util.Failed("model call timed out after 900s")
+        for want in (1.9, 2.4, 2.9):
+            with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", always_fail), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                m.ask(d)
+            self.assertEqual(json.load(open(out))["spent_usd"], want)
+        # $2.90 spent: one more $0.50 call would pass $3, so the next run, and a --force run, stop before any call
         calls.clear()
-        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
-                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
-            m.ask(d)
+        for force in (False, True):
+            with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", always_fail), \
+                    contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+                m.ask(d, force)
         self.assertEqual(calls, [])
 
     def test_score_marks_an_absent_pr_incomplete(self):
+        import contextlib, io
         m = self._mod()
         rows = [({1}, 1, None)] * 3 + [(set(), 0, "absent")]
         self.assertTrue(m.bar(rows)[2].startswith("INCOMPLETE"))       # 3 reached, but one PR never asked
+        rb = tempfile.mkdtemp()                                       # score() itself, on a data file with no PRs
+        self.addCleanup(shutil.rmtree, rb, ignore_errors=True)
+        for name in ("heldout50", "final84"):
+            os.makedirs(os.path.join(rb, "corpus", name))
+            with open(os.path.join(rb, "corpus", name, "SEAL.json"), "w") as fh:
+                json.dump({"keys": []}, fh)
+        with open(os.path.join(rb, "corpus", "manifest.json"), "w") as fh:
+            json.dump([], fh)
+        with open(os.path.join(rb, "out.json"), "w") as fh:
+            json.dump({"model": "x", "effort": "medium", "prs": {}}, fh)
+        with unittest.mock.patch.dict(os.environ, {"RB": rb}), \
+                unittest.mock.patch.object(m, "OUT", os.path.join(rb, "out.json")), \
+                contextlib.redirect_stdout(io.StringIO()) as so:
+            m.score("r8train")
+        self.assertEqual(sum(ln.endswith(" absent") for ln in so.getvalue().splitlines()), 6)
+        self.assertIn("bar: 0 of 6 reached within 1500 lines (bar >= 3): INCOMPLETE", so.getvalue())
 
 
 class TestTraceFiles(unittest.TestCase):
