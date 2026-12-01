@@ -31,8 +31,7 @@ LISTERS = {"ls", "find", "tree"}
 SEPS = {"&&", "||", ";", "|", "&", "\n", "(", ")", "|&", ";;"}
 OPS = ["<<<", "<<-", "&&", "||", "|&", ";;", ">>", "&>", ">&", "<<", ";", "|", "&", "(", ")", "<", ">"]
 PREFIX = {"{", "}", "!", "if", "then", "do", "else", "elif", "while", "until"}
-REV = re.compile(r"^(?:(?:HEAD|FETCH_HEAD|ORIG_HEAD|[0-9a-f]{7,40}|(?:origin|upstream)/[\w./-]+)(?:[~^]\d*|@\{[^}]*\})*"
-                 r"|[\w./~^-]+\.\.\.?[\w./~^-]*)$")    # a whole operand that names a revision or a range
+REV = re.compile(r"^(?:HEAD|FETCH_HEAD|ORIG_HEAD|[0-9a-f]{7,40}|(?:origin|upstream)/[\w./-]+)(?:[~^]\d*|@\{[^}]*\})*$")
 # options that take a value as the next token, per command family
 VALUE_OPTS = {
     "head": {"-n", "-c"}, "tail": {"-n", "-c"}, "cut": {"-d", "-f", "-c", "-b"}, "sort": {"-k", "-t"},
@@ -257,16 +256,7 @@ def _segment(seg, cwd, piped, inputs=()):
             return hits, cwd
         sub, rest = args[0], args[1:]
         if sub == "grep":
-            if "--" in rest:                            # git grep PAT [REV...] -- PATH...: before -- are revs
-                k = rest.index("--")
-                head, _ = _operands("grep", rest[:k])
-                pre = [a for a in rest[:k] if a not in head[1:]]
-                hits += _grep("grep", pre + rest[k + 1:], here, piped=False, git=True)
-            else:                                       # git grep PAT [REV...] [PATH...]: revs come after the pattern
-                ops, explicit = _operands("grep", rest)
-                after = ops if explicit else ops[1:]
-                revs = {a for a in after if REV.match(a)}
-                hits += _grep("grep", [a for a in rest if a not in revs], here, piped=False, git=True)
+            hits += _grep("grep", rest, here, piped=False, git=True)
         elif sub in ("show", "diff", "log", "blame", "cat-file"):
             ops = rest[rest.index("--") + 1:] if "--" in rest else []
             for p in ops:                               # changes or history of the path, not its contents
@@ -331,6 +321,16 @@ def _segment(seg, cwd, piped, inputs=()):
     return hits, cwd
 
 
+def _is_rev(a):
+    """A whole operand naming a revision (HEAD~2, a hash, origin/main) or a range (main..topic, A...B). A path with
+    `..` in it (`src/../lib`, `../x`) is not a range: a side is empty, starts with `.`, or meets the `..` at a `/`."""
+    if REV.match(a):
+        return True
+    parts = re.split(r"\.\.\.?", a, maxsplit=1)
+    return (len(parts) == 2 and bool(parts[0]) and not parts[0].startswith(".") and not parts[0].endswith("/")
+            and not parts[1].startswith(("/", ".")) and not re.search(r"\s", a))
+
+
 def _pattern(cmd, args):
     ops, explicit = _operands("grep" if cmd in ("grep", "egrep", "fgrep") else cmd, args)
     return explicit[0] if explicit else (ops[0] if ops else None)
@@ -343,6 +343,11 @@ def _grep(cmd, args, cwd, piped, git=False):
         pattern, paths = explicit[0], ops
     else:
         pattern, paths = (ops[0] if ops else None), ops[1:]
+    if git:     # git grep PAT [REV...] [-- PATH...]: before `--` every operand is a rev; with no `--`, rev-shaped ones
+        k = args.index("--") if "--" in args else None
+        pre, pre_explicit = _operands(family, args[:k] if k is not None else args)
+        pre = pre if pre_explicit else pre[1:]
+        paths = args[k + 1:] if k is not None else [a for a in pre if not _is_rev(a)]
     recursive = git or cmd in ("rg", "ag") or any(
         a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a) for a in args) or "--recursive" in args
     if not paths:
