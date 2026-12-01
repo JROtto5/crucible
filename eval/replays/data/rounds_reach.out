@@ -1,0 +1,76 @@
+stage-1 PRs: 13; T (credited by neither r8 round): 8 flaws
+
+Maui_3181-1e8d2e2f 3  Tizen PlatformUpdateSource throws NotSupportedException synchronously through a 
+  r8base   none     
+  r8train  none     
+  seat1    dnear    dnear:MediaManager.tizen.cs:193 Throwing NotSupportedException from PlatformUpdateSource leaves the element stuck in Openi seats=[2]
+  seat2    dnear    dnear:MediaManager.tizen.cs:193 Throwing NotSupportedException from PlatformUpdateSource leaves the element stuck in Openi seats=[2]
+  rf-s1    REACHED  review
+
+agent-orchestrator_1277-76652c7c 4,17  scripts still run the old packages/agent-orchestrator/bin/ao.js path
+  r8base   file     
+  r8train  file     
+  seat1    file     
+  seat2    file     
+  rf-s1    file     
+
+mississippi_471-fdc4ff8d 20  pending disposition ignores step-level ManualOnly, projects AutomaticPending
+  r8base   budget   
+  r8train  budget   
+  seat1    budget   
+  seat2    budget   
+  rf-s1    budget   
+
+nestjs-yalc_123-3ce6ba57 0  upsert creates an entity without the caller-supplied guid primary key
+  r8base   near     near:omni-external-ref.service.ts:64 Raw `Error` thrown instead of the project's YalcEventService/errors helpers
+                    near:omni-external-ref.service.ts:71 Upsert is check-then-insert with no unique constraint behind it
+                    near:omni-external-ref.service.ts:63 Validation trims provider/externalId but stores the untrimmed values
+  r8train  near     near:omni-external-ref.service.ts:64 Validation throws a raw `Error`, not a YalcEventService error
+                    near:omni-external-ref.service.ts:64 Raw `Error` instead of the project's YalcEventService error helpers
+                    near:omni-external-ref.service.ts:64 Identity is validated after trimming but stored and looked up untrimmed
+  seat1    near     near:omni-external-ref.service.ts:72 Upsert is find-then-insert with no unique constraint behind the identity key seats=[1]
+                    near:omni-external-ref.service.ts:64 Raw Error thrown instead of YalcEventService error helpers seats=[]
+                    near:omni-external-ref.service.ts:64 Blank check trims but the stored/lookup value is untrimmed seats=[]
+  seat2    near     near:omni-external-ref.service.ts:72 Upsert is find-then-insert with no unique constraint behind the identity key seats=[1]
+                    near:omni-external-ref.service.ts:64 Raw Error thrown instead of YalcEventService error helpers seats=[]
+                    near:omni-external-ref.service.ts:64 Blank check trims but the stored/lookup value is untrimmed seats=[]
+  rf-s1    near     near:omni-external-ref.service.ts:63 Raw `Error` thrown for input validation instead of `YalcEventService` HTTP helpers
+                    near:omni-external-ref.service.ts:69 Find-then-insert upsert is non-atomic and has no unique constraint backing it
+
+entebus-web-executive_120-630b29d5 32  dashboard URL passes the raw apiId; pages compare it to COMP-### ids
+  r8base   file     
+  r8train  file     
+  seat1    near     near:company-detail.config.ts:13 Dashboard link sends an empty id when apiId is missing seats=[]
+  seat2    near     near:company-detail.config.ts:13 Dashboard link sends an empty id when apiId is missing seats=[]
+  rf-s1    file     
+
+android_11084-ac02d09a 0  unresolved designer makes ProcessAssemblyDesigner return false and the library i
+  r8base   near     near:PreTrimmingFixLegacyDesigner.cs:66 Comment says the filter matches ProcessAssembly, but it doesn't
+  r8train  near     near:PreTrimmingFixLegacyDesigner.cs:75 No tests for the new pre-trim task or its incremental/item-swap behaviour
+                    near:PreTrimmingFixLegacyDesigner.cs:65 Comment says it matches FixLegacyResourceDesignerStep.ProcessAssembly filtering, but it do
+  seat1    near     near:PreTrimmingFixLegacyDesigner.cs:65 Comment claims to match ProcessAssembly filtering but omits the IsAndroidUserAssembly chec seats=[]
+  seat2    near     near:PreTrimmingFixLegacyDesigner.cs:65 Comment claims to match ProcessAssembly filtering but omits the IsAndroidUserAssembly chec seats=[]
+  rf-s1    near     near:PreTrimmingFixLegacyDesigner.cs:65 Comment says the filtering matches ProcessAssembly, but it doesn't
+
+ia-dev-environment_198-76a99258 28  new core skill without updated golden fixtures breaks GoldenFileTest
+  r8base   near     near:SKILL.md:1 Subagents are launched with no tool that can launch them
+                    dnear:SKILL.md:3 Epic-internal RULE-NNN identifiers leak into shipped skill text
+  r8train  dnear    dnear:SKILL.md:5 allowed-tools omits Agent, but the skill must launch 5 subagents
+  seat1    near     other seat
+                    near:SKILL.md:1 New core skill is auto-copied but golden files were not updated seats=[2]
+                    near:SKILL.md:1 New skill is not registered in SkillGroupRegistry and has no test seats=[1]
+  seat2    REACHED  seat2
+  rf-s1    near     near:SKILL.md:3 Reuse trigger and wording differ from the story spec (planning report, log message, MERGED
+                    dnear:SKILL.md:1 Skill is not registered in SkillGroupRegistry and has no tests, so the claimed test run sa
+
+obot_6351-343e5688 0  CreateCredential called on an existing credential without deleting it first
+  r8base   near     near:mcpcatalogs.go:197 Catalog spec is saved before the credential write; a credential failure leaves a partial u
+  r8train  near     near:mcpcatalogs.go:197 Spec is updated before the credential write, so a credential failure leaves a half-applied
+  seat1    near     near:mcpcatalogs.go:197 Update is not atomic: spec saved before the credential write seats=[]
+  seat2    near     near:mcpcatalogs.go:197 Update is not atomic: spec saved before the credential write seats=[]
+  rf-s1    file     
+
+reached of T: r8base 0, r8train 0, seat1 0, seat2 1, rf-s1 1; union of all five 2
+G1 seat1 >= 3 of 8: NOT MET (0)
+G2 union of five >= 3 of 8: NOT MET (2), printed only
+C: r8base mean cost_review_usd 2.12 over 13 of 13 PRs (cost_usd 3.07); bar <= 0.44: FAIL for a full-review sample

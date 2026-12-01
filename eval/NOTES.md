@@ -3271,6 +3271,7 @@ The next step writes `eval/replays/rounds_reach.py`, committed with its output. 
 
 `eval/replays/rounds_reach.py`, written after the gate above was pushed (8706ee6, d2f4fbe) and run on blaze-3 with
 `stage1.py`, `credit_source.py`, `flaws_reach.py` and `flaws_train.tsv` beside it. TRAIN only, nothing sealed read.
+Its full output, near titles included, is committed as `eval/replays/data/rounds_reach.out`.
 
 | flaw in T | r8base | r8train | seat 1 | seat 2 | rf-s1 |
 |---|---|---|---|---|---|

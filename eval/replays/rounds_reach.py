@@ -64,6 +64,21 @@ def budget_reclass(cell, files, rev, rev0):
     return "budget" if files & (miss(rev) - miss(rev0)) else cell
 
 
+def tag_near(near, rev):
+    """where()'s near notes ('<class>:<file>:<line> <title[:90]>') with ' seats=[..]' appended: the seat set of the
+    review item whose title (cut to 90, as where() cuts it) matches; [] for an item no seat raised (nit pass or another
+    step), '?' when no title matches or several items with different seat sets share the cut title."""
+    by = {}
+    for t in ("findings", "nits", "dropped", "nits_dropped"):
+        for y in rev.get(t) or []:
+            by.setdefault((y.get("title") or "")[:90], []).append(sorted(seats_of(y)))
+    out = []
+    for n in near:
+        sets = by.get(n.split(" ", 1)[1] if " " in n else "", [])
+        out.append(f"{n} seats={sets[0] if sets and all(x == sets[0] for x in sets) else '?'}")
+    return out
+
+
 def load(run):
     """{pr_key: candidates} of a stored run's judge output."""
     return {p["pr_key"]: p["candidate_findings"]
@@ -102,9 +117,7 @@ def main():
                 if name == "seat1":
                     cell = budget_reclass(cell, {g[i]["file"] for i in idx}, rev, review("r8base", k))
                 if name.startswith("seat"):     # where() reads the whole seat-s1 review: tag each near item's seat
-                    by = {(y.get("title") or "")[:90]: sorted(seats_of(y)) for t in ("findings", "nits", "dropped",
-                          "nits_dropped") for y in rev.get(t) or []}
-                    near = [f"{n} seats={by.get(n.split(' ', 1)[1] if ' ' in n else '', '?')}" for n in near]
+                    near = tag_near(near, rev)
                 notes += list(dict.fromkeys(near))
             print(f"  {name:8} {cell:8} {notes[0] if notes else ''}")
             for n in notes[1:]:
