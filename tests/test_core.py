@@ -6174,10 +6174,10 @@ class TestTokenMetering(unittest.TestCase):
         self.assertEqual((t[0]["n_calls"], t[0].get("truncated"), t[0]["label"]), (n, True, "pass 1: a.py"))
         self.assertEqual((t[1]["n_calls"], "truncated" in t[1], "label" in t[1]), (2, False, False))
 
-    def test_tool_trace_keeps_no_path_outside_the_checkout(self):
-        """Every way a path outside the checkout can reach a tool input is cut to a basename or folded to ~: a
-        relative path that climbs out, ~/x, an absolute Glob pattern, a shell command, and a sibling directory
-        sharing the checkout's prefix is not mistaken for the checkout (self-review review112)."""
+    def test_tool_trace_keeps_no_home_or_outside_file_path(self):
+        """A tool's file path outside the checkout is cut to a basename (a relative path that climbs out, ~/x); in free
+        text (a Glob pattern, a shell command) home directories fold to ~ and other absolute paths stay; a sibling
+        directory sharing the checkout's prefix is not mistaken for the checkout (self-review review112, review113)."""
         base = os.path.realpath(tempfile.mkdtemp())
         root = os.path.join(base, "repo")
         os.makedirs(root)
@@ -6190,6 +6190,7 @@ class TestTokenMetering(unittest.TestCase):
             ("Grep", {"pattern": "x", "path": "/Users/bob/notes"}, {"tool": "Grep", "arg": "x", "path": ".../notes"}),
             ("Bash", {"command": f"cat {home}/notes.txt /Users/bob/x"}, {"tool": "Bash", "arg": "cat ~/notes.txt ~/x"}),
             ("Bash", {"command": f"ls {root} {root}/src {root}x"}, {"tool": "Bash", "arg": f"ls . src {root}x"}),
+            ("Bash", {"command": "cat /etc/hosts"}, {"tool": "Bash", "arg": "cat /etc/hosts"}),       # not private
             ("WebFetch", {"url": "file:///home/carol/a"}, {"tool": "WebFetch", "arg": '{"url": "file://~/a"}'}),
         ]
         for name, inp, want in cases:
@@ -6250,6 +6251,45 @@ class TestTokenMetering(unittest.TestCase):
                 cmd, 1, '{"type": "system"}\n', "boom")), mock.patch.dict(os.environ, {"CRUCIBLE_TOOL_TRACE": "1"}):
             with self.assertRaisesRegex(U.Failed, "boom"):
                 U.claude("p", "m", {"type": "object"}, root)
+
+    def test_tool_trace_label_reaches_every_tools_call_site(self):
+        """Each review-path call with tools names what it is about: a pass's files (first seat, second seat, nit and
+        bug sweeps) or the claims a verifier call judges (one, a batch, a nit batch). Removing `label=` from any call
+        site fails here (self-review review113)."""
+        from unittest import mock
+        f = lambda t, ln: {"severity": "medium", "file": "a.py", "line": ln, "title": t, "problem": "p",
+                           "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x",
+                           "id": t}
+        seen = {}
+
+        def fake(prompt, model, schema, cwd, budget=None, *a, **kw):
+            seen.setdefault(kw.get("kind"), []).append(kw.get("label"))
+            props = schema.get("properties", {})
+            if "verdicts" in props:
+                return {"verdicts": []}, 0.0
+            if "nits" in props:
+                return {"nits": []}, 0.0
+            if "findings" in props:
+                return {"summary": "", "findings": []}, 0.0
+            return {"keep": True, "severity": "medium", "method": "read", "actions": "a", "evidence": "e",
+                    "confidence": "high"}, 0.0
+        chs = [{"files": ["a.py", "b.py"], "text": "D1"}]
+        home = tempfile.mkdtemp(prefix="crucible-home-")
+        args = (chs, [], ".", "m", V.SubBudget(U.Budget(5.0), 1.0), "o__r", "a" * 40, "b" * 40, "", ["a.py"], [""])
+        with mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}), mock.patch.object(V, "claude", fake):
+            V.nit_sweep(*args, fresh=True, log=lambda *_: None)
+            V.bug_sweep(*args, fresh=True, log=lambda *_: None)
+            V.second_seat([(chs[0], "", "")], lambda ch, d, s: (ch["text"], ch["text"]), "m", U.Budget(None), ".",
+                          fresh=True, log=lambda *_: None)
+            V.verify_tiered(f("div by zero", 3), "code", ".", U.Budget(None), ["m"], fresh=True)
+            V.verify_batched([(f("div by zero", 3), "c"), (f("leak", 9), "c")], ".", U.Budget(None), "m", fresh=True)
+            V.verify_nits([f("typo", 4), f("name", 5)], ["c", "c"], ".", U.Budget(None), "m", fresh=True)
+        self.assertEqual(seen["nit_sweep"], ["nit sweep: a.py, b.py"])
+        self.assertEqual(seen["bug_sweep"], ["sweep: a.py, b.py"])
+        self.assertEqual(seen["seat2"], ["seat2 pass 1: a.py, b.py"])
+        self.assertEqual(seen["verify"][0], "a.py:3 div by zero")
+        self.assertEqual(seen["verify"][1], "a.py:3 div by zero; a.py:9 leak")
+        self.assertEqual(seen["verify_nits"], ["a.py:4 typo; a.py:5 name"])
 
     def test_review_and_verify_split(self):
         b = U.Budget(None)
@@ -6471,6 +6511,7 @@ class TestTokenMetering(unittest.TestCase):
             def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 review = "findings" in schema["properties"]
                 budget.add(0.01)
+                budget.note_trace(kind, model, [{"tool": "Read", "arg": "src/a.js"}], 1, label)   # as _claude_once does
                 budget.meter({model: {"input": 100 if review else 7, "output": 10, "cache_read": 0, "cache_creation": 0}},
                              kind, bool(tools), 0.01)
                 if review:
@@ -6498,6 +6539,8 @@ class TestTokenMetering(unittest.TestCase):
                 self.assertEqual((kinds["verify_cheap"]["calls"], kinds["verify_cheap"]["no_tools"]), (1, False))
                 self.assertEqual(rev["tokens_review"]["unmetered_calls"] + rev["tokens_verify"]["unmetered_calls"], 0)
                 self.assertIn("tokens (review 110, verify", V.report(rev, {}))
+                self.assertEqual([(t["kind"], t["label"]) for t in rev["tool_trace"]],
+                                 [("review", "pass 1: src/a.js"), ("verify_cheap", "src/a.js:2 f reads past the end")])
                 from crucible import stats as ST
                 self.assertTrue(ST.metered(rev))
                 # a forced re-run of the same commit is served from the cache and overwrites the review that paid:

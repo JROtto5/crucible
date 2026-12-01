@@ -516,7 +516,8 @@ def nit_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rul
             if budget.exhausted():
                 break
             try:
-                out, _ = claude(prompt, model, SWEEP_SCHEMA, repo, budget, effort="medium", kind="nit_sweep")
+                out, _ = claude(prompt, model, SWEEP_SCHEMA, repo, budget, effort="medium", kind="nit_sweep",
+                                label="nit sweep: " + ", ".join(ch["files"]))
                 cache_put(key, out)
             except Failed as e:
                 failed += 1

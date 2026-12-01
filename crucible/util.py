@@ -298,7 +298,7 @@ class Budget:
         if t["n_calls"] > len(calls):
             t["truncated"] = True
         if label:
-            t["label"] = str(label)[:TRACE_ARG_CHARS]
+            t["label"] = str(label)[:TRACE_LABEL_CHARS]
         if timed_out:
             t["timed_out"] = True
         with self.lock:
@@ -446,7 +446,8 @@ def claude(prompt, model, schema, cwd, budget=None, tools=TOOLS_READ, effort="hi
         return _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind, label)
 
 
-TRACE_MAX_CALLS, TRACE_ARG_CHARS = 150, 200
+# a label names every claim of a batched verify call (up to VERIFY_BATCH/NIT_BATCH of them), so it gets more room
+TRACE_MAX_CALLS, TRACE_ARG_CHARS, TRACE_LABEL_CHARS = 150, 200, 2000
 
 
 def tool_trace_on():
@@ -474,8 +475,8 @@ def _scrub(text, cwd):
 
 
 def _short_path(p, cwd):
-    """A path as the trace keeps it: relative to the checkout, or `.../name` anywhere outside it, absolute, relative
-    (`../../x`) or `~/x` (no home paths in review.json)."""
+    """A Read/Grep/Glob path as the trace keeps it: relative to the checkout, or `.../name` anywhere outside it,
+    absolute, relative (`../../x`) or `~/x`. Free text (patterns, shell commands) goes through _scrub instead."""
     p = os.path.expanduser(str(p))
     if not cwd:
         return _scrub(p, None) if not os.path.isabs(p) else ".../" + os.path.basename(p.rstrip("/\\"))
