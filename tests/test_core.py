@@ -11492,12 +11492,76 @@ class TestAssumeCheck(unittest.TestCase):
         got, facts, text = m.resolve(root, files, items)
         on = lambda i: {p for (p, _), w in got.items() if i in w}
         self.assertIn(("lib/store.go", 4), {k for k, w in got.items() if 0 in w})     # callee body
-        self.assertEqual(len(on(1)), 3)                                                # 3 peer files of 5
+        self.assertEqual(on(1), {"cmd/p0.go", "cmd/p1.go", "cmd/p2.go"})              # 3 peer files of 5, path order
         self.assertEqual(sum(1 for w in got.values() if 1 in w), 3 * 18)               # one site per file, 15+1+2
         self.assertEqual(on(2), {"src/routes/company/dashboard/p0.ts", "src/routes/company/dashboard/p1.ts"})  # 5 sites
         self.assertEqual(facts, {3: "bin/gone.js"})                                    # an existing path is no fact
-        self.assertEqual(len(on(4)), 3)                                                # route: 3 files of 4
+        self.assertEqual(on(4), {f"src/routes/company/dashboard/p{i}.ts" for i in range(3)})  # route: 3 of 4
         self.assertIn("src/parent.ts", on(5))                                          # type: one hop to the base
+        # same directory as a changed file first: a change in cmd/p3.go puts its directory's peers ahead of lib/
+        self.assertEqual(m.ordered(["a/x.go", "cmd/p4.go", "b/y.go"], ["cmd/p3.go"]), ["cmd/p4.go", "a/x.go", "b/y.go"])
+
+    def test_hits_bar_and_ao(self):
+        m = self._mod()
+        text = {"f.cs": ["a", "b", "c"]}
+        got = {("f.cs", 2): {0, 4}, ("f.cs", 3): {1}}
+        self.assertEqual(m.hits(lambda p: p == "f.cs", lambda n, t: n == 2, got, {}, text), {0, 4})
+        self.assertEqual(m.hits(None, None, got, {2: "x/packages/agent-orchestrator/bin/ao.js", 3: "bin/other.js"},
+                                text), {2})
+        rows = [({1}, 10, None), ({2}, 1500, None), ({3}, 1501, None), (set(), 5, None), (set(), 0, None), ({1}, 1, None)]
+        self.assertEqual(m.bar(rows)[0::2], (3, "MET"))                 # 1501 lines doesn't count
+        self.assertEqual(m.bar(rows[:2] + rows[3:5])[0::2], (2, "NOT MET"))
+        n, bad, verdict = m.bar(rows[:5] + [(set(), 0, "timed out")])
+        self.assertEqual((n, bad), (2, 1))
+        self.assertTrue(verdict.startswith("INCOMPLETE"))               # a failed call is not "not reached"
+
+    def test_score_refuses_a_sealed_gate_key_first(self):
+        m = self._mod()
+        rb = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, rb, ignore_errors=True)
+        for name, keys in (("heldout50", []), ("final84", [m.A.GATE[3][0]])):
+            os.makedirs(os.path.join(rb, "corpus", name))
+            with open(os.path.join(rb, "corpus", name, "SEAL.json"), "w") as fh:
+                json.dump({"keys": keys}, fh)
+        with unittest.mock.patch.dict(os.environ, {"RB": rb}), unittest.mock.patch.object(m, "OUT", os.path.join(rb, "missing.json")):
+            with self.assertRaises(SystemExit) as cm:
+                m.score("r8train")                    # no manifest and no data file: refused before reading either
+        self.assertIn("is sealed", str(cm.exception))
+
+    def test_ask_keeps_stored_writes_each_call_and_counts_failures(self):
+        import contextlib, io
+        m = self._mod()
+        from crucible import util
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        for k, *_ in m.A.GATE:
+            os.makedirs(os.path.join(d, k))
+            with open(os.path.join(d, k, "pr.json"), "w") as fh:
+                json.dump({"title": "t", "body": "b"}, fh)
+            with open(os.path.join(d, k, "diff.patch"), "w") as fh:
+                fh.write("diff")
+        out = os.path.join(d, "out.json")
+        first = m.A.GATE[0][0]
+        with open(out, "w") as fh:
+            json.dump({"model": "x", "effort": "medium", "prs": {first: {"flaw": "f", "cut_chars": 0, "cost_usd": 0.1,
+                                                                          "error": None, "assumptions": [{}]}}}, fh)
+        calls, seen = [], []
+        def fake(prompt, model, schema, cwd, budget, **kw):
+            calls.append(1)
+            seen.append(len(json.load(open(out))["prs"]))            # the file grows call by call
+            if len(calls) == 2:
+                raise util.Failed("model call timed out after 900s")
+            budget.add(0.2)
+            return {"assumptions": [{"target": "x", "kind": "callee", "why": "w"}]}, 0.2
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
+                contextlib.redirect_stdout(io.StringIO()) as so:
+            m.ask(d)
+        rec = json.load(open(out))["prs"]
+        self.assertEqual(len(calls), 5)                               # the stored error-free PR is not asked again
+        self.assertEqual(seen, [1, 2, 3, 4, 5])
+        self.assertEqual(rec[first]["assumptions"], [{}])
+        self.assertEqual(sum(1 for r in rec.values() if r["error"]), 1)
+        self.assertIn("this run $1.30", so.getvalue())                # 4 x 0.20 + the failed call at 0.50
 
 
 class TestTraceFiles(unittest.TestCase):

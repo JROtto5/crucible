@@ -7,6 +7,7 @@ ask (paid, <= $3, run where the `claude` CLI is): for each gate PR, one tool-les
 <pr_dir>/<key>/, as stored in .try-agent-r8train/pr/), the diff cut at 120k chars; the fixed prompt below asks for up
 to 25 outside assumptions `{target, kind, why}`. Writes eval/replays/data/assume_check_r8train.json.
 
+ask keeps PRs already stored without an error (--force asks again) and rewrites the file after each call.
 score ($0, on the box with the ReviewBench checkout): resolves each (kind, target) with capped resolvers at the PR
 head: callee and type -> R-def (the first 3 definitions, same directory first, 30 lines each; a type head's bases one
 hop, again the first 3 each); peers -> R-peer (3 sites in distinct files, 15 before / 2 after); readers -> R-readers
@@ -49,10 +50,19 @@ def build_input(pr, diff):
             f"Unified diff:\n{diff[:CUT]}"), cut
 
 
-def ask(pr_dir):
+def ask(pr_dir, force=False):
+    """A PR already in OUT without an error is kept (no re-spend) unless force; OUT is rewritten after every call, so
+    an interrupt loses at most the call in flight. A failed call counts as PER_CALL toward the cap: its cost is unknown
+    (review120)."""
     from crucible.util import MODELS, Budget, Failed, claude
-    model, spent, out = MODELS["opus"], 0.0, {"model": MODELS["opus"], "effort": "medium", "prs": {}}
+    model, spent = MODELS["opus"], 0.0
+    out = {"model": model, "effort": "medium", "prs": {}}
+    if os.path.exists(OUT) and not force:
+        out = json.load(open(OUT))
     for k, flaw, _, _ in A.GATE:
+        if k in out["prs"] and not out["prs"][k].get("error"):
+            print(f"{flaw:26} kept from {os.path.basename(OUT)}")
+            continue
         if spent + PER_CALL > TOTAL:
             sys.exit(f"stopped: ${spent:.2f} spent, the next call could pass the ${TOTAL:.2f} cap")
         pr = json.load(open(os.path.join(pr_dir, k, "pr.json")))
@@ -66,14 +76,15 @@ def ask(pr_dir):
             res, err = None, str(e)[:300]
         finally:
             shutil.rmtree(cwd, ignore_errors=True)
-        spent += b.spent
+        spent += b.spent if not err else max(b.spent, PER_CALL)
         out["prs"][k] = {"flaw": flaw, "cut_chars": cut, "cost_usd": round(b.spent, 4), "error": err,
                          "assumptions": (res or {}).get("assumptions", [])}
         print(f"{flaw:26} {len(out['prs'][k]['assumptions']):3} assumptions  cut {cut:7}  ${b.spent:.2f}"
               + (f"  ERROR {err}" if err else ""), flush=True)
-    out["total_usd"] = round(spent, 4)
-    json.dump(out, open(OUT, "w"), indent=1)
-    print(f"total ${spent:.2f} -> {OUT}")
+        out["total_usd"] = round(sum(r.get("cost_usd", 0) for r in out["prs"].values()), 4)
+        json.dump(out, open(OUT, "w"), indent=1)
+    print(f"this run ${spent:.2f} (failed calls counted at ${PER_CALL:.2f}); stored total "
+          f"${out.get('total_usd', 0):.2f} -> {OUT}")
 
 
 def norm(target, kind):
@@ -167,23 +178,47 @@ def resolve(root, files, items):
     return got, facts, text
 
 
+def hits(path_ok, line_ok, got, facts, text):
+    """-> item indexes that reach one locus (AO, path_ok None: a missing path ending in bin/ao.js)."""
+    if path_ok is None:
+        return {i for i, q in facts.items() if q.endswith("bin/ao.js") or q == A.AO_PATH}
+    out = set()
+    for (p, no), w in got.items():
+        if path_ok(p) and line_ok(no, text[p][no - 1]):
+            out |= w
+    return out
+
+
+def bar(rows):
+    """rows: [(hit set, attached lines, error)] -> (reached count, errored count, verdict text)."""
+    n = sum(1 for h, lines, err in rows if not err and h and lines <= LINE_BAR)
+    bad = sum(1 for _, _, err in rows if err)
+    if bad:
+        return n, bad, f"INCOMPLETE: {bad} call(s) failed, re-run ask (no verdict on a partial set)"
+    return n, 0, "MET" if n >= FLAW_BAR else "NOT MET"
+
+
 def score(run):
     B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
     work = f"{B}/.try-agent-{run}"
     sealed = set()
     for name in ("heldout50", "final84"):
         sealed |= set(json.load(open(f"{B}/corpus/{name}/SEAL.json"))["keys"])
+    for k, *_ in A.GATE:                                      # before anything is read or cloned
+        if k in sealed:
+            sys.exit(f"refused: {k} is sealed")
     man = {f"{m['nwo'].replace('/', '_')}_{m['pr_number']}-{m['head'][:8]}": m
            for m in json.load(open(f"{B}/corpus/manifest.json"))}
     data = json.load(open(OUT))
     print(f"model {data['model']} effort {data['effort']}, ${data.get('total_usd', 0):.2f} for the calls")
-    n = 0
+    rows = []
     for k, flaw, path_ok, line_ok in A.GATE:
-        if k in sealed:
-            sys.exit(f"refused: {k} is sealed")
         rec = data["prs"].get(k)
         if not rec:
             print(f"  {flaw:26} absent"); continue
+        if rec.get("error"):
+            print(f"  {flaw:26} ERROR {rec['error'][:120]}")
+            rows.append((set(), 0, rec["error"])); continue
         items, m = rec["assumptions"], man[k]
         diff = open(f"{work}/pr/{k}/diff.patch", errors="replace").read()
         files = S.D.parse(diff)
@@ -195,16 +230,9 @@ def score(run):
             got, facts, text = resolve(tmp, files, items)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
-        if path_ok is None:
-            hit = {i for i, q in facts.items() if q.endswith("bin/ao.js") or q == A.AO_PATH}
-        else:
-            hit = set()
-            for (p, no), w in got.items():
-                if path_ok(p) and line_ok(no, text[p][no - 1]):
-                    hit |= w
-        lines = len(got)
+        hit, lines = hits(path_ok, line_ok, got, facts, text), len(got)
+        rows.append((hit, lines, None))
         ok = bool(hit) and lines <= LINE_BAR
-        n += ok
         off = sum(1 for it in items if norm(it["target"], it["kind"]) and norm(it["target"], it["kind"]) not in diff)
         kinds = {kk: sum(1 for it in items if it["kind"] == kk) for kk in KINDS}
         print(f"  {flaw:26} {'REACHED' if ok else 'reached, > bar lines' if hit else '-':20} "
@@ -214,13 +242,14 @@ def score(run):
             it = items[i]
             print(f"      #{i + 1} {it['kind']:8} {it['target'][:70]!r}"
                   f"{'' if norm(it['target'], it['kind']) in diff else ' (not in diff)'}")
-    print(f"bar: {n} of 6 reached within {LINE_BAR} lines (bar >= {FLAW_BAR}): {'MET' if n >= FLAW_BAR else 'NOT MET'}")
+    n, _, verdict = bar(rows)
+    print(f"bar: {n} of 6 reached within {LINE_BAR} lines (bar >= {FLAW_BAR}): {verdict}")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    if a[:1] == ["ask"] and len(a) == 2:
-        ask(a[1])
+    if a[:1] == ["ask"] and len([x for x in a if not x.startswith("--")]) == 2:
+        ask([x for x in a if not x.startswith("--")][1], "--force" in a)
     elif a[:1] == ["score"]:
         score(a[1] if len(a) > 1 else "r8train")
     else:
