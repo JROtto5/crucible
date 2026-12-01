@@ -3114,7 +3114,9 @@ whose kept findings sit at the flaw's line with another claim**: nestjs-yalc #0,
 run), katana, ia-dev-environment #28, hm-cupano #0 (some runs). The verifier costs 1 cell of 15, as 11-28 said: a
 verifier lever has nothing to restore here.
 
-**What this points at.** Context levers are closed for these flaws (above). Most remaining misses are attention: the
+**What this points at.** Context levers are closed for these flaws (above) as measured: the assume_check ran
+tool-less at effort medium (see the correction below), so the closure holds for that setup, not for the first
+pass's own. The site-revisit check below runs in the first pass's setup, so it also tests that limit. Most remaining misses are attention: the
 reviewer looked at the right lines, wrote the first defect it saw there, and moved on. Recall-first's "two flaws at
 one line count as two" was meant to fix this and didn't. rf-s1 still holds another claim at the line for nestjs,
 dotnet #0, katana and ia-dev (table above, and 08a49ca). That is this lever's main falsifier on record.
@@ -3141,8 +3143,7 @@ pass has spent its attention, and it can only add claims.
   `claude()`'s default effort **high**, and `util.TOOLS_READ` (Read, Grep, Glob, `git diff/log/show/grep/blame`, `ls`),
   on a PR-head checkout; $1.50 per call, **$9 total cap**. *Correction to the assume_check entry above:* its
   registration called `--effort medium` "the first pass's effort", but the first pass runs at `high`. The check ran
-  at medium, as registered. Its result stands as measured, and it may understate what the first pass's own effort
-  names. $1.50, not assume_check's $0.50: those calls were tool-less ($0.12–0.37 each), and this one
+  at medium, as registered. Its result stands as measured. At the first pass's effort it might reach more of the 6. $1.50, not assume_check's $0.50: those calls were tool-less ($0.12–0.37 each), and this one
   takes read-tool turns on a checkout. The ledger is assume_check.py's: it counts every charged call and only grows,
   a failed call costs at least $1.50, and a call starts only if the ledger plus $1.50 stays within $9. So a failed
   call is retried only while that holds. A PR whose call still has no answer is scored as **not raised**, never
