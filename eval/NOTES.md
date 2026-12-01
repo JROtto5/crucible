@@ -2924,3 +2924,29 @@ added to the mentions note. Before any of these: **stored runs don't record whic
 "looked and dismissed" can't be told apart. Next shift: save the reviewer's read/grep calls in review.json ($0, no
 prompt change), then run lever (1) as an upper-bound replay with its gate pre-registered first.
 
+
+### 2026-11-30 · the reviewer's reads and greps are now recorded (`tool_trace`), the precondition for splitting "never looked" from "looked and dismissed" ($0 plus self-review)
+
+Built (main 38a36d4..c5fde18): every model call with tools runs with `--output-format stream-json --verbose`, and
+review.json's `tool_trace` keeps, per call, its kind, model, label (a pass's files or the claims a verifier call
+judged), `n_calls` and up to 150 `{tool, arg[, lines|path]}` entries. File contents are never kept. Tool-less calls are
+unchanged; `CRUCIBLE_TOOL_TRACE=0` restores plain json. The stream's final `result` event carries the same fields as
+`--output-format json` (checked on Claude Code 2.1.325 with one Haiku call, $0.005), so cost and structured output
+read as before.
+
+First live use (this shift's own self-reviews, all calls fresh): review114 traced 12 calls with 133 tool calls (24 KB
+of a 63 KB review.json), review115 5 calls with 35 tool calls (6 KB of 36 KB). None hit the 150 cap. The only
+`/home/` string in either trace is a probe string the reviewer wrote itself (`/mnt/home/u/...`), not a path on this
+machine.
+
+**What it can and can't answer.** For a future paid run it tells, per first-pass call, whether the evidence file of a
+missed flaw was opened (and which lines) or grepped for. That splits the 3 right-line-other-claim flaws (nestjs-yalc #0,
+dotnet/android #0, obot #0, 08a49ca table) into "never looked", which calls for a context lever, and "looked and
+dismissed", which calls for a prompt or verifier lever. Stored runs (r7, r8base, r8train, seat-s1, rf-s1) have no
+trace and can't be backfilled. The arm images (`crucible-rb:r9seat`, `r9rf`, `r9mn`) predate it and need a rebuild
+from main before any run is meant to carry it. No ReviewBench spend is planned for it: it rides along with the next
+paid run that happens for another reason, on the 3 PRs at the earliest.
+
+Next shift: the assumption-anchor upper-bound replay (docs/research/2026-12-out-of-diff-evidence.md, entry 4), with
+its anchor kinds, resolvers, loci (the 08a49ca/b366890 ones) and the ≥ 3-of-6 gate pre-registered here before the
+script exists. If even that bound reaches < 3, no context lever can reach these flaws.
