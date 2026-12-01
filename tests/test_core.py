@@ -11446,6 +11446,60 @@ class TestAnchorsTrain(unittest.TestCase):
             self.assertTrue(m.reach([], {}, ["packages/agent-orchestrator/bin/ao.js"], {}, None, None))
 
 
+class TestAssumeCheck(unittest.TestCase):
+    """eval/replays/assume_check.py (the paid assumption check, pre-registered in eval/NOTES 2026-12-01): the fixed
+    prompt, the cut, target normalising and the capped resolvers on a small repo. No model call."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_assume", os.path.join(d, "assume_check.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_prompt_cut_and_norm(self):
+        m = self._mod()
+        text, cut = m.build_input({"title": "T", "body": None}, "x" * (m.CUT + 7))
+        self.assertEqual(cut, 7)
+        self.assertTrue(text.startswith(m.PROMPT) and "PR title: T" in text)
+        self.assertEqual(m.SCHEMA["properties"]["assumptions"]["maxItems"], 25)
+        self.assertEqual(m.norm("`svc.ProcessDesigner(asm)`", "callee"), "ProcessDesigner")
+        self.assertEqual(m.norm("Foo::Bar", "peers"), "Bar")
+        self.assertEqual(m.norm("new Thing<T>()", "type"), "Thing")
+        self.assertEqual(m.norm("'COMP-001'", "readers"), "COMP-001")
+
+    def test_capped_resolvers_on_a_repo(self):
+        m = self._mod()
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        def w(p, t):
+            os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
+            with open(os.path.join(root, p), "w") as fh:
+                fh.write(t)
+        w("lib/store.go", "package lib\n\nfunc Save(x int) bool {\n\treturn x != 0\n}\n")
+        for i in range(5):                                       # 5 peer files: only the first 3 are attached
+            w(f"cmd/p{i}.go", "package cmd\n" + "\n" * 20 + f"// peer {i}\nSave(k)\nSave(k)\n")
+        for i in range(4):
+            w(f"src/routes/company/dashboard/p{i}.ts", "if (id === 'COMP-001') {}\n" * 3)
+        w("src/ent.ts", "export class Child extends Parent {}\n")
+        w("src/parent.ts", "export class Parent {\n  guid: string;\n}\n")
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run(["git", "-C", root, "add", "-A"], check=True)
+        files = [{"path": "src/new.ts", "hunks": [{"lines": [("+", "Save(n)", None, 1)]}]}]
+        items = [{"kind": "callee", "target": "Save()"}, {"kind": "peers", "target": "lib.Save"},
+                 {"kind": "readers", "target": "COMP-001"}, {"kind": "path", "target": "bin/gone.js"},
+                 {"kind": "path", "target": "/company/dashboard?id=${x}"}, {"kind": "type", "target": "Child"},
+                 {"kind": "path", "target": "lib/store.go"}]
+        got, facts, text = m.resolve(root, files, items)
+        on = lambda i: {p for (p, _), w in got.items() if i in w}
+        self.assertIn(("lib/store.go", 4), {k for k, w in got.items() if 0 in w})     # callee body
+        self.assertEqual(len(on(1)), 3)                                                # 3 peer files of 5
+        self.assertEqual(sum(1 for w in got.values() if 1 in w), 3 * 18)               # one site per file, 15+1+2
+        self.assertEqual(on(2), {"src/routes/company/dashboard/p0.ts", "src/routes/company/dashboard/p1.ts"})  # 5 sites
+        self.assertEqual(facts, {3: "bin/gone.js"})                                    # an existing path is no fact
+        self.assertEqual(len(on(4)), 3)                                                # route: 3 files of 4
+        self.assertIn("src/parent.ts", on(5))                                          # type: one hop to the base
+
+
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
     Bash args below are shapes recorded in real tool_traces (11-30/12-01 reviews), paths shortened."""
