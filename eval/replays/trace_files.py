@@ -323,7 +323,9 @@ def _segment(seg, cwd, piped, inputs=()):
 
 def _is_rev(a):
     """A whole operand naming a revision (HEAD~2, a hash, origin/main) or a range (main..topic, A...B). A path with
-    `..` in it (`src/../lib`, `../x`) is not a range: a side is empty, starts with `.`, or meets the `..` at a `/`."""
+    `..` in it (`src/../lib`, `../x`) is not a range: a side is empty, starts with `.`, or meets the `..` at a `/`.
+    Known gap: a bare local branch or tag (`git grep PAT main src`, no `--`) reads as a path. git decides that by what
+    exists, and the trace has no file system, so only `--` makes such a call exact."""
     if REV.match(a):
         return True
     parts = re.split(r"\.\.\.?", a, maxsplit=1)
@@ -348,6 +350,7 @@ def _grep(cmd, args, cwd, piped, git=False):
         pre, pre_explicit = _operands(family, args[:k] if k is not None else args)
         pre = pre if pre_explicit else pre[1:]
         paths = args[k + 1:] if k is not None else [a for a in pre if not _is_rev(a)]
+        paths = [a.split(":", 1)[1] or "." if ":" in a and not a.startswith(":") else a for a in paths]   # HEAD:lib
     recursive = git or cmd in ("rg", "ag") or any(
         a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a) for a in args) or "--recursive" in args
     if not paths:
