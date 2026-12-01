@@ -3195,8 +3195,9 @@ new claims, 0 repeat a settled one by the proxy. None was judged for truth: no c
 **Read.** Where the flaw's site was among the 12, the revisit found it 2 times of 4 (nestjs, katana). It missed dotnet #0
 (19 tool calls, 0 claims) and obot. hm-cupano's and ia-dev's flaw spans fell outside the 12 sites. The cap was fixed
 before the run, and the registration says this is no reason to re-run. The revisit did not repeat settled claims and it
-did open outside code: every claim cites a file or line beyond its site. So the prompt does what it asks. It just
-lands on other defects at those sites. Overlap with assume_check (fb364ec, 2 of 6: dotnet #0, nestjs): nestjs is
+opened outside code: 6 of 14 claims cite another file or line (a regex count), and the rest name outside functions
+or config such as `.bazelrc` or `readMCPCatalog`. So the prompt does what it asks. It just lands on other defects at
+those sites. Overlap with assume_check (fb364ec, 2 of 6: dotnet #0, nestjs): nestjs is
 reached by both, katana only here, and dotnet #0 only there. These are different levers, so their union (3) is not a
 pass for either.
 
