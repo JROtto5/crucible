@@ -3057,3 +3057,36 @@ Written before any prompt is sent. The model sees only what the first pass sees,
   registered first. Not met → lexical-context levers are closed for these flaws, and the work turns to attention
   (the 3 right-line-other-claim flaws, read through `tool_trace` and `eval/replays/trace_files.py` on the next paid
   run).
+
+### 2026-12-01 · the assumption check, run: 2 of 6 reached, bar NOT met; lexical-context levers closed for these flaws ($1.18)
+
+`eval/replays/assume_check.py` (e01d6b1, committed before any call): `ask` on the desktop (Opus 5.5, `--effort
+medium`, tool-less, $0.50 per call), `score` at $0 on blaze-3, as pre-registered above. Calls $0.12–$0.37, **$1.18 total**.
+One departure from the registration's expectation, not its rule: nestjs-yalc was also cut (7,532 chars of 127,548);
+mississippi lost 739,201 of 859,211.
+
+| flaw | result | items | attached lines | reaching item |
+|---|---|---|---|---|
+| dotnet/android #0 | **reached** | 20 | 396 | #1, callee `FixLegacyResourceDesignerStep.ProcessAssemblyDesigner` |
+| obot #0 (tuned) | – | 25 | 338 | – |
+| nestjs-yalc #0 | **reached** | 25 | 417 | #9, callee `EntityWithTimestamps` (and #15, type `OmniExternalRefEntity`) |
+| AO [4, 17] | – | 23 | 273 | – |
+| entebus #32 | – | 24 | 191 | – |
+| mississippi #20 (strict) | – | 25 | 406 | – |
+
+**Bar: 2 of 6 reached within 1,500 lines (bar ≥ 3): NOT MET.** Every PR stayed under 420 lines, so the cap was never
+what failed. One target of 142 was not in the diff (nestjs, not a reaching one).
+
+Printed after scoring, not counted (a regex over the stored answers): obot's list names `CreateCredential` as a
+*callee* (#3), never as *peers*, so the delete-then-recreate peer is never fetched; mississippi names
+`SagaStepRecoveryPolicy.ManualOnly` as a *type* (#12), an enum member R-def can't resolve, with 86% of its diff cut;
+AO names no `bin/` or `ao.js` path; entebus names `dashboardLink` as *readers* (#15) but no route.
+
+**Reading.** The registered consequence holds: lexical-context levers are closed for these 6 flaws. Asked for the
+change's outside assumptions, the model picks the right anchor where the fact is a callee or a type it already calls
+(dotnet, nestjs: 2 of the 3 right-line-other-claim flaws), and misses where the fact lives with peers, readers or the
+tree. The two reaches don't open a subset arm on their own: the bar was 3 and the obot near-miss rests on the kind
+label, which would be a post-hoc rescore. Next, per the registration: attention, the 3 right-line-other-claim flaws
+(nestjs, dotnet, obot), read through `tool_trace` and `eval/replays/trace_files.py` on the next paid run. Since this
+check shows the model can name the dotnet and nestjs callee/type when asked, that work starts with whether the first
+pass's tool trace opened them.

@@ -1,0 +1,765 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "prs": {
+  "dotnet_android_11084-ac02d09a": {
+   "flaw": "dotnet #0",
+   "cut_chars": 0,
+   "cost_usd": 0.1207,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "FixLegacyResourceDesignerStep.ProcessAssemblyDesigner",
+     "kind": "callee",
+     "why": "Assumed to return true only when it changed the assembly, and to rewrite ldsfld designer field loads into calls to the designer assembly's property getters in place on the AssemblyDefinition. It also has to work without ILLink's LinkContext, since it is driven by an MSBuildLinkContext."
+    },
+    {
+     "target": "FixLegacyResourceDesignerStep.Initialize",
+     "kind": "callee",
+     "why": "Assumed to need only an MSBuildLinkContext built from a DirectoryAssemblyResolver plus Log, and to be able to locate and load the _Microsoft.Android.Resource.Designer assembly through that resolver. The resolver's search dirs come only from the input assemblies' directories."
+    },
+    {
+     "target": "_PreTrimmingAssembly",
+     "kind": "peers",
+     "why": "The designer assembly ($(_GenerateResourceDesignerAssemblyOutput)) has to be in ResolvedFileToPublish with PostprocessAssembly=true so that its directory reaches the resolver's SearchDirectories. If it isn't there, the step can't resolve the designer types."
+    },
+    {
+     "target": "_ComputeAssembliesToPostprocessOnPublish",
+     "kind": "callee",
+     "why": "Assumed to set PostprocessAssembly=true on the library assemblies that need fixing, and to have run before the ItemGroup filter. Otherwise _PreTrimmingAssembly ends up empty and nothing gets rewritten."
+    },
+    {
+     "target": "ComputeResolvedFilesToPublishList",
+     "kind": "peers",
+     "why": "All three new targets hook AfterTargets=ComputeResolvedFilesToPublishList, and the swap has to finish before ILLink (PrepareForILLink/_RunILLink) reads ResolvedFileToPublish. The ordering relative to _AddResourceDesignerToPublishFiles, which also runs after this target, has to be right too."
+    },
+    {
+     "target": "ResolvedFileToPublish",
+     "kind": "readers",
+     "why": "ILLink, R2R and the later Android targets are expected to read the swapped prelink/ item paths, keep the metadata they need (RelativePath, PostprocessAssembly, IsTrimmable, etc.), and not depend on the original ItemSpec path."
+    },
+    {
+     "target": "Exists('$(IntermediateOutputPath)prelink/%(Filename)%(Extension)')",
+     "kind": "path",
+     "why": "The swap is decided by whether a file with the same name exists in prelink/. It assumes that directory holds only current outputs: stale files left by earlier builds, or two publish items that share a filename (for example, different RIDs or culture dirs), would get swapped wrongly."
+    },
+    {
+     "target": "_PreTrimmingSwappableItem->'$(IntermediateOutputPath)prelink/%(Filename)%(Extension)'",
+     "kind": "readers",
+     "why": "The transform keeps the original item metadata, so DestinationSubPath and RelativePath still point at the right publish location. It assumes no consumer uses OriginalItemSpec or the item path to decide where the output goes."
+    },
+    {
+     "target": "_AndroidStampDirectory",
+     "kind": "path",
+     "why": "The stamp-based Inputs/Outputs incremental check assumes the prelink outputs are still there whenever the stamp is up to date. If prelink/ is cleaned but the stamp is not, no rewritten assemblies get produced."
+    },
+    {
+     "target": "MonoAndroidHelper.IsFrameworkAssembly",
+     "kind": "callee",
+     "why": "Assumed to correctly pick out the framework/BCL assemblies to skip, based on the ITaskItem metadata of the publish items, and to match the filtering that the old ProcessAssembly path did."
+    },
+    {
+     "target": "TargetName",
+     "kind": "peers",
+     "why": "Assumes the main app assembly's filename matches $(TargetName), so it is skipped the same way as in FixLegacyResourceDesignerStep.ProcessAssembly."
+    },
+    {
+     "target": "DirectoryAssemblyResolver.GetAssembly",
+     "kind": "callee",
+     "why": "Assumed to load the assembly read-only (or from memory) so that writing to a different path with assembly.Write works, and to load symbols because loadDebugSymbols is true. HasSymbols then drives WriteSymbols."
+    },
+    {
+     "target": "_AndroidRunNativeCompile",
+     "kind": "peers",
+     "why": "Under NativeAOT, ILLink/ILC runs through NativeCompile, which reads ResolvedFileToPublish. The swap therefore has to run before it, and the PublishTrimmed condition has to be true for NativeAOT. The NativeAOT targets also have to see the targets defined in TypeMap.LlvmIr.targets."
+    },
+    {
+     "target": "PreTrimmingFixLegacyDesigner",
+     "kind": "path",
+     "why": "The UsingTask and the new targets live only in Microsoft.Android.Sdk.TypeMap.LlvmIr.targets. This assumes that file is imported for every typemap/runtime configuration (CoreCLR, MonoVM, NativeAOT) that publishes with trimming."
+    },
+    {
+     "target": "PostTrimmingPipeline",
+     "kind": "peers",
+     "why": "Removing UseDesignerAssembly and the fix step assumes no other target or test still passes UseDesignerAssembly, which would be an unknown-parameter MSBuild error, and that every designer fix-up now happens before trimming."
+    },
+    {
+     "target": "MSBuildLinkContext",
+     "kind": "type",
+     "why": "Assumed to work as a stand-alone context, with no disposal requirement, wrapping the resolver and Log. Here it is never disposed, while the resolver is disposed by the using statement."
+    },
+    {
+     "target": "_AddResourceDesignerToPublishFiles",
+     "kind": "peers",
+     "why": "Dropping the TrimmerRootDescriptor assumes that ILLink marking from the rewritten property-getter calls keeps every designer member that is used, including any accessed by reflection or by assemblies that aren't processed, such as framework assemblies or ones without PostprocessAssembly. It also assumes the netstandard reference rewrite still happens."
+    },
+    {
+     "target": "PostprocessAssembly",
+     "kind": "type",
+     "why": "The filter compares the value to the string 'true' case-sensitively. This assumes producers set it in exactly that lowercase form."
+    },
+    {
+     "target": "AndroidUseDesignerAssembly",
+     "kind": "peers",
+     "why": "The new targets compare it to 'True' with ==, which MSBuild compares case-insensitively. This assumes the property is set to a boolean string that matches either way."
+    },
+    {
+     "target": "Deterministic",
+     "kind": "peers",
+     "why": "Writing with DeterministicMvid assumes downstream builds that rely on reproducible output tolerate prelink copies whose MVIDs differ from the originals."
+    }
+   ]
+  },
+  "obot-platform_obot_6351-343e5688": {
+   "flaw": "obot #0 (tuned)",
+   "cut_chars": 0,
+   "cost_usd": 0.1575,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "gptscript.ErrNotFound{}",
+     "kind": "type",
+     "why": "Assumes RevealCredential/DeleteCredential return ErrNotFound as a value type (not *ErrNotFound) so errors.As(err, &gptscript.ErrNotFound{}) matches. credentials.go switches from a pointer to a value, which only works if the library returns non-pointer errors."
+    },
+    {
+     "target": "RevealCredential",
+     "kind": "callee",
+     "why": "Assumes it returns a zero Credential with a nil Env on not-found, so existingCred.Env[u] and len(existingCred.Env) are safe. Also assumes the context slice []string{catalog.Name} plus the tool name uniquely identifies the per-catalog credential."
+    },
+    {
+     "target": "CreateCredential",
+     "kind": "callee",
+     "why": "Assumes creating a credential with the same Context and ToolName overwrites the existing one (upsert) rather than failing with an already-exists error."
+    },
+    {
+     "target": "Env",
+     "kind": "type",
+     "why": "Assumes the credential store's Env map can use arbitrary URLs (containing ':', '/', '.') as keys and get them back unchanged. Normally these keys are env-var names. The PR body says keys are a URL hash, but the code uses raw URLs."
+    },
+    {
+     "target": "convertMCPCatalog",
+     "kind": "peers",
+     "why": "The signature changed to take tokenEnv. Every other caller outside the diff (for example Create, or other handlers that convert catalogs) must be updated, or they will fail to compile or drop the masked credentials."
+    },
+    {
+     "target": "revealCatalogTokens",
+     "kind": "callee",
+     "why": "List and Get now hit the credential store once per catalog, and any store error fails the whole request. This assumes the GPTClient is reachable and fast for every read."
+    },
+    {
+     "target": "mcpcataloghandler",
+     "kind": "path",
+     "why": "The API handlers package now imports the controller handlers package pkg/controller/handlers/mcpcatalog. This assumes no import cycle (that package must not import pkg/api/handlers)."
+    },
+    {
+     "target": "catalog.Name",
+     "kind": "peers",
+     "why": "Assumes the catalog name alone is a unique credential context and doesn't collide with other credentials that use the same context string (for example namespace-based contexts in DeleteCredential)."
+    },
+    {
+     "target": "SourceURLs",
+     "kind": "readers",
+     "why": "Update now rewrites scheme-less URLs to https://. This assumes the controller's readMCPCatalog, isGitRepoURL, and the credential keys all compare against the normalized string, and that existing stored scheme-less URLs still work."
+    },
+    {
+     "target": "h.defaultCatalogPath",
+     "kind": "peers",
+     "why": "The default catalog path skips normalization. This assumes it is either a local path or exactly defaultCatalogURL, so resolveToken's GITHUB_AUTH_TOKEN fallback is still used."
+    },
+    {
+     "target": "defaultCatalogURL",
+     "kind": "readers",
+     "why": "resolveToken compares the URL exactly against \"https://github.com/obot-platform/mcp-catalog\". This assumes the configured DefaultMCPCatalogPath has exactly this form: no .git, no trailing slash, no branch."
+    },
+    {
+     "target": "resolveToken",
+     "kind": "callee",
+     "why": "checkGitHubRepoSize rebuilds the URL as https://github.com/org/repo. For the default catalog this assumes it matches defaultCatalogURL. checkGitHubRepoSize skips obot-platform anyway, so the fallback rarely applies there."
+    },
+    {
+     "target": "MCPCatalogManifest",
+     "kind": "readers",
+     "why": "Adding SourceURLCredentials assumes that other code decoding a manifest (Create, apiclient users, CLI) ignores it or handles it. Create doesn't persist tokens, so tokens sent on Create are silently dropped."
+    },
+    {
+     "target": "mcpcatalog.New",
+     "kind": "peers",
+     "why": "The signature now takes gptClient. This assumes routes.go is the only caller and that c.services.GPTClient is non-nil when routes are set up."
+    },
+    {
+     "target": "gitfs.NewStorage",
+     "kind": "callee",
+     "why": "Assumes that go-git storage over chroot(limitedFS, \".git\") writes all object and pack data through OpenFile/Create/TempFile, so sizeLimitedFile.Write sees every byte. Writes through mmap, ReadFrom, or Rename paths would bypass the limit."
+    },
+    {
+     "target": "git.CloneContext",
+     "kind": "callee",
+     "why": "Assumes the errRepoTooLarge returned by a worktree or storage write reaches the caller intact, so errors.Is(err, errRepoTooLarge) matches. It also assumes CloneContext stops when ctx is cancelled."
+    },
+    {
+     "target": "billy.Filesystem",
+     "kind": "type",
+     "why": "sizeLimitedFS embeds the interface and overrides only Create, OpenFile, and TempFile. This assumes no other method (for example Chroot, or Capabilities-based paths) returns files that skip the wrapper."
+    },
+    {
+     "target": "x-access-token",
+     "kind": "callee",
+     "why": "Assumes GitHub, GitLab, and arbitrary self-hosted git servers all accept HTTP basic auth with the username x-access-token and the PAT as the password. Some self-hosted servers require the real username."
+    },
+    {
+     "target": "PRIVATE-TOKEN",
+     "kind": "callee",
+     "why": "Assumes GitLab's /api/v4/projects/:path?statistics=true returns statistics.repository_size in bytes, and returns 401/403 when the token lacks scope rather than a 200 without statistics, which would silently read as a size of 0."
+    },
+    {
+     "target": "isGitRepoURL",
+     "kind": "readers",
+     "why": "readMCPCatalog sends any non-git URL to the raw-file path. This assumes no existing raw catalog URL on github.com, gitlab.com, or a path containing \".git/\" was previously treated as a raw file."
+    },
+    {
+     "target": "Authorization",
+     "kind": "readers",
+     "why": "The raw-file fetch now sends the stored per-URL token as a Bearer header to whatever host the URL names. This assumes raw-file hosts accept Bearer auth and that tokens are configured only for trusted hosts."
+    },
+    {
+     "target": "sourceURLCredentials",
+     "kind": "readers",
+     "why": "The UI assumes the API returns \"*\" for URLs that have a stored token, and that Update treats \"*\" as keep and \"\" as remove. For a renamed URL, \"*\" under the new key relies on existingCred.Env[newURL], which doesn't exist, so the transfer silently drops the token."
+    },
+    {
+     "target": "defaultCatalog",
+     "kind": "readers",
+     "why": "McpServerGitSync looks up credential presence on defaultCatalog.sourceURLs[index]. But the update path uses catalogToUse, which assumes these are the same catalog and that the index from SourceUrlsView's indexOf matches."
+    },
+    {
+     "target": "SensitiveInput",
+     "kind": "path",
+     "why": "Assumes $lib/components/SensitiveInput.svelte exists and supports the name, placeholder, and bindable value props."
+    },
+    {
+     "target": "tooltip",
+     "kind": "callee",
+     "why": "Assumes $lib/actions/tooltip.svelte accepts the options text, classes, and disablePortal, and renders whitespace-pre-line text."
+    }
+   ]
+  },
+  "NestDevLab_nestjs-yalc_123-3ce6ba57": {
+   "flaw": "nestjs #0",
+   "cut_chars": 7532,
+   "cost_usd": 0.2826,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "super.createEntity",
+     "kind": "callee",
+     "why": "OmniDocumentService and OmniCollectionService assume GenericService.createEntity(input, findOptions, returnEntity) passes the normalized input to writeRepository.create and insert unchanged, so the forced `kind` gets saved. The tests check this by expecting insert to receive kind=document or kind=collection."
+    },
+    {
+     "target": "super.updateEntity",
+     "kind": "callee",
+     "why": "The tests assume GenericService.updateEntity runs validateConditions and then calls writeRepository.update(conditions merged with input, input). They expect update's first argument to include `kind` as well as guid."
+    },
+    {
+     "target": "GenericService",
+     "kind": "type",
+     "why": "The services assume the constructor takes (readRepository, writeRepository) and that getRepository() returns the read repository with find/findOne. The tests build services that way, and OmniExternalRefService.findByExternalIdentity and findForInternalRecord call getRepository()."
+    },
+    {
+     "target": "CrudGenDependencyFactory",
+     "kind": "callee",
+     "why": "The resolver factories assume it returns an object with `providers` and `repository`, that it accepts `service.providerClass` to swap in a custom service, and that the resulting provider has `provide === OmniDocumentService` (also checked for the collection and external-ref services)."
+    },
+    {
+     "target": "omniKernelQueryServiceProviderFactory",
+     "kind": "callee",
+     "why": "OmniKernelModule assumes this factory, defined below the visible diff, returns a FactoryProvider with `provide: OmniKernelQueryService` that injects the relation and external-ref repositories via getRepositoryToken(..., dbConnection). The module test checks that provide value."
+    },
+    {
+     "target": "TypeOrmModule.forFeature",
+     "kind": "callee",
+     "why": "The module registers the STI child entities (OmniCollectionEntity, OmniDocumentEntity) next to OmniRecordEntity under dbConnection. This assumes the application's root DataSource for that connection also lists these entities."
+    },
+    {
+     "target": "@ChildEntity(OmniDocumentKind.Document)",
+     "kind": "type",
+     "why": "The code assumes TypeORM single-table inheritance writes 'document' or 'collection' into the recordType discriminator and hydrates the matching subclass on relation loads. The persistence test relies on instanceof OmniDocumentEntity and instanceof OmniCollectionEntity."
+    },
+    {
+     "target": "kind: OmniDocumentKind = OmniDocumentKind.Document",
+     "kind": "type",
+     "why": "The code assumes that redeclaring `kind` in the child class without @Column still maps to the parent's `kind` column, and that the class-field initializer survives TypeORM's create() and hydration. With useDefineForClassFields, the initializer could overwrite the loaded DB value."
+    },
+    {
+     "target": "EntityWithTimestamps",
+     "kind": "callee",
+     "why": "OmniBaseEntity assumes this mixin from @nestjs-yalc/database/timestamp.entity.js adds createdAt and updatedAt columns. The query service orders by createdAt, and the DTOs' OmitType lists 'createdAt' and 'updatedAt'."
+    },
+    {
+     "target": "ModelField",
+     "kind": "callee",
+     "why": "The DTOs assume crud-gen's ModelField accepts relation.relationType 'one-to-many' or 'many-to-one' with sourceKey/targetKey {dst, alias}, and that it registers the GraphQL field using gqlType and gqlOptions."
+    },
+    {
+     "target": "ModelObject({ copyFrom: OmniDocumentType })",
+     "kind": "callee",
+     "why": "The Condition and UpdateInput DTOs assume copyFrom carries the field metadata over from the ObjectType to inputs created with PartialType."
+    },
+    {
+     "target": "isOmniCollectionRecordKind",
+     "kind": "readers",
+     "why": "getDocumentCollections filters on record.kind === 'collection'. That only works because OmniCollectionService forces `kind`. Rows written through the generic OmniRecord resolver with another `kind` but recordType=collection would be dropped."
+    },
+    {
+     "target": "isAllowedOmniRelation",
+     "kind": "readers",
+     "why": "It is exported but nothing on the write path calls it. Readers of the README's relation semantics may assume these rules are enforced when OmniRelation is created through the CRUD resolver."
+    },
+    {
+     "target": "findByExternalIdentity",
+     "kind": "callee",
+     "why": "The upsert assumes that `where: { account: null }` matches NULL columns. In TypeORM, a null value in a where clause is usually skipped or needs IsNull(), so the lookup may match the wrong rows."
+    },
+    {
+     "target": "OmniExternalRefEntity",
+     "kind": "type",
+     "why": "The upsert identity is (provider, externalId, account, container), but there is no unique index on those columns. The code assumes no concurrent duplicate inserts."
+    },
+    {
+     "target": "'^@nestjs-yalc/([^/]+)/(.*)\\.js$'",
+     "kind": "path",
+     "why": "The jest moduleNameMapper assumes packages live at <repo>/<pkg>/src, for example ../../crud-gen/src, ../../database/src and ../../graphql/src, relative to examples/omnikernel-module."
+    },
+    {
+     "target": "../../../../tsconfig.test.json",
+     "kind": "path",
+     "why": "The test tsconfig assumes a root tsconfig.test.json exists four levels up and supports ESM with decorators and emitDecoratorMetadata."
+    },
+    {
+     "target": "tsconfig.lib.json",
+     "kind": "path",
+     "why": "The README says the package includes tsconfig.lib.json and tsconfig.dev.json for root Jest discovery, but the diff does not add those files. The claim relies on files that may not exist."
+    },
+    {
+     "target": "@nestjs-yalc/utils/returnValue.js",
+     "kind": "path",
+     "why": "The DTOs assume a default export at this path that wraps a type into a thunk, matching the pattern in the other example modules."
+    },
+    {
+     "target": "UUIDScalar",
+     "kind": "type",
+     "why": "The DTOs use UUIDScalar for internalId, guid and the relation record ids. This assumes it validates or serializes 36-character UUID strings matching the varchar(36) columns."
+    },
+    {
+     "target": "sqlite",
+     "kind": "peers",
+     "why": "The persistence test assumes a sqlite driver (the sqlite3 package) is installed in the repo, and that the 'datetime' and 'simple-json' column types work on it."
+    },
+    {
+     "target": "OmniRecordType",
+     "kind": "type",
+     "why": "OmniRelationType and OmniRecordType import each other's DTO modules. This assumes ESM circular imports resolve because both are referenced only inside lazy thunks (gqlType: () => ...)."
+    },
+    {
+     "target": "prefix: 'OmniKernel_'",
+     "kind": "peers",
+     "why": "All six resolvers share the prefix. This assumes crud-gen builds distinct query and mutation names from the prefix plus the entity or DTO name, and that no other module in the app defines the same names."
+    },
+    {
+     "target": "jest.unstable_mockModule",
+     "kind": "callee",
+     "why": "The module test assumes ESM mocks registered before the dynamic import of omnikernel.module.js take effect. But OmniKernelQueryService is imported before the mocks are registered, which may load the real resolver modules first."
+    },
+    {
+     "target": "@ObjectType({ isAbstract: true })",
+     "kind": "type",
+     "why": "The code assumes that marking the entities as abstract ObjectTypes, with the DTO subclasses redeclaring every field, avoids duplicate or conflicting GraphQL type registration for fields like `kind` (String vs enum)."
+    }
+   ]
+  },
+  "ComposioHQ_agent-orchestrator_1277-76652c7c": {
+   "flaw": "AO [4,17]",
+   "cut_chars": 0,
+   "cost_usd": 0.1172,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "getScriptPath",
+     "kind": "path",
+     "why": "Resolves to CLI_DIST_ROOT/assets/scripts. That only works if the build copies src/assets/scripts into dist/assets/scripts. No build or copy step appears in the diff."
+    },
+    {
+     "target": "CLI_DIST_ROOT",
+     "kind": "path",
+     "why": "Computed as resolve(dirname(import.meta.url), '..'). This assumes script-runner runs as its own module at dist/lib/ (or src/lib/). If a bundler inlines it into dist/index.js, the path points one level too high and both scripts go missing."
+    },
+    {
+     "target": "resolveDefaultRepoRootFromPath",
+     "kind": "path",
+     "why": "For package installs it takes moduleDir/../.. as the package root. That is only right if the file lives at <pkg>/dist/lib/script-runner.js, as the test assumes."
+    },
+    {
+     "target": "ao-update.sh",
+     "kind": "callee",
+     "why": "The file moves to src/assets/scripts unchanged (100% similarity), and cwd is now process.cwd() instead of the repo root. This assumes the script finds the repo through AO_REPO_ROOT rather than cwd or BASH_SOURCE/.., which would now resolve to src/assets."
+    },
+    {
+     "target": "cwd: process.cwd()",
+     "kind": "callee",
+     "why": "Assumes neither bundled script relies on its working directory being the repo root, e.g. for git or pnpm commands run without an explicit -C or cd."
+    },
+    {
+     "target": "REPO_ROOT=\"${AO_REPO_ROOT:-$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)}\"",
+     "kind": "callee",
+     "why": "The BASH_SOURCE/.. fallback now resolves to src/assets, not the repo. Correctness depends on runRepoScript always exporting AO_REPO_ROOT."
+    },
+    {
+     "target": "getUpdateCommand",
+     "kind": "callee",
+     "why": "The fallback assumes getUpdateCommand('npm-global') returns 'npm install -g @aoagents/ao@latest', which the new test expects to be spawned."
+    },
+    {
+     "target": "InstallMethod",
+     "kind": "type",
+     "why": "Assumes the InstallMethod union includes the literal 'npm-global'."
+    },
+    {
+     "target": "handleNpmUpdate",
+     "kind": "callee",
+     "why": "The fallback assumes handleNpmUpdate still calls checkForUpdate({force:true}), prompts, spawns the command and calls invalidateCache. The test asserts all of these, and handleGitUpdate returns without invalidating the cache itself."
+    },
+    {
+     "target": "hasRepoScript",
+     "kind": "peers",
+     "why": "Assumes it checks the same path that executeScriptCommand/resolveScriptPath will later use, so a true result guarantees the script can run."
+    },
+    {
+     "target": "executeScriptCommand",
+     "kind": "callee",
+     "why": "Assumes it routes through runRepoScript/resolveScriptPath, so the new location and env vars (AO_REPO_ROOT, AO_SCRIPT_LAYOUT) apply to both doctor and update."
+    },
+    {
+     "target": "Script not found:",
+     "kind": "readers",
+     "why": "The error message format changed. Assumes no caller or test parses the old 'Script not found: <fullpath>' string."
+    },
+    {
+     "target": "resolveScriptLayoutFromPath",
+     "kind": "path",
+     "why": "Treats any path containing /node_modules/ as a package install. This assumes source checkouts are never run from inside a node_modules path, and that pnpm-linked or workspace installs resolve symlinks to a real path."
+    },
+    {
+     "target": "classifyInstallPath",
+     "kind": "readers",
+     "why": "Now returns 'git' whenever .git exists four levels up. Assumes earlier branches have already caught node_modules installs, and that callers can handle 'git' without the update script (handleGitUpdate's fallback)."
+    },
+    {
+     "target": "\"$REPO_ROOT/dist/assets/scripts/ao-doctor.sh\"",
+     "kind": "path",
+     "why": "The doctor's package-install checks assume the published package ships dist/assets/scripts. That requires package.json 'files' or .npmignore to include it."
+    },
+    {
+     "target": "\"$REPO_ROOT/dist/index.js\"",
+     "kind": "path",
+     "why": "Layout detection and the runtime check assume the CLI package entrypoint is dist/index.js, and that it handles --version and exits 0."
+    },
+    {
+     "target": "check_command",
+     "kind": "callee",
+     "why": "check_pnpm now passes 'optional' as the requirement level. Assumes check_command accepts it and warns rather than fails."
+    },
+    {
+     "target": "node",
+     "kind": "callee",
+     "why": "The package-install runtime sanity check assumes a node binary is in PATH when the doctor script runs."
+    },
+    {
+     "target": "scripts/setup.sh",
+     "kind": "path",
+     "why": "The source-checkout launcher hint still points to the repo-root scripts/setup.sh. Assumes it was not moved along with the other scripts."
+    },
+    {
+     "target": "scripts/ao-update.sh",
+     "kind": "peers",
+     "why": "The file has moved out of the repo-root scripts/. Assumes nothing else (docs, setup.sh, root package.json scripts, CI) still references scripts/ao-update.sh or scripts/ao-doctor.sh."
+    },
+    {
+     "target": "\"$REPO_ROOT/packages\"",
+     "kind": "path",
+     "why": "Fallback layout detection treats the absence of a packages/ dir next to package.json and dist/index.js as a package install. Assumes a source repo root never matches that shape."
+    },
+    {
+     "target": "mockSpawn",
+     "kind": "peers",
+     "why": "The new update test assumes handleNpmUpdate uses the mocked child_process spawn, which is called exactly once with (cmd, args, opts) parsed from the command string."
+    },
+    {
+     "target": "\"../../src/assets/scripts\"",
+     "kind": "path",
+     "why": "The script-runner test assumes vitest runs src/lib/script-runner.ts directly, so CLI_DIST_ROOT is src/ and not dist/."
+    }
+   ]
+  },
+  "Nixbug_entebus-web-executive_120-630b29d5": {
+   "flaw": "entebus #32",
+   "cut_chars": 0,
+   "cost_usd": 0.1328,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "companySchema",
+     "kind": "type",
+     "why": "prepareForValidation now returns only name/address/location/type; assumes companySchema no longer requires ownerName/email/phone, or validation of edits will fail"
+    },
+    {
+     "target": "apiFetch",
+     "kind": "callee",
+     "why": "Assumes it returns {ok, data} and does not throw on non-2xx, so `if (!res.ok) throw res` and `res.data ?? []` are correct"
+    },
+    {
+     "target": "operations['fetch_company_executive_company_get']",
+     "kind": "type",
+     "why": "Assumes the generated API types include this operation with a 200 application/json response that is an array of companies (id, name, address, location, status, type, description, created_on, updated_on)"
+    },
+    {
+     "target": "status_list",
+     "kind": "callee",
+     "why": "Assumes the backend /company endpoint takes status_list/type_list/limit/offset/search/location query params with these exact names"
+    },
+    {
+     "target": "location",
+     "kind": "callee",
+     "why": "Assumes the backend returns location as a WKT 'POINT(lon lat)' string in lon-lat order, which is what parseWKTPoint and fromLonLat expect"
+    },
+    {
+     "target": "COMPANY_STATUS",
+     "kind": "callee",
+     "why": "Assumes the backend status enum is 1=Under Verification, 2=Verified, 3=Suspended and type enum is 1=Other, 2=Private, 3=Government"
+    },
+    {
+     "target": "Company",
+     "kind": "readers",
+     "why": "Removing ownerName/email/phone from Company assumes nothing else (dashboard, other components, schemas, helpers) still reads those fields"
+    },
+    {
+     "target": "companies",
+     "kind": "readers",
+     "why": "Removing the dummy `companies` export assumes no other module still imports it from $lib/dummy-data"
+    },
+    {
+     "target": "titleCase",
+     "kind": "callee",
+     "why": "Assumes it exists in $lib/helpers and keeps 'Under Verification' intact so it matches the detail select option and COMPANY_STATUS_VALUE_BY_LABEL"
+    },
+    {
+     "target": "utcToIstFormat",
+     "kind": "callee",
+     "why": "Assumes it exists in $lib/helpers and handles an empty string without throwing"
+    },
+    {
+     "target": "handleApiError",
+     "kind": "callee",
+     "why": "Assumes $lib/utils/api-error exports an async function that takes the thrown res/error and returns a message string"
+    },
+    {
+     "target": "toast",
+     "kind": "callee",
+     "why": "Assumes $lib/utils/toast default-exports an object with an error(message) method"
+    },
+    {
+     "target": "Pagination",
+     "kind": "peers",
+     "why": "Assumes Pagination works from totalItems/itemsPerPage/currentPage; the 'fetchedCount + 1' trick depends on it showing a next page when total is unknown"
+    },
+    {
+     "target": "SearchFilterBar",
+     "kind": "peers",
+     "why": "Assumes its update event detail has searchTerm and activeFilters keyed by filter key ('status','type') holding the selected label strings"
+    },
+    {
+     "target": "dashboardLink",
+     "kind": "readers",
+     "why": "The id param now carries the numeric apiId instead of 'COMP-xxx'; assumes the /company/dashboard page reads id as the numeric backend id"
+    },
+    {
+     "target": "field.renderer",
+     "kind": "type",
+     "why": "Assumes DetailField has an optional renderer of type DetailFieldRenderer and that existing renderers accept the extra label/icon/iconColor/iconBg props"
+    },
+    {
+     "target": "DetailFieldRenderer",
+     "kind": "peers",
+     "why": "Loosening the type to optional value plus Record<string, any> assumes existing renderer components and their usage sites still type-check"
+    },
+    {
+     "target": "$lib/assets/location_icon.png",
+     "kind": "path",
+     "why": "Assumes this asset exists and is importable as a URL by Vite for the OpenLayers Icon"
+    },
+    {
+     "target": "ol/Map",
+     "kind": "path",
+     "why": "Assumes the openlayers 'ol' package is installed as a dependency with these module paths"
+    },
+    {
+     "target": "getFieldValue",
+     "kind": "peers",
+     "why": "The new location and renderer branches skip getFieldValue and read data[field.key] directly, assuming `data` holds the display values in view mode"
+    },
+    {
+     "target": "data",
+     "kind": "type",
+     "why": "Assumes the sidebar's `data` prop is indexable by field.key, e.g. data.location holds the raw WKT string"
+    },
+    {
+     "target": "--bg-card",
+     "kind": "path",
+     "why": "Assumes the theme CSS variables (--bg-card, --bg-primary, --border-color, --text-muted, --bg-hover, --text-primary) are defined globally"
+    },
+    {
+     "target": "bi bi-map-fill",
+     "kind": "path",
+     "why": "Assumes Bootstrap Icons is loaded globally so these icon classes render"
+    },
+    {
+     "target": "MapPreview",
+     "kind": "peers",
+     "why": "Assumes the existing landmark/busstop MapPreview and the location edit flow are unaffected by the new location branch, which only applies in view mode"
+    }
+   ]
+  },
+  "Gibbs-Morris_mississippi_471-fdc4ff8d": {
+   "flaw": "mississippi #20 (strict)",
+   "cut_chars": 739201,
+   "cost_usd": 0.3724,
+   "error": null,
+   "assumptions": [
+    {
+     "target": "ResumeMoneyTransferSagaAction",
+     "kind": "callee",
+     "why": "OperationsPage dispatches `new ResumeMoneyTransferSagaAction(sagaId)`. This assumes SagaClientActionsGenerator emits this exact name (Resume + saga name + Action) with a single Guid constructor parameter, and that the generated effect posts to `/resume`."
+    },
+    {
+     "target": "SagaResumeDispositionDto.ManualInterventionRequired",
+     "kind": "type",
+     "why": "CanResumeTransfer gates the Resume button on this DTO enum member. This assumes ProjectionClientDtoGenerator emits a `SagaResumeDispositionDto` enum whose members mirror SagaResumeDisposition."
+    },
+    {
+     "target": "MoneyTransferStatusProjectionDto",
+     "kind": "type",
+     "why": "The UI reads PendingStepIndex as `int?` (`.Value`), plus PendingStepName, PendingDirection, LastResumeSource, LastResumeAttemptedAt, AutomaticAttemptCount and RecoveryMode. This assumes the generated client DTO keeps the projection's nullability and property names."
+    },
+    {
+     "target": "SpringSagaAccessContextProvider.RequestContextKey",
+     "kind": "callee",
+     "why": "The gateway middleware puts the fingerprint into Orleans RequestContext under this key. This assumes the silo-side access-context provider reads the same key so grain calls see the caller fingerprint."
+    },
+    {
+     "target": "GetFingerprint",
+     "kind": "callee",
+     "why": "The middleware treats null or whitespace as 'no fingerprint' and removes the key. This assumes the provider returns null for unauthenticated callers rather than throwing, and is safe to resolve from a singleton that uses IHttpContextAccessor."
+    },
+    {
+     "target": "RequestContext",
+     "kind": "callee",
+     "why": "This assumes Orleans RequestContext is AsyncLocal-scoped per request, so Set/Remove inside the middleware does not leak between concurrent HTTP requests, and the value flows to outgoing grain calls made by controllers."
+    },
+    {
+     "target": "AddSpringSagaRecoverySupport",
+     "kind": "callee",
+     "why": "The gateway registers its own ISagaAccessContextProvider earlier. This assumes this extension (and AddSagaRecoveryServices) use TryAdd, so they don't override it with DefaultSagaAccessContextProvider, and that they register the Brooks and snapshot factories needed on a client-only host."
+    },
+    {
+     "target": "SagaRecovery",
+     "kind": "path",
+     "why": "The config section bound to SagaRecoveryOptions on the gateway must match the AppHost env var `SagaRecovery__ForceManualOnly`. This assumes SagaRecoveryOptions has a ForceManualOnly property and the runtime binds the same section name."
+    },
+    {
+     "target": "grainState",
+     "kind": "peers",
+     "why": "The AppHost now references grainState and clusteringTable from the runtime. This assumes these resource variables are defined earlier in Program.cs, and that the runtime uses them for Azure Table reminder storage."
+    },
+    {
+     "target": "Microsoft.Orleans.Reminders.AzureStorage",
+     "kind": "peers",
+     "why": "This adds a central package version. It assumes Spring.Runtime references it and configures a reminder provider; without one, IReminderRegistry calls from SagaReminderReconciler fail at runtime."
+    },
+    {
+     "target": "SagaStepExecutionContext",
+     "kind": "type",
+     "why": "The tests object-initialize AttemptId, AttemptStartedAt, Direction, IsReplay, OperationKey, SagaId, Source, StepIndex and StepName. This assumes all of them are public init-settable with no required constructor arguments."
+    },
+    {
+     "target": "SagaStepRecoveryPolicy.ManualOnly",
+     "kind": "type",
+     "why": "Steps pass it as the second positional SagaStepAttribute argument, plus a CompensationRecoveryPolicy named property. This assumes the attribute constructor is (int, SagaStepRecoveryPolicy) and the generator rejects a missing compensation policy only on ICompensatable steps."
+    },
+    {
+     "target": "ISagaStep",
+     "kind": "type",
+     "why": "Sample steps change their ExecuteAsync and CompensateAsync signatures to (state, SagaStepExecutionContext, CancellationToken). This assumes ISagaStep and ICompensatable declare exactly this parameter order."
+    },
+    {
+     "target": "SagaResumeBlockedStatusReducer",
+     "kind": "callee",
+     "why": "The tests expect the generated reducer to map the reason text 'Workflow hash mismatch\u2026' to WorkflowMismatch. This assumes the generator classifies by reason string, and that SagaReminderHandler and the planner emit exactly this text."
+    },
+    {
+     "target": "SagaStepExecutionStartedStatusReducer",
+     "kind": "callee",
+     "why": "The tests assume the generated reducers live in the `...MoneyTransferStatus.Reducers` namespace with these names. They also assume a Reminder source increments AutomaticAttemptCount and clears BlockedReason."
+    },
+    {
+     "target": "SagaStepCompensatedStatusReducer",
+     "kind": "callee",
+     "why": "The test expects PendingStepIndex = StepIndex - 1, a null PendingStepName and AutomaticPending. This assumes the generator decrements the compensation cursor this way, matching the checkpoint reducer's semantics."
+    },
+    {
+     "target": "SagaStartedEvent",
+     "kind": "type",
+     "why": "The test sets RecoveryMode on the event and expects the reducer to seed PendingStepIndex 0, Forward direction and AutomaticPending. This assumes the event exposes RecoveryMode and that the generated reducer reads it."
+    },
+    {
+     "target": "SagaStepCompleted",
+     "kind": "type",
+     "why": "The tests initialize AttemptId and OperationKey on SagaStepCompleted, SagaStepFailed and SagaStepCompensated. This assumes these are the new property names added for attempt correlation."
+    },
+    {
+     "target": "SagaResumeBlocked",
+     "kind": "type",
+     "why": "The tests initialize BlockedAt, BlockedReason, Direction, Source, StepIndex and StepName. This assumes these properties exist and that the fingerprint field is optional."
+    },
+    {
+     "target": "eventData",
+     "kind": "callee",
+     "why": "The ShouldThrow helper expects the ArgumentNullException parameter name `eventData`. This assumes the generated status reducers' Reduce parameter keeps that name."
+    },
+    {
+     "target": "MoneyTransferStatusProjection",
+     "kind": "readers",
+     "why": "New [Id(6..14)] members are added to a persisted, snapshotted projection. This assumes existing snapshots deserialize with the defaults, and that the snapshot reducer-hash change forces a rebuild rather than reading stale shapes."
+    },
+    {
+     "target": "HealthCheckService",
+     "kind": "callee",
+     "why": "/health now injects HealthCheckService. This assumes AddHealthChecks() registers it, and that the Aspire WithHttpHealthCheck consumers accept the new payload shape and status semantics."
+    },
+    {
+     "target": "SpringSagaAccessOptionsValidator",
+     "kind": "callee",
+     "why": "It is registered as IValidateOptions<SpringAuthOptions> with ValidateOnStart. This assumes it doesn't reject the default disabled-auth configuration, which would block gateway startup."
+    },
+    {
+     "target": "../reference/reference.md",
+     "kind": "path",
+     "why": "The new migration doc links to it and to other relative paths such as ../../concepts/sagas-and-orchestration.md and the Spring tutorials. This assumes those files exist so the Docusaurus build doesn't fail on broken links."
+    },
+    {
+     "target": "Microsoft.Orleans.Reminders",
+     "kind": "peers",
+     "why": "The lock files show DomainModeling.Runtime now pulls Reminders, and with it Runtime and CodeGenerator, into every consumer (for example Crescent). This assumes those consumers tolerate the transitive Orleans.Runtime dependency."
+    }
+   ]
+  }
+ },
+ "total_usd": 1.1832
+}
