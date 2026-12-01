@@ -11305,7 +11305,7 @@ class TestCreditSourceTag(unittest.TestCase):
 class TestRoundsReach(unittest.TestCase):
     """eval/replays/rounds_reach.py reach(): a credit counts for a sample only when its candidate joins to that
     sample's item (and, for a seat, an item that seat raised); unmatched and other-seat credits reach nothing."""
-    def test_reach_join_and_seat(self):
+    def _mod(self):
         import importlib.util, sys as _sys
         d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
         _sys.path.insert(0, d)
@@ -11314,6 +11314,10 @@ class TestRoundsReach(unittest.TestCase):
             m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
         finally:
             _sys.path.remove(d)
+        return m
+
+    def test_reach_join_and_seat(self):
+        m = self._mod()
         rev = {"findings": [{"title": "Cache read unsynced", "severity": "high", "seat": 2, "source": "review"},
                             {"title": "Both saw it", "severity": "medium", "seat": 1, "seats": [1, 2]}],
                "nits": [{"title": "Nit here", "severity": "low", "source": "nit"}]}
@@ -11328,19 +11332,8 @@ class TestRoundsReach(unittest.TestCase):
         self.assertEqual(m.reach(cands, rev, [5]), (False, []))
         self.assertEqual(m.covered(cands), {4, 7, 9, 11})
 
-    def _m(self):
-        import importlib.util, sys as _sys
-        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
-        _sys.path.insert(0, d)
-        try:
-            spec = importlib.util.spec_from_file_location("rb_rounds2", os.path.join(d, "rounds_reach.py"))
-            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-        finally:
-            _sys.path.remove(d)
-        return m
-
     def test_targets_are_flaws_neither_r8_round_credits(self):
-        m = self._m()
+        m = self._mod()
         fl = [("a", [1], "credited by r8base", "sure"), ("a", [2, 3], "credited by r8train on one index", "sure"),
               ("a", [4], "credited by neither", "sure"), ("b", [0], "not a stage-1 PR", "sure"),
               ("c", [5], "rf-s1 only: still in T", "sure")]
@@ -11350,13 +11343,24 @@ class TestRoundsReach(unittest.TestCase):
                          [("a", [4], "credited by neither"), ("c", [5], "rf-s1 only: still in T")])
 
     def test_budget_reclass_only_new_missing_files(self):
-        m = self._m()
+        m = self._mod()
         rev = {"coverage": {"missing": ["x.py", "y.py"]}}
         rev0 = {"coverage": {"missing": ["y.py"]}}
         self.assertEqual(m.budget_reclass("file", {"x.py"}, rev, rev0), "budget")   # missing only in seat-s1
         self.assertEqual(m.budget_reclass("none", {"y.py"}, rev, rev0), "none")     # r8base missed it too
         self.assertEqual(m.budget_reclass("near", {"x.py"}, rev, rev0), "near")     # an item was at the line
         self.assertEqual(m.budget_reclass("file", {"x.py"}, rev, {}), "budget")
+
+    def test_tag_near_seat_sets(self):
+        m = self._mod()
+        rev = {"findings": [{"title": "Seat one claim", "seat": 1}], "nits": [{"title": "A nit", "source": "nit"}],
+               "dropped": [{"title": "Twin", "seat": 1}, {"title": "Twin", "seat": 2}]}
+        near = ["near:a.py:3 Seat one claim", "near:a.py:4 A nit", "dnear:a.py:5 Twin", "near:a.py:6 Unknown"]
+        self.assertEqual(m.tag_near(near, rev), ["near:a.py:3 Seat one claim seats=[1]", "near:a.py:4 A nit seats=[]",
+                                                 "dnear:a.py:5 Twin seats=?", "near:a.py:6 Unknown seats=?"])
+        x = [{"file": "a.py", "start_line": 3, "end_line": 3}]                      # a note in where()'s own format
+        notes = m.where(x, {"findings": [{"file": "a.py", "line": 3, "title": "Seat one claim", "seat": 1}]})[1]
+        self.assertEqual(m.tag_near(notes, rev), ["near:a.py:3 Seat one claim seats=[1]"])
 
 
 class TestFlawsReach(unittest.TestCase):
