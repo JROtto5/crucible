@@ -217,7 +217,6 @@ def main(run, gate_only=False):
            for m in json.load(open(f"{B}/corpus/manifest.json"))}
     keys = [e["pr_key"] for e in json.load(open(f"{B}/runs/{run}/scoring/results.details.json"))]
     gate_keys = {g[0] for g in GATE}
-    flaky_keys = {f[0] for f in S.FLAKY}
     if gate_only:
         keys = [k for k in keys if k in gate_keys]
     sizes, res, flaky = {}, {}, {}

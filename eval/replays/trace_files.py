@@ -31,7 +31,8 @@ LISTERS = {"ls", "find", "tree"}
 SEPS = {"&&", "||", ";", "|", "&", "\n", "(", ")", "|&", ";;"}
 OPS = ["<<<", "<<-", "&&", "||", "|&", ";;", ">>", "&>", ">&", "<<", ";", "|", "&", "(", ")", "<", ">"]
 PREFIX = {"{", "}", "!", "if", "then", "do", "else", "elif", "while", "until"}
-REV = re.compile(r"^(?:HEAD|FETCH_HEAD|ORIG_HEAD|[0-9a-f]{7,40}|(?:origin|upstream)/\S+)(?:[~^@].*)?$|\.\.|[~^]")
+REV = re.compile(r"^(?:(?:HEAD|FETCH_HEAD|ORIG_HEAD|[0-9a-f]{7,40}|(?:origin|upstream)/[\w./-]+)(?:[~^]\d*|@\{[^}]*\})*"
+                 r"|[\w./~^-]+\.\.\.?[\w./~^-]*)$")    # a whole operand that names a revision or a range
 # options that take a value as the next token, per command family
 VALUE_OPTS = {
     "head": {"-n", "-c"}, "tail": {"-n", "-c"}, "cut": {"-d", "-f", "-c", "-b"}, "sort": {"-k", "-t"},
@@ -261,9 +262,11 @@ def _segment(seg, cwd, piped, inputs=()):
                 head, _ = _operands("grep", rest[:k])
                 pre = [a for a in rest[:k] if a not in head[1:]]
                 hits += _grep("grep", pre + rest[k + 1:], here, piped=False, git=True)
-            else:
-                hits += _grep("grep", [a for a in rest if not REV.search(a) or a.startswith("-")], here,
-                              piped=False, git=True)
+            else:                                       # git grep PAT [REV...] [PATH...]: revs come after the pattern
+                ops, explicit = _operands("grep", rest)
+                after = ops if explicit else ops[1:]
+                revs = {a for a in after if REV.match(a)}
+                hits += _grep("grep", [a for a in rest if a not in revs], here, piped=False, git=True)
         elif sub in ("show", "diff", "log", "blame", "cat-file"):
             ops = rest[rest.index("--") + 1:] if "--" in rest else []
             for p in ops:                               # changes or history of the path, not its contents

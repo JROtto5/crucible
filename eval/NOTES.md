@@ -3007,3 +3007,53 @@ line here, and the next shift turns to attention levers (the 3 right-line-other-
 on the next paid run). ≥ 3: the next step is a separate pre-registered paid check (≤ $3, the 6 stored diffs only, not
 in this note): one tool-less call per PR that lists its assumptions, scored on whether it names a reaching anchor. No
 review-path change either way.
+
+### 2026-12-01 · the assumption-anchor upper bound: 5 of 6 reached, gate MET, but only by attaching 21k–246k lines per PR ($0)
+
+`eval/replays/anchors_train.py r8train` on blaze-3, as pre-registered in 1c00714, all 60 TRAIN PRs (the `--gate-only`
+run gives the same gate rows).
+
+| flaw | reached | via (anchor → resolver) | first reaching anchor | anchors / attached lines |
+|---|---|---|---|---|
+| dotnet/android #0 | yes | `ProcessAssemblyDesigner` → R-def (the callee body, as lever 1 uncapped) | #191 of 243 | 243 / 142,748 |
+| obot #0 (tuned) | yes | `CreateCredential`, `DeleteCredential` (and 3 generic names) → R-peer, uncapped | #109 of 520 | 520 / 139,781 |
+| nestjs-yalc #0 | yes | `OmniBaseEntity`, `EntityWithTimestamps` → R-def (a type defined in a changed file: the join) | #514 of 1,257 | 1,257 / 71,347 |
+| AO [4, 17] | **no** | R-path flags 6 missing literals in the PR, none of them the launcher path: it never appears as a quoted literal on an added line | – | 259 / 83,468 |
+| entebus #32 | yes | the `/company/dashboard?…&id=…` literal → R-route, plus 15 generic literals (`name`, `search`, …) → R-readers | #46 of 483 | 483 / 21,553 |
+| mississippi #20 (strict) | yes | 76 (anchor, resolver) pairs, mostly R-def windows of runtime methods | #48 of 3,052 | 3,052 / 246,359 |
+
+**Gate: 5 of 6 (bar ≥ 3): MET.** (Correction to 1c00714's AO row: "research entry 2 of 11-30" should read "candidate lever 2 in the 11-30 FOCUS b item 1 NOTES entry". The rule itself is unchanged.) Flaky flaws, printed only: 3 of 7 (dotnet [2], mississippi [16, 19], katana).
+Bound size over the 60 TRAIN PRs: anchors median 373.5 (max 3,755), attached lines median 17,881 (max 1,659,418).
+
+**Reading.** The gate was set so that a fail would close every lexical-context lever, and it did not fail: for 5 of
+the 6 never-raised flaws, the evidence is one lexical hop from a changed line. That rules out "the fact is
+unreachable without runtime or semantic knowledge" for all of them except AO (lever 2's dangling-path check doesn't
+reach AO either, since there is no literal). But the bound reaches them only by attaching everything. Each reaching
+anchor is one of 243 to 3,052 per PR, at position 46 to 514, and the bound attaches 21k to 246k lines on these PRs.
+Lever 1 (≤ 3 defs and 3 peers per call, 600 lines) reached 1. So the whole problem is choosing the anchor, which is
+what entry 4 proposes a model do. A bound pass is necessary, not sufficient, and this one doesn't predict a gain.
+
+**Next (as pre-registered in 1c00714): a separate paid check**, with its bar written below before it runs. Not run
+this shift.
+
+### 2026-12-01 · the assumption check: does a model name the reaching anchor? Pre-registered (≤ $3, not yet run)
+
+Written before any prompt is sent. The model sees only what the first pass sees, and nothing names a flaw.
+- **Calls:** one tool-less call per gate PR (all 6), on the first pass's model and effort
+  (`CRUCIBLE_REVIEW_MODEL` default, `--effort medium`), `--max-budget-usd 0.50` each, $3 total cap. Input: the PR's
+  title, body and unified diff from `.try-agent-r8train/pr/<key>/`, cut at 120k chars in file order (mississippi is
+  the only PR expected to be cut; the cut is printed).
+- **Prompt (fixed here, no flaw wording):** "List what this change assumes about code outside its changed lines: a
+  callee's return or side effect, how other callers of the same API use it, what readers of a value it produces
+  expect, a path or file it names, a property of a type it uses. Up to 25, most load-bearing first. Each:
+  `{target, kind: callee|peers|readers|path|type, why}` where target is one name or literal that appears in the diff."
+- **Scoring (mechanical, no judge):** each `(kind, target)` is resolved with capped resolvers: callee and type →
+  R-def, the first 3 definitions (same directory first), 30 lines each, type one hop; peers → R-peer, 3 sites in
+  distinct files, 15 before / 2 after; readers → R-readers, the first 5 sites (±2); path → R-path, plus R-route for a
+  `/a/b` literal (3 files). A flaw counts when a resolved line is in its 1c00714 locus (AO: a missing-path fact for
+  its launcher path). Printed: lines attached per PR and the rank of the reaching assumption.
+- **Bar: ≥ 3 of the 6 flaws reached, with ≤ 1,500 attached lines on each reaching PR.** Met → an assumption note in
+  the first pass becomes a subset arm (≤ 13 TRAIN PRs: the gate PRs plus clean ones, COST RULE), with its own bars
+  registered first. Not met → lexical-context levers are closed for these flaws, and the work turns to attention
+  (the 3 right-line-other-claim flaws, read through `tool_trace` and `eval/replays/trace_files.py` on the next paid
+  run).

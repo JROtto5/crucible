@@ -11444,6 +11444,8 @@ class TestAnchorsTrain(unittest.TestCase):
         self.assertIsNone(g["AO [4,17]"][1])
         with unittest.mock.patch.object(m, "AO_PATH", "never/this.js"):
             self.assertTrue(m.reach([], {}, ["packages/agent-orchestrator/bin/ao.js"], {}, None, None))
+
+
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
     Bash args below are shapes recorded in real tool_traces (11-30/12-01 reviews), paths shortened."""
@@ -11498,6 +11500,11 @@ class TestTraceFiles(unittest.TestCase):
         self.assertEqual(self._bash(m, "git -C sub show HEAD:a.py; cd sub && git show HEAD:./b.py"),
                          [("a.py", "read", None), ("sub/b.py", "read", None)])
         self.assertEqual(self._bash(m, "git grep -n Foo HEAD"), [(".", "grep", None)])             # a rev, not a path
+        self.assertEqual(self._bash(m, "git grep -n Foo HEAD~2 main..topic src"), [("src", "grep", None)])
+        for pat in ("^class Foo", "a..b", "foo~bar", "deadbeef", "HEAD"):    # a pattern is never a rev (review117)
+            with self.subTest(pat=pat):
+                got = m.looked_at({"tool": "Bash", "arg": f'git grep -n "{pat}" src/'})
+                self.assertEqual([(h["path"], h["pattern"]) for h in got], [("src", pat)])
         self.assertEqual(self._bash(m, "git grep -n Foo origin/main -- lib"), [("lib", "grep", None)])
         self.assertEqual(self._bash(m, "git blame -L 1,9 src/x.c"), [("src/x.c", "read", None)])
         self.assertEqual(self._bash(m, "git grep -n Foo -- lib"), [("lib", "grep", None)])
