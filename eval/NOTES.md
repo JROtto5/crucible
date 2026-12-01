@@ -3090,3 +3090,66 @@ label, which would be a post-hoc rescore. Next, per the registration: attention,
 (nestjs, dotnet, obot), read through `tool_trace` and `eval/replays/trace_files.py` on the next paid run. Since this
 check shows the model can name the dotnet and nestjs callee/type when asked, that work starts with whether the first
 pass's tool trace opened them.
+
+### 2026-12-01 · where the 7 come-and-go flaws are lost, and a site-revisit check pre-registered ($0, nothing run)
+
+**Read ($0).** `eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on blaze-3 at ec00217 (same output as the
+08a49ca table), read for the 7 flaws credited in some run and missed in another. Each cell is one run that has the PR
+and misses the flaw; "another claim" was read by hand from the printed near titles.
+
+| flaw | missed in | where lost |
+|---|---|---|
+| Maui #3 | r8base, r8train, seat-s1 | none, none; seat-s1: **the same claim, dropped** (raised low, Haiku tier, 11-30 entry point 4) |
+| mississippi [16, 19] | seat-s1, rf-s1 | dropped, another claim (a stale constructor doc); budget |
+| dotnet/android #2 | r8train, seat-s1, rf-s1 | none ×3 |
+| katana [21…31] | seat-s1, rf-s1 | at the line, another claim ×2 |
+| ia-dev-environment #28 | r8base, r8train, rf-s1 | at the line, another claim ×2 (skill text); dropped, another claim (allowed-tools) |
+| hm-cupano #0 | r8train | at the line, another claim (`bash -l`, make output) |
+| swarmbase #43 | r8base | file |
+
+**15 miss cells: another claim at the line 7 (5 kept, 2 dropped), nothing in the file 5, file only 1, budget 1, the
+same claim dropped by the verifier 1.** So the come-and-go flaws are lost the same way as the 6 never-credited ones
+(08a49ca: 3 of 6 at the line with another claim in every run). Across both groups, **6 distinct flaws have a run
+whose kept findings sit at the flaw's line with another claim**: nestjs-yalc #0, dotnet/android #0, obot #0 (every
+run), katana, ia-dev-environment #28, hm-cupano #0 (some runs). The verifier costs 1 cell of 15, as 11-28 said: a
+verifier lever has nothing to restore here.
+
+**What this points at.** Context levers are closed for these flaws (above). Most remaining misses are attention: the
+reviewer looked at the right lines, wrote the first defect it saw there, and moved on. Recall-first's "two flaws at
+one line count as two" was meant to fix this and didn't. rf-s1 still holds another claim at the line for nestjs,
+dotnet #0, katana and ia-dev (table above, and 08a49ca). That is this lever's main falsifier on record.
+
+**Lever, pre-registered before any script or call: a second look at the reported sites.** After the first pass, one
+call per PR with read tools on the PR-head checkout is given the PR's title, body and diff, plus the run's kept
+findings and nits as a settled list (file, line, title). It is told they are already reported and not in question,
+and asked for *different* defects at those sites. In particular: what the code at each site assumes about code outside it (a
+callee's return, a type or entity's fields, how other callers of the same API use it, what readers of a value
+expect), checked by opening that code. The prompt names no flaw and no repo. This is not recall-first: that was a contract
+line inside the first pass. This is a separate call that starts after the first pass has spent its attention, and
+it can only add claims.
+- **Inputs (fixed now):** for each of the 6 flaws, the stored run that missed it with a kept finding at the line,
+  newest first: nestjs-yalc, dotnet/android #0, obot, hm-cupano → `r8train`; katana, ia-dev-environment → `rf-s1`.
+  Sites = every kept finding and nit of that run's review.json, grouped into one site per file and 10-line window,
+  ordered by severity then diff order, **capped at 12 sites**. The cap is fixed without looking at where the flaw's
+  site ranks. Whether the flaw's own site made the 12 is printed and is not a reason to re-run.
+- **Model and budget:** the first pass's model (Opus 5.5), `--effort medium`, Read/Grep/Glob only, $1.50 per call,
+  **$9 total cap** (the same ledger rule as assume_check.py). Answers are stored under eval/replays/data/, so a
+  shift can score them again at $0.
+- **Scoring, mechanical first (regexes fixed here from flaws_train.tsv, case-insensitive, on title + body of each new
+  claim):** nestjs `guid` AND `(primary|generat|suppl|provided|missing|omit)`; dotnet #0 `designer` AND
+  `(return\w* false|silent|not (be )?rewritten|skip)`; obot `credential` AND
+  `(exist|already|delete|duplicate|recreat|conflict)`; katana `cache` AND `(sync|stale|empty|not (loaded|populated)|
+  miss)`; ia-dev #28 `golden` AND `(fixture|GoldenFileTest|test)`; hm-cupano `timeout` AND `(600|default)`. A regex hit
+  is then confirmed by hand against the flaw text (same defect, not the same words). A confirmed hit counts once per
+  flaw.
+- **Bars:** (a) **≥ 3 of the 6 flaws raised**, (b) mean added cost **≤ $1.00 per PR**. Both must hold. Printed, not
+  barred: new claims per PR, and how many of them repeat a settled claim.
+- **What each outcome leads to.** (a) and (b) met → a TRAIN subset arm (the 6 PRs plus the stage-1 set's 3 clean
+  ones, COST RULE), with the pass behind a knob and its own bars, including false alarms on the clean 3, registered
+  first. (a) < 3 → the site revisit is written off in one line here. Then the remaining attention misses (the
+  same-line flaws) are not reachable by asking again, and the next work is round variance (k first-pass samples). (b)
+  alone fails → no arm; the cost goes on record.
+
+Not run this shift. The next shift writes `eval/replays/site_check.py` and commits it before any call, as
+assume_check.py was. It needs PR-head checkouts on the desktop (partial clones from GitHub, blobless for
+dotnet/android).
