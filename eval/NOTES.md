@@ -3062,8 +3062,8 @@ Written before any prompt is sent. The model sees only what the first pass sees,
 
 `eval/replays/assume_check.py` (e01d6b1, committed before any call): `ask` on the desktop (Opus 5.5, `--effort
 medium`, tool-less, $0.50 per call), `score` at $0 on blaze-3, as pre-registered above. Calls $0.12–$0.37, **$1.18 total**.
-One departure from the registration's expectation, not its rule: nestjs-yalc was also cut (7,532 chars of 127,548);
-mississippi lost 739,201 of 859,211.
+One departure from the registration's expectation, not its rule: nestjs-yalc was also cut (7,532 chars of 127,532);
+mississippi lost 739,201 of 859,201 (characters; `wc -c` gives 16 and 10 more bytes).
 
 | flaw | result | items | attached lines | reaching item |
 |---|---|---|---|---|
