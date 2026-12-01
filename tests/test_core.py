@@ -6166,7 +6166,7 @@ class TestTokenMetering(unittest.TestCase):
         self.assertEqual(len(trace), U.TRACE_MAX_CALLS)
         self.assertEqual(n, U.TRACE_MAX_CALLS + 7)
         self.assertEqual(len(trace[0]["arg"]), U.TRACE_ARG_CHARS)
-        # a cut trace says so, with the real count; a whole one doesn't (self-review review112)
+        # a cut trace says so, with the real count; a whole one doesn't (self-review review113)
         b = U.Budget(None)
         b.note_trace("review", "m", trace, n, "pass 1: a.py")
         b.note_trace("verify", "m", trace[:2], 2)
@@ -6177,7 +6177,7 @@ class TestTokenMetering(unittest.TestCase):
     def test_tool_trace_keeps_no_home_or_outside_file_path(self):
         """A tool's file path outside the checkout is cut to a basename (a relative path that climbs out, ~/x); in free
         text (a Glob pattern, a shell command) home directories fold to ~ and other absolute paths stay; a sibling
-        directory sharing the checkout's prefix is not mistaken for the checkout (self-review review112, review113)."""
+        directory sharing the checkout's prefix is not mistaken for the checkout (self-review review113, review114)."""
         base = os.path.realpath(tempfile.mkdtemp())
         root = os.path.join(base, "repo")
         os.makedirs(root)
@@ -6255,7 +6255,7 @@ class TestTokenMetering(unittest.TestCase):
     def test_tool_trace_label_reaches_every_tools_call_site(self):
         """Each review-path call with tools names what it is about: a pass's files (first seat, second seat, nit and
         bug sweeps) or the claims a verifier call judges (one, a batch, a nit batch). Removing `label=` from any call
-        site fails here (self-review review113)."""
+        site fails here (self-review review114)."""
         from unittest import mock
         f = lambda t, ln: {"severity": "medium", "file": "a.py", "line": ln, "title": t, "problem": "p",
                            "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x",
