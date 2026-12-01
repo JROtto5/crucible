@@ -3242,6 +3242,10 @@ and neither counts as reach.
 - **(C) Cost, fixed now for any later arm.** The added mean cost of one more first-pass sample on these 13 PRs must
   be ≤ **$0.44 per PR**. That is the amended stage-1 cap ($4.05, 11-29 entry) minus r8train's $3.61 on the same 13.
   The cost of one same-setup sample is read at $0 as r8base's mean `cost_review_usd` over the 13 PRs, and printed.
+  That figure will not pass. A partial r8base copy summed $31.87 of `cost_usd` over 11 of the 13 PRs (11-29 entry),
+  so a full review as a sample costs at least $2.45 per PR. R8-train's review passes alone average $1.33 over the 60 TRAIN PRs
+  (11-25 seat entry), 3× the bar, and these 13 are the costly PRs. So (C) is judged on a first-pass-only knob's
+  projected cost, and that projection must come in at $0.44 per PR or less. No such knob exists yet.
 
 **What each outcome leads to.**
 - G1 met: build a first-pass-samples knob (none exists; today a sample is a full review). Register a subset arm on
@@ -3253,6 +3257,9 @@ and neither counts as reach.
   and the site revisit. The next shift writes that down as the finding, and does not start a sixth lever without new
   outside research (FOCUS 11-30 b item 2).
 - (C) fails with G1 met: no arm. The cost goes on record.
+
+**Expected, from the addendum above: neither met.** Seat 1 reaches 0 of T and the five-sample union reaches 2
+(ia-dev #28, Maui #3). The script's output is a check on those stored counts, not a fresh test.
 
 **Caveats, fixed now.** These are 13 PRs, and the third sample's budget was shared with seat 2. So a seat-1 miss
 whose file is in its `coverage.missing` and not in r8base's is printed as `budget`. It still counts as not reached.
