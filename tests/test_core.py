@@ -11580,6 +11580,18 @@ class TestAssumeCheck(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
                 m.ask(d, force)
         self.assertEqual(calls, [])
+        # --force with room for one call: it re-asks the first PR, writes, then stops; the others' records survive
+        data = json.load(open(out))
+        data["spent_usd"] = 2.4
+        with open(out, "w") as fh:
+            json.dump(data, fh)
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", always_fail), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            m.ask(d, True)
+        after = json.load(open(out))
+        self.assertEqual((len(calls), after["spent_usd"], len(after["prs"])), (1, 2.9, 6))
+        self.assertTrue(after["prs"][first]["error"])                   # re-asked (and failed)
+        self.assertEqual(sum(1 for r in after["prs"].values() if r["assumptions"]), 4)  # the 4 good ones kept
 
     def test_score_marks_an_absent_pr_incomplete(self):
         import contextlib, io
