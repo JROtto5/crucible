@@ -11444,6 +11444,79 @@ class TestAnchorsTrain(unittest.TestCase):
         self.assertIsNone(g["AO [4,17]"][1])
         with unittest.mock.patch.object(m, "AO_PATH", "never/this.js"):
             self.assertTrue(m.reach([], {}, ["packages/agent-orchestrator/bin/ao.js"], {}, None, None))
+class TestTraceFiles(unittest.TestCase):
+    """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
+    Bash args below are shapes recorded in real tool_traces (11-30/12-01 reviews), paths shortened."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_trace_files", os.path.join(d, "trace_files.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def _bash(self, m, arg):
+        return [(h["path"], h["how"], h.get("lines")) for h in m.looked_at({"tool": "Bash", "arg": arg})]
+
+    def test_native_tools(self):
+        m = self._mod()
+        self.assertEqual(m.looked_at({"tool": "Read", "arg": "src/a.go", "lines": "40+20"}),
+                         [{"path": "src/a.go", "how": "read", "lines": "40+20"}])
+        self.assertEqual(m.looked_at({"tool": "Grep", "arg": "CreateCredential", "path": "pkg/api"}),
+                         [{"path": "pkg/api", "how": "grep", "pattern": "CreateCredential"}])
+        self.assertEqual(m.looked_at({"tool": "Grep", "arg": "x"})[0]["path"], ".")
+        self.assertEqual(m.looked_at({"tool": "Read", "arg": ".../notes.md"}), [])      # outside the checkout
+        self.assertEqual(m.looked_at({"tool": "StructuredOutput", "arg": "{}"}), [])
+
+    def test_readers_with_lines_pipes_and_redirects(self):
+        m = self._mod()
+        self.assertEqual(self._bash(m, "cat src/f.js && sed -n 230,340p src/S.js && cat src/E.js | head -150"),
+                         [("src/f.js", "read", None), ("src/S.js", "read", "230-340"), ("src/E.js", "read", None)])
+        self.assertEqual(self._bash(m, "awk 'NR<=6160 && /^class /{c=$0} END{print c}' tests/test_core.py"),
+                         [("tests/test_core.py", "read", None)])
+        self.assertEqual(self._bash(m, "head -n 40 a.py; tail -20 b.py; sed -n '14,$p' c.js > $D/body.js"),
+                         [("a.py", "read", None), ("b.py", "read", None), ("c.js", "read", "14-$")])
+
+    def test_greps_paths_and_pipe_stdin(self):
+        m = self._mod()
+        self.assertEqual(self._bash(m, 'grep -rn "detectFeatures\\|ANISOTROPY" src docs README.md 2>/dev/null | grep -v "RNG"'),
+                         [("src", "grep", None), ("docs", "grep", None), ("README.md", "grep", None)])
+        self.assertEqual(self._bash(m, "grep -rln \"x\" --include=*.js ."), [(".", "grep", None)])
+        self.assertEqual(self._bash(m, "rg -n ManualOnly src/Inlet -g '*.cs'"), [("src/Inlet", "grep", None)])
+        self.assertEqual(self._bash(m, "rg ManualOnly"), [(".", "grep", None)])           # rg is recursive
+        self.assertEqual(self._bash(m, "grep -n foo"), [])                                 # stdin, no file
+        self.assertEqual(self._bash(m, "grep -e '-x' -n a.c"), [("a.c", "grep", None)])
+        self.assertEqual(m.looked_at({"tool": "Bash", "arg": "grep -n Foo a.c"})[0]["pattern"], "Foo")
+
+    def test_git_reads(self):
+        m = self._mod()
+        self.assertEqual(self._bash(m, 'git -C . show HEAD:README.md | grep -n "x"'), [("README.md", "read", None)])
+        self.assertEqual(self._bash(m, "git diff aa646d0 HEAD -- src/L.js src/S.js"),
+                         [("src/L.js", "read", None), ("src/S.js", "read", None)])
+        self.assertEqual(self._bash(m, "git grep -n Foo -- lib"), [("lib", "grep", None)])
+        self.assertEqual(self._bash(m, "git log --oneline 684e124..HEAD"), [])
+
+    def test_cd_outside_heredoc_and_cut_arg(self):
+        m = self._mod()
+        self.assertEqual(self._bash(m, "cd sub && cat ../a.py ../../x.py && cd /tmp && cat b.py"),
+                         [("a.py", "read", None)])
+        self.assertEqual(self._bash(m, "cd /tmp && python3 -I - <<'EOF'\nimport json\nopen('src/a.py')\nEOF"), [])
+        self.assertEqual(self._bash(m, "cat /etc/hosts ~/x .../y"), [])
+        cut = "cat " + "d/" * 96 + "half"                  # exactly the 200-char cap: the last token may be cut
+        self.assertEqual(len(cut), 200)
+        self.assertEqual(self._bash(m, cut), [])
+        self.assertEqual(self._bash(m, "cat 'unbalanced.py"), [("unbalanced.py", "read", None)])
+
+    def test_lists_never_cover_contents(self):
+        m = self._mod()
+        self.assertEqual(self._bash(m, "find . -path ./node_modules -prune -o -iname '*draft*' -print; ls src"),
+                         [(".", "list", None), ("src", "list", None)])
+        self.assertFalse(m.covers({"path": ".", "how": "list"}, "src/a.go"))
+        self.assertTrue(m.covers({"path": ".", "how": "grep"}, "src/a.go"))
+        self.assertTrue(m.covers({"path": "src", "how": "grep"}, "src/a.go"))
+        self.assertFalse(m.covers({"path": "src", "how": "grep"}, "srcx/a.go"))
+        self.assertTrue(m.covers({"path": "test*", "how": "grep"}, "tests/t.py"))
+        self.assertEqual(m.files_looked([{"calls": [{"tool": "Bash", "arg": "cat a.py; grep -n x a.py"},
+                                                    {"tool": "Read", "arg": "a.py"}]}]), {"a.py": ["grep", "read"]})
 
 
 class TestSliceTrain(unittest.TestCase):
