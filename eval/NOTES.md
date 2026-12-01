@@ -3114,12 +3114,12 @@ whose kept findings sit at the flaw's line with another claim**: nestjs-yalc #0,
 run), katana, ia-dev-environment #28, hm-cupano #0 (some runs). The verifier costs 1 cell of 15, as 11-28 said: a
 verifier lever has nothing to restore here.
 
-**What this points at.** Context levers are closed for these flaws (above) as measured: the assume_check ran
-tool-less at effort medium (see the correction below), so the closure holds for that setup, not for the first
-pass's own. The site-revisit check below runs in the first pass's setup, so it also tests that limit. Most
-remaining misses are attention: the reviewer looked at the right lines, wrote the first defect it saw there, and moved on. Recall-first's "two flaws at
-one line count as two" was meant to fix this and didn't. rf-s1 still holds another claim at the line for nestjs,
-dotnet #0, katana and ia-dev (table above, and 08a49ca). That is this lever's main falsifier on record.
+**What this points at.** Context levers are closed for these flaws (above) as measured: the assume_check ran tool-less
+at effort medium (see the correction below), so the closure holds for that setup, not for the first pass's own. The
+site-revisit check below runs in the first pass's setup, so it also tests that limit. Most remaining misses are
+attention: the reviewer looked at the right lines, wrote the first defect it saw there, and moved on. Recall-first's
+"two flaws at one line count as two" was meant to fix this and didn't. rf-s1 still holds another claim at the line for
+nestjs, dotnet #0, katana and ia-dev (table above, and 08a49ca). That is this lever's main falsifier on record.
 
 **Lever, pre-registered before any script or call: a second look at the reported sites.** After the first pass, one
 call per PR with read tools on the PR-head checkout is given the PR's title, body and diff, plus the run's kept
