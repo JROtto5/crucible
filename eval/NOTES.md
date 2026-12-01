@@ -3137,8 +3137,12 @@ pass has spent its attention, and it can only add claims.
   Sites = every kept finding and nit of that run's review.json, grouped into one site per file and 10-line window,
   ordered by severity then diff order, **capped at 12 sites**. The cap is fixed without looking at where the flaw's
   site ranks. Whether the flaw's own site made the 12 is printed and is not a reason to re-run.
-- **Model and budget:** the first pass's model (Opus 5.5), `--effort medium`, Read/Grep/Glob only, $1.50 per call,
-  **$9 total cap**. $1.50, not assume_check's $0.50: those calls were tool-less ($0.12–0.37 each), and this one
+- **Model, tools and budget:** the same as the first pass's call (review.py, `kind="review"`): Opus 5.5 at
+  `claude()`'s default effort **high**, and `util.TOOLS_READ` (Read, Grep, Glob, `git diff/log/show/grep/blame`, `ls`),
+  on a PR-head checkout; $1.50 per call, **$9 total cap**. *Correction to the assume_check entry above:* its
+  registration called `--effort medium` "the first pass's effort", but the first pass runs at `high`. The check ran
+  at medium, as registered. Its result stands as measured, and it may understate what the first pass's own effort
+  names. $1.50, not assume_check's $0.50: those calls were tool-less ($0.12–0.37 each), and this one
   takes read-tool turns on a checkout. The ledger is assume_check.py's: it counts every charged call and only grows,
   a failed call costs at least $1.50, and a call starts only if the ledger plus $1.50 stays within $9. So a failed
   call is retried only while that holds. A PR whose call still has no answer is scored as **not raised**, never
@@ -3152,7 +3156,8 @@ pass has spent its attention, and it can only add claims.
   miss)`; ia-dev #28 `golden` AND `(fixture|GoldenFileTest|test)`; hm-cupano `timeout` AND `(600|default)`. A regex hit
   is then confirmed by hand against the flaw text (same defect, not the same words). A confirmed hit counts once per
   flaw.
-- **Bars:** (a) **≥ 3 of the 6 flaws raised**, (b) mean added cost **≤ $1.00 per PR**. Both must hold. Printed, not
+- **Bars:** (a) **≥ 3 of the 6 flaws raised**, (b) mean added cost **≤ $1.00 per PR**, where the mean is the
+  ledger total ÷ 6 (failed calls and retries included, at the amounts charged). Both must hold. Printed, not
   barred: new claims per PR, and how many of them repeat a settled claim.
 - **What each outcome leads to.** (a) and (b) met → a TRAIN subset arm (the 6 PRs plus the stage-1 set's 3 clean
   ones, COST RULE), with the pass behind a knob and its own bars, including false alarms on the clean 3, registered
