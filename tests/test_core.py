@@ -11561,7 +11561,24 @@ class TestAssumeCheck(unittest.TestCase):
         self.assertEqual(seen, [1, 2, 3, 4, 5])
         self.assertEqual(rec[first]["assumptions"], [{}])
         self.assertEqual(sum(1 for r in rec.values() if r["error"]), 1)
-        self.assertIn("this run $1.30", so.getvalue())                # 4 x 0.20 + the failed call at 0.50
+        self.assertIn("stored total $1.40", so.getvalue())            # 0.10 kept + 4 x 0.20 + the failed call at 0.50
+        failed = next(r for r in rec.values() if r["error"])
+        self.assertEqual((failed["cost_usd"], failed.get("cost_estimated")), (0.5, True))
+        # the cap counts the stored total: with $2.80 stored, re-asking the failed PR ($0.50 charged) is refused
+        data = json.load(open(out))
+        next(r for r in data["prs"].values() if not r["error"] and r["cost_usd"] == 0.2)["cost_usd"] = 1.6
+        with open(out, "w") as fh:
+            json.dump(data, fh)
+        calls.clear()
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            m.ask(d)
+        self.assertEqual(calls, [])
+
+    def test_score_marks_an_absent_pr_incomplete(self):
+        m = self._mod()
+        rows = [({1}, 1, None)] * 3 + [(set(), 0, "absent")]
+        self.assertTrue(m.bar(rows)[2].startswith("INCOMPLETE"))       # 3 reached, but one PR never asked
 
 
 class TestTraceFiles(unittest.TestCase):
