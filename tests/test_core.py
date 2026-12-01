@@ -11302,6 +11302,33 @@ class TestCreditSourceTag(unittest.TestCase):
         self.assertEqual(m.tag({"source": "review"}), "review")
 
 
+class TestRoundsReach(unittest.TestCase):
+    """eval/replays/rounds_reach.py reach(): a credit counts for a sample only when its candidate joins to that
+    sample's item (and, for a seat, an item that seat raised); unmatched and other-seat credits reach nothing."""
+    def test_reach_join_and_seat(self):
+        import importlib.util, sys as _sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        _sys.path.insert(0, d)
+        try:
+            spec = importlib.util.spec_from_file_location("rb_rounds", os.path.join(d, "rounds_reach.py"))
+            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        finally:
+            _sys.path.remove(d)
+        rev = {"findings": [{"title": "Cache read unsynced", "severity": "high", "seat": 2, "source": "review"},
+                            {"title": "Both saw it", "severity": "medium", "seat": 1, "seats": [1, 2]}],
+               "nits": [{"title": "Nit here", "severity": "low", "source": "nit"}]}
+        c = lambda msg, idx: {"message": msg, "covered_golden_indices": idx}
+        cands = [c("[high] Cache read unsynced: the impl reads it", [4]), c("[medium] Both saw it: x", [7]),
+                 c("[low] Nit here: y", [9]), c("[high] Not in the review: z", [11])]
+        self.assertEqual(m.reach(cands, rev, [4], seat=2), (True, ["seat2"]))
+        self.assertEqual(m.reach(cands, rev, [4], seat=1), (False, ["other seat"]))
+        self.assertEqual(m.reach(cands, rev, [7], seat=1), (True, ["both"]))      # a merged claim counts for each seat
+        self.assertEqual(m.reach(cands, rev, [9, 10]), (True, ["nit"]))
+        self.assertEqual(m.reach(cands, rev, [11]), (False, ["unmatched"]))        # credited, but joins to no item
+        self.assertEqual(m.reach(cands, rev, [5]), (False, []))
+        self.assertEqual(m.covered(cands), {4, 7, 9, 11})
+
+
 class TestFlawsReach(unittest.TestCase):
     """eval/replays/flaws_reach.py: the committed flaw grouping loads, and where() ranks kept-near over dropped-near
     over same-file over budget."""

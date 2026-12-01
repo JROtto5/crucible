@@ -3266,3 +3266,47 @@ whose file is in its `coverage.missing` and not in r8base's is printed as `budge
 This is TRAIN only. Nothing in held-out 50 or FINAL 84 is read.
 
 The next step writes `eval/replays/rounds_reach.py`, committed with its output. Nothing for it exists yet.
+
+### 2026-12-01 · round variance, read: seat 1 reaches 0 of 8, five samples 2 of 8; G1 and G2 NOT met, written off ($0)
+
+`eval/replays/rounds_reach.py`, written after the gate above was pushed (8706ee6, d2f4fbe) and run on blaze-3 with
+`stage1.py`, `credit_source.py`, `flaws_reach.py` and `flaws_train.tsv` beside it. TRAIN only, nothing sealed read.
+
+| flaw in T | r8base | r8train | seat 1 | seat 2 | rf-s1 |
+|---|---|---|---|---|---|
+| Maui #3 | none | none | dnear | dnear | **reached** (review) |
+| AO [4,17] | file | file | file | file | file |
+| mississippi #20 | budget | budget | budget | budget | budget |
+| nestjs-yalc #0 | near | near | near | near | near |
+| entebus #32 | file | file | near | near | file |
+| dotnet/android #0 | near | near | near | near | near |
+| ia-dev-environment #28 | near | dnear | near | **reached** (seat 2) | near |
+| obot #0 | near | near | near | near | file |
+
+**Bars.** (G1) seat 1 reaches **0 of 8**, against a bar of ≥ 3: **NOT MET**. (G2) the union of all five reaches **2 of 8**
+(Maui #3, ia-dev #28), against a bar of ≥ 3: **NOT MET**. (C) r8base's mean `cost_review_usd` is **$2.12 per PR** over the
+13 (`cost_usd` $3.07), against a bar of ≤ $0.44: it fails for a full-review sample, as the entry said it would. The
+outcome is the one stated as expected. ia-dev #28's one seat-1 credit row joins to an item seat 2 raised ("other
+seat"), so it counts for seat 2 only. How to read the non-reached cells: for seat 1 and seat 2, `where()` reads the
+whole seat-s1 review.json, both seats together, so `near` there means the run had an item at the line, not
+necessarily that seat. No seat-1 miss was re-classed `budget` by the caveat rule.
+
+**Outcome, as pre-registered: neither met, so round variance is written off for these flaws.** A third
+same-setup sample adds nothing over two rounds, and changing the model or brief adds 2 (the seat and recall-first
+gains already on record). The near cells repeat across all five samples for nestjs, dotnet #0 and obot. Five samples
+sit at the same lines and write the same other claims, so the misses are not sampling noise.
+
+**The finding (the gate's "neither met" branch).** Five levers have now failed their $0 gates on TRAIN's
+never-raised high flaws:
+- the second seat (ff707ff);
+- recall-first (9a0065e);
+- mentions (5affbd0);
+- the call slice with the assumption check (fb364ec);
+- the site revisit (1ced664);
+- and now round variance.
+
+Each gets these flaws to 0–2 of the targets. For the three "at the line, another claim" flaws (nestjs, dotnet #0, obot), five
+samples, two briefs and two models all agree: none of them gets to the defect. So no setting of the current first pass
+does. No sixth lever starts without new outside research (FOCUS 11-30 b item 2). docs/research/2026-12-out-of-diff-evidence.md
+is that research's first pass. Its catalogue items 2 (peer convention as a majority rule), 7 (co-change) and 9
+(test-gap prompts) are the ones no lever here has tested. Each needs its own $0 reach replay and a gate set first.
