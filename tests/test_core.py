@@ -11616,6 +11616,72 @@ class TestAssumeCheck(unittest.TestCase):
         self.assertIn("bar: 0 of 6 reached within 1500 lines (bar >= 3): INCOMPLETE", so.getvalue())
 
 
+class TestSiteCheck(unittest.TestCase):
+    """eval/replays/site_check.py (the paid site-revisit check, pre-registered in eval/NOTES 2026-12-01): the fixed
+    prompt, sites (10-line windows, severity then diff order, cap 12), the regexes, the ledger cap. No model call."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_site", os.path.join(d, "site_check.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_sites_group_order_and_cap(self):
+        m = self._mod()
+        diff = "diff --git a/b.py b/b.py\n@@\ndiff --git a/a.py b/a.py\n@@\n"
+        f = lambda sev, file, line, t="t": {"severity": sev, "file": file, "line": line, "title": t}
+        rv = {"findings": [f("low", "a.py", 3), f("important", "a.py", 40), f("medium", "PR_DRAFT.md", 1),
+                           f("medium", "a.py", 9, "same window")],
+              "nits": [f("low", "b.py", 15), f("low", "b.py", 25)]}
+        ss = m.sites(rv, diff)
+        self.assertEqual([(s["file"], s["line"], s["severity"]) for s in ss],
+                         [("a.py", 40, "important"), ("a.py", 3, "medium"), ("PR_DRAFT.md", 1, "medium"),
+                          ("b.py", 15, "low"), ("b.py", 25, "low")])          # a.py:3 and :9 share a window
+        self.assertEqual(len(ss[1]["items"]), 2)
+        many = {"findings": [f("low", "a.py", 10 * i) for i in range(20)], "nits": []}
+        self.assertEqual(len(m.sites(many, diff)), m.MAX_SITES)
+        text = m.build_input({"title": "T", "body": None}, "DIFF", ss)
+        self.assertTrue(text.startswith(m.PROMPT) and "PR title: T" in text and text.endswith("DIFF"))
+        self.assertIn("- a.py:9 [medium] same window", text)
+        self.assertNotIn("nestjs", m.PROMPT.lower())
+        self.assertTrue(m.in_sites([("a.py", 41, 41)], ss))
+        self.assertFalse(m.in_sites([("a.py", 60, 70)], ss))                 # 40-49 window ends 3 lines short
+
+    def test_regexes_and_repeats(self):
+        m = self._mod()
+        g = {x[2]: x for x in m.GATE}
+        self.assertEqual(len(m.GATE), 6)
+        hit = lambda flaw, title, body="": m.regex_hit({"title": title, "body": body}, *g[flaw][4:])
+        self.assertTrue(hit("nestjs-yalc #0", "Upsert drops the GUID", "the caller-provided key is lost"))
+        self.assertFalse(hit("nestjs-yalc #0", "Upsert drops the GUID"))      # both halves needed
+        self.assertTrue(hit("hm-cupano #0", "ctx.execute uses the default timeout"))
+        self.assertTrue(hit("dotnet/android #0", "Designer is not rewritten"))
+        ss = [{"file": "a.py", "line": 3, "items": [("low", 3, "Raw Error instead of the helper")]}]
+        self.assertTrue(m.repeats({"file": "a.py", "line": 6, "title": "Raw Error, not the helper"}, ss))
+        self.assertFalse(m.repeats({"file": "a.py", "line": 9, "title": "Raw Error, not the helper"}, ss))
+
+    def test_ask_stops_at_the_cap_and_score_counts_missing_as_not_raised(self):
+        import contextlib, io
+        m = self._mod()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        out = os.path.join(d, "out.json")
+        with open(out, "w") as fh:
+            json.dump({"model": "x", "effort": "high", "spent_usd": m.TOTAL - m.PER_CALL + 0.01, "prs": {}}, fh)
+        with unittest.mock.patch.object(m, "OUT", out), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                m.ask(d, d)                               # refused before any input is read or call made
+        self.assertIn("cap", str(cm.exception))
+        k = m.GATE[0][0]
+        data = {"spent_usd": 6.0, "prs": {k: {"error": None, "cost_usd": 1.0, "sites": [], "claims": [
+            {"file": "x", "line": 1, "title": "guid is never supplied", "body": ""}]},
+            m.GATE[1][0]: {"error": "timed out", "cost_usd": 1.5}}}
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            raised, mean = m.score(data)
+        self.assertEqual((raised, mean), ([m.GATE[0][2]], 1.0))
+        self.assertIn("not raised", so.getvalue())
+
+
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
     Bash args below are shapes recorded in real tool_traces (11-30/12-01 reviews), paths shortened."""
