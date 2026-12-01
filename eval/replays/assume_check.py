@@ -61,10 +61,10 @@ def ask(pr_dir, force=False):
     out = {"model": model, "effort": "medium", "prs": {}}
     old = json.load(open(OUT)) if os.path.exists(OUT) else None
     spent = (old.get("spent_usd", sum(r.get("cost_usd", 0) for r in old["prs"].values())) if old else 0.0)
-    if old and not force:
-        out = old
+    if old:
+        out = old                    # under --force too: each stored record stays until its PR is re-asked (review123)
     for k, flaw, _, _ in A.GATE:
-        if k in out["prs"] and not out["prs"][k].get("error"):
+        if not force and k in out["prs"] and not out["prs"][k].get("error"):
             print(f"{flaw:26} kept from {os.path.basename(OUT)}")
             continue
         if spent + PER_CALL > TOTAL:
@@ -216,7 +216,8 @@ def score(run):
     man = {f"{m['nwo'].replace('/', '_')}_{m['pr_number']}-{m['head'][:8]}": m
            for m in json.load(open(f"{B}/corpus/manifest.json"))}
     data = json.load(open(OUT))
-    print(f"model {data['model']} effort {data['effort']}, ${data.get('total_usd', 0):.2f} for the calls")
+    print(f"model {data['model']} effort {data['effort']}, ${data.get('total_usd', 0):.2f} for the stored answers, "
+          f"${data.get('spent_usd', data.get('total_usd', 0)):.2f} spent over all runs")
     rows = []
     for k, flaw, path_ok, line_ok in A.GATE:
         rec = data["prs"].get(k)
