@@ -11328,6 +11328,36 @@ class TestRoundsReach(unittest.TestCase):
         self.assertEqual(m.reach(cands, rev, [5]), (False, []))
         self.assertEqual(m.covered(cands), {4, 7, 9, 11})
 
+    def _m(self):
+        import importlib.util, sys as _sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        _sys.path.insert(0, d)
+        try:
+            spec = importlib.util.spec_from_file_location("rb_rounds2", os.path.join(d, "rounds_reach.py"))
+            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        finally:
+            _sys.path.remove(d)
+        return m
+
+    def test_targets_are_flaws_neither_r8_round_credits(self):
+        m = self._m()
+        fl = [("a", [1], "credited by r8base", "sure"), ("a", [2, 3], "credited by r8train on one index", "sure"),
+              ("a", [4], "credited by neither", "sure"), ("b", [0], "not a stage-1 PR", "sure"),
+              ("c", [5], "rf-s1 only: still in T", "sure")]
+        cov = lambda *i: [{"covered_golden_indices": list(i)}]
+        runs = {"r8base": {"a": cov(1)}, "r8train": {"a": cov(3), "c": cov(9)}, "rf-s1": {"c": cov(5)}}
+        self.assertEqual(m.targets(fl, ["a", "c"], runs),
+                         [("a", [4], "credited by neither"), ("c", [5], "rf-s1 only: still in T")])
+
+    def test_budget_reclass_only_new_missing_files(self):
+        m = self._m()
+        rev = {"coverage": {"missing": ["x.py", "y.py"]}}
+        rev0 = {"coverage": {"missing": ["y.py"]}}
+        self.assertEqual(m.budget_reclass("file", {"x.py"}, rev, rev0), "budget")   # missing only in seat-s1
+        self.assertEqual(m.budget_reclass("none", {"y.py"}, rev, rev0), "none")     # r8base missed it too
+        self.assertEqual(m.budget_reclass("near", {"x.py"}, rev, rev0), "near")     # an item was at the line
+        self.assertEqual(m.budget_reclass("file", {"x.py"}, rev, {}), "budget")
+
 
 class TestFlawsReach(unittest.TestCase):
     """eval/replays/flaws_reach.py: the committed flaw grouping loads, and where() ranks kept-near over dropped-near

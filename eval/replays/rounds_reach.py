@@ -48,6 +48,22 @@ def reach(cands, rev, idx, seat=None):
     return hit, sorted(set(notes))
 
 
+def targets(fl, prs, runs):
+    """T: [(key, idx, text)] of the flaws fl ((key, idx, text, conf) rows) on the PRs prs that neither r8base nor
+    r8train credits, by the scorer's rule. runs: {run: {pr_key: candidates}}."""
+    return [(k, idx, text) for k, idx, text, _ in fl if k in prs
+            and not any(set(idx) & covered(runs[r].get(k, [])) for r in ("r8base", "r8train"))]
+
+
+def budget_reclass(cell, files, rev, rev0):
+    """A seat-1 miss is 'budget' (NOTES caveat: seat 1 shared its budget with seat 2) when its cell is none or file
+    and one of the flaw's files is in seat-s1's coverage.missing but not in r8base's (rev0). Still not reached."""
+    if cell not in ("none", "file"):
+        return cell
+    miss = lambda r: set((r.get("coverage") or {}).get("missing") or [])
+    return "budget" if files & (miss(rev) - miss(rev0)) else cell
+
+
 def load(run):
     """{pr_key: candidates} of a stored run's judge output."""
     return {p["pr_key"]: p["candidate_findings"]
@@ -69,8 +85,7 @@ def main():
             if k in sealed:
                 sys.exit(f"refused: {k} is sealed ({r})")
     prs = sorted(runs["seat-s1"])
-    T = [(k, idx, text) for k, idx, text, _ in flaws() if k in prs
-         and not any(set(idx) & covered(runs[r].get(k, [])) for r in ("r8base", "r8train"))]
+    T = targets(flaws(), prs, runs)
     print(f"stage-1 PRs: {len(prs)}; T (credited by neither r8 round): {len(T)} flaws")
     got = {name: set() for name, _, _ in SAMPLES}
     for k, idx, text in T:
@@ -83,13 +98,17 @@ def main():
                 got[name].add((k, tuple(idx)))
                 cell = "REACHED"
             else:
-                cell, _ = where([g[i] for i in idx], rev) if rev else ("-", [])
-                if name == "seat1" and cell in ("none", "file"):
-                    miss1 = set((rev.get("coverage") or {}).get("missing") or [])
-                    miss0 = set((review("r8base", k).get("coverage") or {}).get("missing") or [])
-                    if {g[i]["file"] for i in idx} & (miss1 - miss0):
-                        cell = "budget"
-            print(f"  {name:8} {cell:8} {' '.join(notes)}")
+                cell, near = where([g[i] for i in idx], rev) if rev else ("-", [])
+                if name == "seat1":
+                    cell = budget_reclass(cell, {g[i]["file"] for i in idx}, rev, review("r8base", k))
+                if name.startswith("seat"):     # where() reads the whole seat-s1 review: tag each near item's seat
+                    by = {(y.get("title") or "")[:90]: sorted(seats_of(y)) for t in ("findings", "nits", "dropped",
+                          "nits_dropped") for y in rev.get(t) or []}
+                    near = [f"{n} seats={by.get(n.split(' ', 1)[1] if ' ' in n else '', '?')}" for n in near]
+                notes += list(dict.fromkeys(near))
+            print(f"  {name:8} {cell:8} {notes[0] if notes else ''}")
+            for n in notes[1:]:
+                print(f"  {'':17} {n}")
     union = set().union(*got.values())
     print("\nreached of T: " + ", ".join(f"{n} {len(s)}" for n, s in got.items()) + f"; union of all five {len(union)}")
     g1, g2 = len(got["seat1"]) >= BAR, len(union) >= BAR
