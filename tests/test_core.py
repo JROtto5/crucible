@@ -11503,6 +11503,9 @@ class TestTraceFiles(unittest.TestCase):
         self.assertEqual(self._bash(m, "git grep -n Foo HEAD~2 main..topic src"), [("src", "grep", None)])
         self.assertEqual(self._bash(m, "git grep -n -e Foo HEAD main -- lib"), [("lib", "grep", None)])   # review118
         self.assertEqual(self._bash(m, "git grep Foo src/../lib ../x"), [("lib", "grep", None)])     # paths, not ranges
+        self.assertEqual(self._bash(m, "git grep -n -e Foo HEAD src"), [("src", "grep", None)])     # review119
+        self.assertEqual(self._bash(m, "git grep -e Foo lib"), [("lib", "grep", None)])
+        self.assertEqual(self._bash(m, "git grep Foo HEAD:lib"), [("lib", "grep", None)])
         self.assertEqual(self._bash(m, "git grep Foo HEAD~1..HEAD a...b"), [(".", "grep", None)])
         for pat in ("^class Foo", "a..b", "foo~bar", "deadbeef", "HEAD"):    # a pattern is never a rev (review117)
             with self.subTest(pat=pat):
