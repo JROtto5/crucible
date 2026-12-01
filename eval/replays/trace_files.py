@@ -6,22 +6,32 @@ directly, but most looking happens in Bash (`sed -n`, `cat`, `grep -rn`, `rg`, `
 evidence file opened?" join (eval/NOTES 2026-11-30, "never looked" vs "looked and dismissed") has to read shell
 commands too. `looked_at(call)` does that, best effort:
 
-- `how` is "read" (contents shown: cat/head/tail/sed/awk/nl/wc/less/bat, Read, git show REV:path, git diff/log/show
-  -- path), "grep" (searched: grep/egrep/fgrep/rg/ag/git grep, Grep; the pattern is kept) or "list" (ls/find/tree,
-  Glob). Anything else (python, node, test runners, gh) reports nothing: a script's own file reads are not visible.
-- Paths are relative to the checkout as the trace keeps them. `cd`/`git -C` inside one command are followed; a path
-  under a directory outside the checkout (`/tmp`, `~`, `.../x`, `..` past the root) is dropped, not guessed at.
-- An arg cut at the trace's TRACE_ARG_CHARS (200) may end in half a token: the last token is then dropped.
-- A heredoc body (`<<'EOF'`) is a script, not a path list: the command is read up to the `<<` only.
+- `how` is "read" (contents shown: cat/head/tail/sed/awk/nl/wc/less/bat, `< file`, Read, `git show REV:path`,
+  `git cat-file`, `git blame`), "grep" (searched: grep/egrep/fgrep/rg/ag/git grep, Grep; the pattern is kept),
+  "probe" (`git diff`/`git log`/`git show REV -- path`: changes or history of the path, not its contents; an evidence
+  file the PR doesn't touch shows nothing there) or "list" (ls/find/tree/git ls-files, Glob). Anything else (python,
+  node, test runners, gh) reports nothing: a script's own file reads are not visible.
+- `lines`, when known, is "A-B", "A-$" or "A": Read's offset/limit and `sed -n A,Bp` both map to it.
+- Paths are relative to the checkout as the trace keeps them. `cd`/`pushd`/`git -C` are followed, and a `cd` inside
+  `( ... )` ends with the group. A path under a directory outside the checkout (`/tmp`, `~`, `.../x`, `..` past the
+  root) is dropped, not guessed at. `REV:path` is from the repository root unless it starts with `./` or `../`.
+- The command is split by a small quote-aware lexer: newlines, `;`, `&&`, `||`, `|`, `&` and `( )` separate commands;
+  `>`/`>>`/`2>`/`&>` targets are dropped; a heredoc body (`<<'EOF'` ... `EOF`) is skipped and the commands after its
+  terminator are read; `<<<` strings are dropped. `if/then/do/else/{/!` before a command are skipped.
+- An arg cut at the trace's TRACE_ARG_CHARS (200) may end in half a token: the last word is then dropped.
 
 Not wired into review.py; analysis only. With file arguments it prints, per review.json, each traced call's files."""
-import fnmatch, json, posixpath, re, shlex, sys
+import fnmatch, json, os, posixpath, re, sys
 
-ARG_CAP = 200                       # crucible.util.TRACE_ARG_CHARS when this was written
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from crucible.util import TRACE_ARG_CHARS as ARG_CAP  # noqa: E402  (the cut this module undoes)
 READERS = {"cat", "head", "tail", "sed", "awk", "nl", "wc", "less", "more", "bat", "cut", "sort", "uniq", "xxd", "od"}
 GREPS = {"grep", "egrep", "fgrep", "rg", "ag"}
 LISTERS = {"ls", "find", "tree"}
 SEPS = {"&&", "||", ";", "|", "&", "\n", "(", ")", "|&", ";;"}
+OPS = ["<<<", "<<-", "&&", "||", "|&", ";;", ">>", "&>", ">&", "<<", ";", "|", "&", "(", ")", "<", ">"]
+PREFIX = {"{", "}", "!", "if", "then", "do", "else", "elif", "while", "until"}
+REV = re.compile(r"^(?:HEAD|FETCH_HEAD|ORIG_HEAD|[0-9a-f]{7,40}|(?:origin|upstream)/\S+)(?:[~^@].*)?$|\.\.|[~^]")
 # options that take a value as the next token, per command family
 VALUE_OPTS = {
     "head": {"-n", "-c"}, "tail": {"-n", "-c"}, "cut": {"-d", "-f", "-c", "-b"}, "sort": {"-k", "-t"},
@@ -32,25 +42,124 @@ VALUE_OPTS = {
     "ls": {"-I", "--ignore"}, "tree": {"-L", "-I", "-P"},
 }
 VALUE_OPTS["egrep"] = VALUE_OPTS["fgrep"] = VALUE_OPTS["grep"]
-REDIRECT = re.compile(r"(?:(?<=\s)|^)\d?(?:>>|>|<)&?\s*(?:&\d|[^\s|;&()]+)")
 SED_LINES = re.compile(r"^\s*(\d+)\s*(?:,\s*(\d+|\$))?\s*p\s*$")
 
 
-def _tokens(cmd):
-    """A shell command -> tokens, separators kept as their own tokens. Falls back to a plain split when the quoting is
-    unbalanced (a command cut by the trace's arg cap)."""
-    cut = cmd.find("<<")
-    if cut >= 0:
-        cmd = cmd[:cut]
-    cmd = REDIRECT.sub(" ", cmd)
-    lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()")
-    lex.whitespace = " \t\r"          # newlines separate commands, so keep them as tokens
-    lex.whitespace_split = True
-    lex.commenters = ""
-    try:
-        return [t for t in lex]
-    except ValueError:
-        return re.findall(r"&&|\|\||[;&|()\n]|[^\s;&|()]+", cmd.replace("'", " ").replace('"', " "))
+def _lex(cmd):
+    """A shell command -> items: ("w", word) with quotes removed, or ("op", operator). Quote-aware; `$( )` and
+    backticks stay inside their word; a heredoc's body is skipped up to its terminator line; an unbalanced quote (a
+    command cut by the trace's arg cap) ends the word."""
+    items, i, n, word, inword, pending = [], 0, len(cmd), [], False, []
+
+    def end():
+        nonlocal word, inword
+        if inword:
+            items.append(("w", "".join(word)))
+        word, inword = [], False
+
+    def read_word(j):
+        """A bare word at j (for a heredoc delimiter) -> (word, next index)."""
+        while j < n and cmd[j] in " \t":
+            j += 1
+        out = []
+        while j < n and cmd[j] not in " \t\n;&|()<>":
+            c = cmd[j]
+            if c in "'\"":
+                k = cmd.find(c, j + 1)
+                k = n if k < 0 else k
+                out.append(cmd[j + 1:k]); j = k + 1
+            else:
+                out.append(c.replace("\\", "")); j += 1
+        return "".join(out), j
+
+    while i < n:
+        c = cmd[i]
+        if c == "\\" and i + 1 < n:
+            if cmd[i + 1] != "\n":
+                word.append(cmd[i + 1]); inword = True
+            i += 2
+        elif c == "'":
+            k = cmd.find("'", i + 1)
+            k = n if k < 0 else k
+            word.append(cmd[i + 1:k]); inword = True; i = k + 1
+        elif c == '"':
+            j, out = i + 1, []
+            while j < n and cmd[j] != '"':
+                if cmd[j] == "\\" and j + 1 < n and cmd[j + 1] in '$`"\\\n':   # bash: only these escape in "..."
+                    out.append(cmd[j + 1]); j += 2
+                else:
+                    out.append(cmd[j]); j += 1
+            word.append("".join(out)); inword = True; i = j + 1
+        elif c == "$" and cmd.startswith("$(", i):
+            depth, j = 0, i
+            while j < n:
+                depth += cmd[j] == "("
+                depth -= cmd[j] == ")"
+                j += 1
+                if depth == 0 and cmd[j - 1] == ")":
+                    break
+            word.append(cmd[i:j]); inword = True; i = j
+        elif c == "`":
+            k = cmd.find("`", i + 1)
+            k = n if k < 0 else k
+            word.append(cmd[i:k + 1]); inword = True; i = k + 1
+        elif c == "#" and not inword:
+            while i < n and cmd[i] != "\n":
+                i += 1
+        elif c in " \t\r":
+            end(); i += 1
+        elif c == "\n":
+            end(); items.append(("op", "\n")); i += 1
+            while pending:                               # heredoc bodies follow this newline
+                delim = pending.pop(0)
+                while i < n:
+                    k = cmd.find("\n", i)
+                    k = n if k < 0 else k
+                    line, i = cmd[i:k], k + 1
+                    if line.strip() == delim:
+                        break
+        else:
+            op = next((o for o in OPS if cmd.startswith(o, i)), None)
+            if op is None:
+                word.append(c); inword = True; i += 1
+                continue
+            if op in (">", ">>", ">&", "<", "<<", "<<-", "<<<") and inword and "".join(word).isdigit():
+                word, inword = [], False                 # 2>/dev/null: the fd is not an argument
+            end()
+            i += len(op)
+            if op in ("<<", "<<-"):
+                delim, i = read_word(i)
+                if delim:
+                    pending.append(delim)
+            else:
+                items.append(("op", op))
+    end()
+    return items
+
+
+def _commands(items):
+    """Lexed items -> ("sep", op) and ("cmd", words, input files) in order. Redirect targets are dropped, `< f` is an
+    input file, a `<<<` string is dropped."""
+    words, inputs, skip = [], [], None
+    for kind, v in items:
+        if skip:
+            if kind == "w":
+                if skip == "<":
+                    inputs.append(v)
+                skip = None
+                continue
+            skip = None
+        if kind == "w":
+            words.append(v)
+        elif v in (">", ">>", "&>", ">&", "<", "<<<"):
+            skip = v
+        else:
+            if words or inputs:
+                yield ("cmd", words, inputs)
+            words, inputs = [], []
+            yield ("sep", v)
+    if words or inputs:
+        yield ("cmd", words, inputs)
 
 
 def _resolve(path, cwd):
@@ -98,9 +207,21 @@ def _sed_lines(script):
     return f"{m.group(1)}-{m.group(2)}" if m.group(2) else m.group(1)
 
 
-def _segment(seg, cwd, piped):
-    """One simple command -> (hits, new cwd). `piped` means stdin is a pipe (no file args = reading the pipe)."""
+def _read_lines(v):
+    """The trace's Read "offset+limit" ("40+20", "40+") -> "40-59" / "40-$"."""
+    m = re.fullmatch(r"(\d+)\+(\d*)", str(v or ""))
+    if not m:
+        return v or None
+    a = int(m.group(1))
+    return f"{a}-{a + int(m.group(2)) - 1}" if m.group(2) else f"{a}-$"
+
+
+def _segment(seg, cwd, piped, inputs=()):
+    """One simple command -> (hits, new cwd). `piped` means stdin is a pipe (no file args = reading the pipe);
+    `inputs` are its `< file` redirects."""
     hits = []
+    while seg and seg[0] in PREFIX:
+        seg = seg[1:]
     while seg and re.match(r"^[A-Za-z_]\w*=", seg[0]):          # FOO=1 cmd
         seg = seg[1:]
     while seg and seg[0] in ("timeout", "time", "env", "nice", "command", "sudo", "xargs"):
@@ -110,6 +231,13 @@ def _segment(seg, cwd, piped):
     if not seg:
         return hits, cwd
     cmd, args = posixpath.basename(seg[0]), seg[1:]
+    if inputs and (cmd in READERS or cmd in GREPS):
+        for p in inputs:
+            r = _resolve(p, cwd)
+            if r:
+                hits.append({"path": r, "how": "read"} if cmd in READERS else
+                            {"path": r, "how": "grep", "pattern": _pattern(cmd, args)})
+        piped = True                                    # stdin is the file: no operand means the input
     if cmd == "cd":
         return hits, _cd(args[0] if args else "~", cwd)
     if cmd == "pushd" and args:
@@ -128,23 +256,31 @@ def _segment(seg, cwd, piped):
             return hits, cwd
         sub, rest = args[0], args[1:]
         if sub == "grep":
-            hits += _grep("grep", rest, here, piped=False, git=True)
+            if "--" in rest:                            # git grep PAT [REV...] -- PATH...: before -- are revs
+                k = rest.index("--")
+                head, _ = _operands("grep", rest[:k])
+                pre = [a for a in rest[:k] if a not in head[1:]]
+                hits += _grep("grep", pre + rest[k + 1:], here, piped=False, git=True)
+            else:
+                hits += _grep("grep", [a for a in rest if not REV.search(a) or a.startswith("-")], here,
+                              piped=False, git=True)
         elif sub in ("show", "diff", "log", "blame", "cat-file"):
-            if "--" in rest:
-                for p in rest[rest.index("--") + 1:]:
-                    r = _resolve(p, here)
-                    if r:
-                        hits.append({"path": r, "how": "read"})
+            ops = rest[rest.index("--") + 1:] if "--" in rest else []
+            for p in ops:                               # changes or history of the path, not its contents
+                r = _resolve(p, here)
+                if r and sub != "blame":
+                    hits.append({"path": r, "how": "probe"})
             for a in rest:
                 if ":" in a and not a.startswith("-") and sub in ("show", "cat-file"):
-                    r = _resolve(a.split(":", 1)[1], here)
+                    q = a.split(":", 1)[1]
+                    r = _resolve(q, here if q.startswith(("./", "../")) else ".")
                     if r:
                         hits.append({"path": r, "how": "read"})
             if sub == "blame":
-                ops, _ = _operands("blame", [a for a in rest if a != "--"])
-                for p in ops[-1:]:
+                bops, _ = _operands("blame", [a for a in rest if a != "--"])
+                for p in bops[-1:]:
                     r = _resolve(p, here)
-                    if r and {"path": r, "how": "read"} not in hits:
+                    if r:
                         hits.append({"path": r, "how": "read"})
         elif sub == "ls-files":
             ops, _ = _operands("ls", rest)
@@ -192,6 +328,11 @@ def _segment(seg, cwd, piped):
     return hits, cwd
 
 
+def _pattern(cmd, args):
+    ops, explicit = _operands("grep" if cmd in ("grep", "egrep", "fgrep") else cmd, args)
+    return explicit[0] if explicit else (ops[0] if ops else None)
+
+
 def _grep(cmd, args, cwd, piped, git=False):
     family = "grep" if cmd in ("grep", "egrep", "fgrep") else cmd
     ops, explicit = _operands(family, args)
@@ -215,11 +356,12 @@ def _grep(cmd, args, cwd, piped, git=False):
 
 def looked_at(call):
     """One tool_trace call {tool, arg[, lines|path]} -> [{path, how[, lines|pattern]}], checkout-relative, deduped,
-    in the order seen. how: read / grep / list."""
+    in the order seen. how: read / grep / probe / list."""
     tool, arg = (call or {}).get("tool"), str((call or {}).get("arg") or "")
     if tool == "Read":
         r = _resolve(arg, ".")
-        return [dict({"path": r, "how": "read"}, **({"lines": call["lines"]} if call.get("lines") else {}))] if r else []
+        lines = _read_lines(call.get("lines"))
+        return [dict({"path": r, "how": "read"}, **({"lines": lines} if lines else {}))] if r else []
     if tool == "Grep":
         r = _resolve(call.get("path") or ".", ".")
         return [{"path": r, "how": "grep", "pattern": arg}] if r else []
@@ -228,36 +370,30 @@ def looked_at(call):
         return [{"path": r, "how": "list", "pattern": arg}] if r else []
     if tool != "Bash":
         return []
-    tokens = _tokens(arg)
-    if len(arg) >= ARG_CAP and tokens:                  # cut by the trace: the last token may be half a path
-        tokens = tokens[:-1]
-    out, cwd = [], "."
-    for seg_start, seg in _segments_with_pipes(tokens):
-        hits, cwd = _segment(seg, cwd, piped=seg_start == "|")
+    items = _lex(arg)
+    if len(arg) >= ARG_CAP and items and items[-1][0] == "w":   # cut by the trace: the last word may be half a path
+        items = items[:-1]
+    out, cwd, stack, prev = [], ".", [], None
+    for kind, *rest in _commands(items):
+        if kind == "sep":
+            prev = rest[0]
+            if prev == "(":
+                stack.append(cwd)
+            elif prev == ")" and stack:
+                cwd = stack.pop()
+            continue
+        words, inputs = rest
+        hits, cwd = _segment(words, cwd, piped=prev in ("|", "|&"), inputs=inputs)
         for h in hits:
             if h not in out:
                 out.append(h)
     return out
 
 
-def _segments_with_pipes(tokens):
-    """Like _split, but each segment comes with the separator before it, so a grep after `|` reads the pipe."""
-    seg, before = [], None
-    for t in tokens:
-        if t in SEPS:
-            if seg:
-                yield before, seg
-            seg, before = [], t
-        elif t.strip():
-            seg.append(t)
-    if seg:
-        yield before, seg
-
-
 def covers(hit, path):
     """Did this hit look at `path` (checkout-relative)? A read or grep of a directory, or a glob, covers what is under
-    it; a "list" covers names only, so it never counts as having seen a file's contents."""
-    if hit["how"] == "list":
+    it. A "list" (names only) or a "probe" (changes or history only) never counts as having seen a file's contents."""
+    if hit["how"] in ("list", "probe"):
         return False
     p = hit["path"]
     if p == "." or p == path or path.startswith(p.rstrip("/") + "/"):
