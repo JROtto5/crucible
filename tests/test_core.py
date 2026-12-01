@@ -6115,6 +6115,92 @@ class TestTokenMetering(unittest.TestCase):
             U.claude("p", "m", {"type": "object"}, ".", tools=None)
         self.assertEqual(seen, ["1", "1", None, None, None])
 
+    def _stream(self, root, result=None):
+        """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
+        ev = [{"type": "system", "subtype": "init"},
+              {"type": "assistant", "message": {"content": [
+                  {"type": "text", "text": "looking"},
+                  {"type": "tool_use", "name": "Read", "input": {"file_path": os.path.join(root, "src", "a.cs"),
+                                                                 "offset": 80, "limit": 20}},
+                  {"type": "tool_use", "name": "Grep", "input": {"pattern": "CreateCredential\\(",
+                                                                 "path": os.path.join(root, "pkg")}}]}},
+              {"type": "user", "message": {"content": [{"type": "tool_result", "content": "secret file text"}]}},
+              {"type": "assistant", "message": {"content": [
+                  {"type": "tool_use", "name": "Bash", "input": {"command": f"git grep -n ao.js {root}/packages"}},
+                  {"type": "tool_use", "name": "Read", "input": {"file_path": "/home/someone/.bashrc"}},
+                  {"type": "tool_use", "name": "Glob", "input": {"pattern": "**/*.entity.ts"}},
+                  {"type": "tool_use", "name": "StructuredOutput", "input": {"findings": []}}]}},
+              result or {"type": "result", "subtype": "success", "structured_output": {"findings": []},
+                         "total_cost_usd": 0.25}]
+        return "\n".join(json.dumps(e) for e in ev) + "\n"
+
+    def test_tool_trace_parsed_from_stream_json(self):
+        """A stream-json run keeps what the model read and searched, paths relative to the checkout and no path
+        outside it; the result event is what --output-format json printed whole."""
+        root = os.path.realpath(tempfile.mkdtemp())
+        d, trace = U.parse_cli_output(self._stream(root), root)
+        self.assertEqual(d["structured_output"], {"findings": []})
+        self.assertEqual(d["total_cost_usd"], 0.25)
+        self.assertEqual(trace, [
+            {"tool": "Read", "arg": os.path.join("src", "a.cs"), "lines": "80+20"},
+            {"tool": "Grep", "arg": "CreateCredential\\(", "path": "pkg"},
+            {"tool": "Bash", "arg": "git grep -n ao.js packages"},
+            {"tool": "Read", "arg": ".../.bashrc"},
+            {"tool": "Glob", "arg": "**/*.entity.ts"}])
+        self.assertNotIn("secret file text", json.dumps(trace))      # tool results are never kept
+        self.assertNotIn("someone", json.dumps(trace))
+        # plain json output (one object) still parses, with no trace; no result event at all is a failure
+        self.assertEqual(U.parse_cli_output('{"structured_output": {}, "total_cost_usd": 0}'),
+                         ({"structured_output": {}, "total_cost_usd": 0}, []))
+        with self.assertRaises(ValueError):
+            U.parse_cli_output('{"type": "system"}\n{"type": "assistant", "message": {"content": []}}\n')
+        with self.assertRaises(ValueError):
+            U.parse_cli_output("not json")
+
+    def test_tool_trace_cap_and_arg_length(self):
+        ev = [{"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Grep", "input": {"pattern": "x" * 500}}] * (U.TRACE_MAX_CALLS + 7)}},
+              {"type": "result", "structured_output": {}}]
+        _, trace = U.parse_cli_output("\n".join(json.dumps(e) for e in ev), "/nonexistent")
+        self.assertEqual(len(trace), U.TRACE_MAX_CALLS)
+        self.assertEqual(len(trace[0]["arg"]), U.TRACE_ARG_CHARS)
+
+    def test_tool_calls_stream_and_land_in_review_json_fields(self):
+        """Calls with tools run with stream-json --verbose and leave their trace on the budget (and so in
+        review.json's tool_trace); tool-less calls and CRUCIBLE_TOOL_TRACE=0 keep plain json and record nothing."""
+        from unittest import mock
+        root = os.path.realpath(tempfile.mkdtemp())
+        cmds = []
+
+        def fake_run(cmd, **kw):
+            cmds.append(cmd)
+            fmt = cmd[cmd.index("--output-format") + 1]
+            out = self._stream(root) if fmt == "stream-json" else json.dumps(
+                {"structured_output": {"findings": []}, "total_cost_usd": 0.1})
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+
+        b = U.Budget(5.0)
+        with mock.patch.object(U.subprocess, "run", fake_run), mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CRUCIBLE_TOOL_TRACE", None)
+            out, cost = U.claude("p", "m", {"type": "object"}, root, budget=b, kind="review")
+            self.assertEqual((out, cost), ({"findings": []}, 0.25))
+            U.claude("p", "m", {"type": "object"}, root, budget=b, tools=None, kind="salvage")
+            os.environ["CRUCIBLE_TOOL_TRACE"] = "0"
+            U.claude("p", "m", {"type": "object"}, root, budget=b, kind="verify")
+        self.assertIn("--verbose", cmds[0])
+        self.assertEqual(cmds[0][cmds[0].index("--output-format") + 1], "stream-json")
+        for c in cmds[1:]:
+            self.assertEqual(c[c.index("--output-format") + 1], "json")
+            self.assertNotIn("--verbose", c)
+        t = V.token_fields(b, None)["tool_trace"]
+        self.assertEqual([(x["kind"], x["model"], len(x["calls"])) for x in t], [("review", "m", 5)])
+        self.assertAlmostEqual(b.spent, 0.45)
+        # the CLI's failure text still surfaces when a stream run ends without a result event
+        with mock.patch.object(U.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
+                cmd, 1, '{"type": "system"}\n', "boom")), mock.patch.dict(os.environ, {"CRUCIBLE_TOOL_TRACE": "1"}):
+            with self.assertRaisesRegex(U.Failed, "boom"):
+                U.claude("p", "m", {"type": "object"}, root)
+
     def test_review_and_verify_split(self):
         b = U.Budget(None)
         b.meter({"m": {"input": 1, "output": 1, "cache_read": 0, "cache_creation": 0}})   # before the passes

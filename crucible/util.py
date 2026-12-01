@@ -291,6 +291,18 @@ class Budget:
         self.tokens, self.unmetered, self.cached = {}, 0, 0   # model -> counts; calls with no usage; cache hits
         self.kinds = {}                                       # call kind -> calls, cost, tokens (kind_snapshot)
         self.fallbacks = []                                   # model swaps after a limit (fallback_snapshot)
+        self.traces = []                                      # each tool call's reads and searches (trace_snapshot)
+
+    def note_trace(self, kind, model, calls):
+        with self.lock:
+            self.traces.append({"kind": kind, "model": model, "calls": calls})
+
+    def trace_snapshot(self):
+        """-> review.json's tool_trace: per model call with tools, in finish order, what it read and searched
+        ({tool, arg[, lines]}). It tells a reviewer that never opened a file from one that opened it and wrote
+        another claim, which the cost and the final JSON alone can't (docs/research/2026-12-out-of-diff-evidence.md)."""
+        with self.lock:
+            return [dict(t, calls=[dict(c) for c in t["calls"]]) for t in self.traces]
 
     def note_fallback(self, kind, frm, to, reason):
         with self.lock:
@@ -424,6 +436,81 @@ def claude(prompt, model, schema, cwd, budget=None, tools=TOOLS_READ, effort="hi
         return _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind)
 
 
+TRACE_MAX_CALLS, TRACE_ARG_CHARS = 150, 200
+
+
+def tool_trace_on():
+    """CRUCIBLE_TOOL_TRACE (default on): calls with tools run with --output-format stream-json so their tool calls
+    can be kept; 0/off goes back to the plain json output."""
+    return os.environ.get("CRUCIBLE_TOOL_TRACE", "1").strip().lower() not in ("", "0", "off", "no", "false")
+
+
+def _short_path(p, cwd):
+    """A path as the trace keeps it: relative to the checkout, or `.../name` outside it (no home paths in
+    review.json)."""
+    p = str(p)
+    root = os.path.realpath(cwd) if cwd else None
+    full = os.path.realpath(os.path.join(cwd or "", p)) if root else p
+    if root and (full == root or full.startswith(root + os.sep)):
+        return os.path.relpath(full, root)
+    return ".../" + os.path.basename(p.rstrip("/\\")) if os.path.isabs(p) else p
+
+
+def trace_entry(name, inp, cwd):
+    """One tool_use block -> {tool, arg[, lines]}, or None for the schema's own StructuredOutput call."""
+    if name == "StructuredOutput" or not isinstance(inp, dict):
+        return None
+    e = {"tool": name}
+    if name == "Read":
+        e["arg"] = _short_path(inp.get("file_path", ""), cwd)
+        if inp.get("offset") or inp.get("limit"):
+            e["lines"] = f"{inp.get('offset') or 1}+{inp.get('limit') or ''}"
+    elif name in ("Grep", "Glob"):
+        e["arg"] = str(inp.get("pattern", ""))
+        if inp.get("path"):
+            e["path"] = _short_path(inp["path"], cwd)
+    elif name == "Bash":
+        cmd = str(inp.get("command", ""))
+        root = os.path.realpath(cwd) if cwd else None
+        e["arg"] = cmd.replace(root + os.sep, "").replace(root, ".") if root else cmd
+    else:
+        e["arg"] = json.dumps(inp, sort_keys=True)
+    e["arg"] = e["arg"][:TRACE_ARG_CHARS]
+    return e
+
+
+def parse_cli_output(out, cwd=None):
+    """The CLI's stdout -> (result dict, tool trace). A stream-json run is one event per line: the final
+    {"type": "result"} event holds what --output-format json prints whole, and the assistant events hold the tool
+    calls. Plain json output (one object, no events) parses too, with an empty trace. Raises ValueError when neither
+    shape is there."""
+    try:
+        d = json.loads(out)
+        if isinstance(d, dict) and d.get("type") in (None, "result"):    # a lone stream event is not a result
+            return d, []
+    except ValueError:
+        pass
+    result, trace = None, []
+    for line in out.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("type") == "result":
+            result = ev
+        elif ev.get("type") == "assistant":
+            for b in (ev.get("message") or {}).get("content") or []:
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    e = trace_entry(b.get("name"), b.get("input"), cwd)
+                    if e and len(trace) < TRACE_MAX_CALLS:
+                        trace.append(e)
+    if result is None:
+        raise ValueError("no result event")
+    return result, trace
+
+
 def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind):
     if budget and budget.exhausted():
         raise Failed(BUDGET_EXHAUSTED)
@@ -437,7 +524,9 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
         # cost 49% less uncached (eval/NOTES.md, 2026-11-10). Tool loops (review, verify, polish, prep, reply)
         # re-read their prompt every turn and keep caching. CRUCIBLE_NO_TOOLS_CACHE=1 restores it (the A/B lever).
         env["DISABLE_PROMPT_CACHING"] = "1"
-    cmd = ["claude", "-p", "--model", model, "--effort", effort, "--output-format", "json",
+    stream = bool(tools) and tool_trace_on()
+    cmd = ["claude", "-p", "--model", model, "--effort", effort,
+           *(["--output-format", "stream-json", "--verbose"] if stream else ["--output-format", "json"]),
            "--json-schema", json.dumps(schema), "--no-session-persistence",
            # never load the checked-out project's settings/hooks or the user's MCP servers
            "--setting-sources", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
@@ -460,14 +549,14 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
             budget.meter(None, kind, bool(tools))      # it may well have used tokens; unknown is not zero
         raise Failed(f"model call timed out after {timeout}s")
     try:
-        d = json.loads(r.stdout)
-        if not isinstance(d, dict):
-            raise ValueError
+        d, trace = parse_cli_output(r.stdout or "", cwd)
     except ValueError:
         if budget:
             budget.meter(None, kind, bool(tools))
         raise Failed(f"model call failed: {(r.stderr or r.stdout)[-500:]}")
     if budget:
+        if stream:
+            budget.note_trace(kind, model, trace)
         budget.add(d.get("total_cost_usd", 0))
         budget.meter(usage_of(d, model), kind, bool(tools), d.get("total_cost_usd", 0))
     if not d.get("is_error") and "structured_output" not in d and d.get("subtype") == "success" \
