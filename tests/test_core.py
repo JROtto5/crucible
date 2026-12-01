@@ -3015,7 +3015,7 @@ class TestRunReviewIncremental(unittest.TestCase):
             g("commit", "-qam", "add f and g")
             calls = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 calls.append((model, "findings" in schema["properties"], "changed since then" in prompt))
                 if "findings" in schema["properties"]:
                     found = [] if "src/a.js" not in prompt else [
@@ -3159,7 +3159,7 @@ class TestRunReviewAmended(unittest.TestCase):
             g("commit", "-qam", "change")
             verify = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     found = [{"severity": "medium", "file": "src/b.js", "line": 2, "title": "g returns a constant",
                               "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
@@ -3206,7 +3206,7 @@ class TestRunReviewAmended(unittest.TestCase):
             w("a.js", "export const a = 2;\n"); w("po/fr.po", po("t0")); g("add", "-A"); g("commit", "-qm", "c")
             passes = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     passes.append(prompt)
                     return {"summary": "s", "findings": []}, 0.01
@@ -3265,7 +3265,7 @@ class TestRunReviewAmended(unittest.TestCase):
             label = V.draft_label(repo, draft)
             verified = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", **kw):
                 if "findings" in schema["properties"]:
                     found = [{"severity": "medium", "file": label, "line": 1, "title": "Draft quotes a stale cost",
                               "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
@@ -3342,7 +3342,7 @@ class TestRunReviewAmended(unittest.TestCase):
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
             label = V.draft_label(repo, draft)
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", **kw):
                 if "findings" in schema["properties"]:
                     found = [{"severity": "medium", "file": label, "line": 1, "title": "Draft overstates the gain",
                               "problem": "p", "caused_by_this_change": True, "reachable_in_real_use": True,
@@ -3397,7 +3397,7 @@ class TestRunReviewAmended(unittest.TestCase):
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
             titles = {"a.js": "a is exported mutable", "b.js": "b is exported mutable", "b.js ": "b shadows a global"}
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     found = [{"severity": "medium", "file": f.strip(), "line": 1, "title": t, "problem": "p",
                               "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "f"}
@@ -3454,7 +3454,7 @@ class TestRunReviewAmended(unittest.TestCase):
             g("commit", "-qam", "add f and g")
             passes = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     passes.append(prompt)
                     found = [{"severity": "medium", "file": "src/b.js", "line": 2, "title": "g returns a constant",
@@ -3531,7 +3531,7 @@ class TestRunReviewTranscribed(unittest.TestCase):
 
             transcribed = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     return {"summary": "s", "findings": [finding(p, t) for p, t in
                             (("src/a.js", "f reads past the end"), ("src/b.js", "g returns a constant")) if p in prompt]}, 0
@@ -3590,7 +3590,7 @@ class TestRunReviewAbsenceAnchor(unittest.TestCase):
             w("guard.py", "def ok(v):\n    return not v.get('salvaged')\n"); g("commit", "-qam", "guard")
             verify_prompts = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     if "BOOM" in prompt:
                         raise U.Failed("model call failed")
@@ -3658,7 +3658,7 @@ class TestRunReviewAbsenceAnchor(unittest.TestCase):
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
             w("guard.py", "def ok(v):\n    return not v.get('salvaged')\n"); g("commit", "-qam", "guard")
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     return {"summary": "s", "findings": [
                         {"severity": "low", "file": "guard.py", "line": 2, "title": "No test for the salvaged guard",
@@ -3973,7 +3973,7 @@ class TestNoExec(unittest.TestCase):
             open(os.path.join(repo, "a.py"), "w").write("x = 2\n"); g("commit", "-qam", "change")
             verify_tools = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     return {"summary": "s", "findings": [
                         {"severity": "low", "file": "a.py", "line": 1, "title": "magic number", "problem": "p",
@@ -4293,7 +4293,7 @@ sys.exit(0 if all(got) else repr(got))
         home = tempfile.mkdtemp(prefix="crucible-home-")
         seen = []
 
-        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
             if "findings" in schema["properties"]:
                 seen.append(prompt)
                 return {"summary": "s", "findings": []}, 0.01
@@ -4712,7 +4712,7 @@ class TestRouting(unittest.TestCase):
                 g("commit", "-qam", "change")
                 calls = []
 
-                def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+                def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                     calls.append((model, "findings" in schema["properties"]))
                     if "findings" in schema["properties"]:
                         return {"summary": "s", "findings": [
@@ -4763,7 +4763,7 @@ class TestRouting(unittest.TestCase):
             w("src/a.js", "export const a = 1;\nexport const b = () => 2;\n"); g("commit", "-qam", "add b")
             calls = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 recheck = "changed since then" in prompt
                 calls.append((model, "findings" in schema["properties"], recheck))
                 if "findings" in schema["properties"]:
@@ -5034,7 +5034,7 @@ class TestDraftCitation(unittest.TestCase):
                                                           "## Explain it to me\n\nPRIVATE NOTE\n")
         prompts = {"review": [], "verify": []}
 
-        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
             if "findings" in schema["properties"]:
                 prompts["review"].append(prompt)
                 return {"summary": "s", "findings": [
@@ -5193,7 +5193,7 @@ class TestMeasuredInDraft(unittest.TestCase):
                 return {"severity": "medium", "file": "a.js", "line": 1, "title": title, "problem": problem,
                         "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 return {"summary": "s", "findings": [finding("Megakernel samples/s drop", "20.8 -> 14.8"),
                                                      finding("Null check missing", "a is undefined")]}, 0
             seen, batched = {}, []
@@ -5881,7 +5881,7 @@ class TestLengthLeftToHouseCheck(unittest.TestCase):
                         "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
             verified = []
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
                     return {"summary": "s", "findings": [finding(draft, "PR body is about 3x the project's median length"),
                                                          finding(draft, "PR body is long and uses a table")]}, 0
@@ -6138,7 +6138,8 @@ class TestTokenMetering(unittest.TestCase):
         """A stream-json run keeps what the model read and searched, paths relative to the checkout and no path
         outside it; the result event is what --output-format json printed whole."""
         root = os.path.realpath(tempfile.mkdtemp())
-        d, trace = U.parse_cli_output(self._stream(root), root)
+        d, trace, n = U.parse_cli_output(self._stream(root), root)
+        self.assertEqual(n, 5)
         self.assertEqual(d["structured_output"], {"findings": []})
         self.assertEqual(d["total_cost_usd"], 0.25)
         self.assertEqual(trace, [
@@ -6151,7 +6152,7 @@ class TestTokenMetering(unittest.TestCase):
         self.assertNotIn("someone", json.dumps(trace))
         # plain json output (one object) still parses, with no trace; no result event at all is a failure
         self.assertEqual(U.parse_cli_output('{"structured_output": {}, "total_cost_usd": 0}'),
-                         ({"structured_output": {}, "total_cost_usd": 0}, []))
+                         ({"structured_output": {}, "total_cost_usd": 0}, [], 0))
         with self.assertRaises(ValueError):
             U.parse_cli_output('{"type": "system"}\n{"type": "assistant", "message": {"content": []}}\n')
         with self.assertRaises(ValueError):
@@ -6161,9 +6162,57 @@ class TestTokenMetering(unittest.TestCase):
         ev = [{"type": "assistant", "message": {"content": [
             {"type": "tool_use", "name": "Grep", "input": {"pattern": "x" * 500}}] * (U.TRACE_MAX_CALLS + 7)}},
               {"type": "result", "structured_output": {}}]
-        _, trace = U.parse_cli_output("\n".join(json.dumps(e) for e in ev), "/nonexistent")
+        _, trace, n = U.parse_cli_output("\n".join(json.dumps(e) for e in ev), "/nonexistent")
         self.assertEqual(len(trace), U.TRACE_MAX_CALLS)
+        self.assertEqual(n, U.TRACE_MAX_CALLS + 7)
         self.assertEqual(len(trace[0]["arg"]), U.TRACE_ARG_CHARS)
+        # a cut trace says so, with the real count; a whole one doesn't (self-review review112)
+        b = U.Budget(None)
+        b.note_trace("review", "m", trace, n, "pass 1: a.py")
+        b.note_trace("verify", "m", trace[:2], 2)
+        t = b.trace_snapshot()
+        self.assertEqual((t[0]["n_calls"], t[0].get("truncated"), t[0]["label"]), (n, True, "pass 1: a.py"))
+        self.assertEqual((t[1]["n_calls"], "truncated" in t[1], "label" in t[1]), (2, False, False))
+
+    def test_tool_trace_keeps_no_path_outside_the_checkout(self):
+        """Every way a path outside the checkout can reach a tool input is cut to a basename or folded to ~: a
+        relative path that climbs out, ~/x, an absolute Glob pattern, a shell command, and a sibling directory
+        sharing the checkout's prefix is not mistaken for the checkout (self-review review112)."""
+        base = os.path.realpath(tempfile.mkdtemp())
+        root = os.path.join(base, "repo")
+        os.makedirs(root)
+        home = os.path.expanduser("~")
+        cases = [
+            ("Read", {"file_path": "../../etc/passwd"}, {"tool": "Read", "arg": ".../passwd"}),
+            ("Read", {"file_path": "~/.ssh/config"}, {"tool": "Read", "arg": ".../config"}),
+            ("Read", {"file_path": "src/../src/a.py"}, {"tool": "Read", "arg": os.path.join("src", "a.py")}),
+            ("Glob", {"pattern": "/home/alice/secret/**/*.py"}, {"tool": "Glob", "arg": "~/secret/**/*.py"}),
+            ("Grep", {"pattern": "x", "path": "/Users/bob/notes"}, {"tool": "Grep", "arg": "x", "path": ".../notes"}),
+            ("Bash", {"command": f"cat {home}/notes.txt /Users/bob/x"}, {"tool": "Bash", "arg": "cat ~/notes.txt ~/x"}),
+            ("Bash", {"command": f"ls {root} {root}/src {root}x"}, {"tool": "Bash", "arg": f"ls . src {root}x"}),
+            ("WebFetch", {"url": "file:///home/carol/a"}, {"tool": "WebFetch", "arg": '{"url": "file://~/a"}'}),
+        ]
+        for name, inp, want in cases:
+            with self.subTest(name=name, inp=inp):
+                self.assertEqual(U.trace_entry(name, inp, root), want)
+
+    def test_timed_out_call_keeps_what_it_read(self):
+        """A call cut by its timeout still leaves the tool calls it made before the cut, marked timed_out."""
+        from unittest import mock
+        root = os.path.realpath(tempfile.mkdtemp())
+        part = self._stream(root).splitlines()[:2]          # init + the first assistant turn, no result
+
+        def fake_run(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, 1, output="\n".join(part).encode())
+
+        b = U.Budget(None)
+        with mock.patch.object(U.subprocess, "run", fake_run), mock.patch.dict(os.environ, {"CRUCIBLE_TOOL_TRACE": "1"}):
+            with self.assertRaisesRegex(U.Failed, "timed out"):
+                U.claude("p", "m", {"type": "object"}, root, budget=b, kind="verify", label="a.py:3 x")
+        t = b.trace_snapshot()
+        self.assertEqual([(x["kind"], x["n_calls"], x.get("timed_out"), x["label"]) for x in t],
+                         [("verify", 2, True, "a.py:3 x")])
+        self.assertEqual(t[0]["calls"][0], {"tool": "Read", "arg": os.path.join("src", "a.cs"), "lines": "80+20"})
 
     def test_tool_calls_stream_and_land_in_review_json_fields(self):
         """Calls with tools run with stream-json --verbose and leave their trace on the budget (and so in
@@ -6182,7 +6231,7 @@ class TestTokenMetering(unittest.TestCase):
         b = U.Budget(5.0)
         with mock.patch.object(U.subprocess, "run", fake_run), mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("CRUCIBLE_TOOL_TRACE", None)
-            out, cost = U.claude("p", "m", {"type": "object"}, root, budget=b, kind="review")
+            out, cost = U.claude("p", "m", {"type": "object"}, root, budget=b, kind="review", label="pass 1: a.cs")
             self.assertEqual((out, cost), ({"findings": []}, 0.25))
             U.claude("p", "m", {"type": "object"}, root, budget=b, tools=None, kind="salvage")
             os.environ["CRUCIBLE_TOOL_TRACE"] = "0"
@@ -6193,7 +6242,8 @@ class TestTokenMetering(unittest.TestCase):
             self.assertEqual(c[c.index("--output-format") + 1], "json")
             self.assertNotIn("--verbose", c)
         t = V.token_fields(b, None)["tool_trace"]
-        self.assertEqual([(x["kind"], x["model"], len(x["calls"])) for x in t], [("review", "m", 5)])
+        self.assertEqual([(x["kind"], x["model"], len(x["calls"]), x["label"]) for x in t],
+                         [("review", "m", 5, "pass 1: a.cs")])
         self.assertAlmostEqual(b.spent, 0.45)
         # the CLI's failure text still surfaces when a stream run ends without a result event
         with mock.patch.object(U.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
@@ -6276,7 +6326,7 @@ class TestTokenMetering(unittest.TestCase):
         from unittest import mock
         cheap, strong = U.MODELS["haiku"], "strong-model"
 
-        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
             budget.meter({model: {"input": 1, "output": 1, "cache_read": 0, "cache_creation": 5}}, kind, bool(tools), 0.01)
             if model == cheap and tools:
                 raise U.NoStructuredOutput("prose", "the claim holds, I think")
@@ -6418,7 +6468,7 @@ class TestTokenMetering(unittest.TestCase):
             open(os.path.join(repo, "src/a.js"), "w").write("export const a = 1;\nexport const f = xs => xs[xs.length];\n")
             g("commit", "-qam", "f")
 
-            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 review = "findings" in schema["properties"]
                 budget.add(0.01)
                 budget.meter({model: {"input": 100 if review else 7, "output": 10, "cache_read": 0, "cache_creation": 0}},
@@ -9559,7 +9609,7 @@ class TestLensMode(unittest.TestCase):
     def _run(self, d, repo, logs=None, **kw):
         home, prompts, budgets = os.path.join(d, "home"), [], []
 
-        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other"):
+        def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
             prompts.append(prompt); budgets.append(budget.limit if budget is not None else None)
             if "findings" in schema["properties"]:
                 return {"summary": "s", "findings": [

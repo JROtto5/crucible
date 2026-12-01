@@ -293,13 +293,22 @@ class Budget:
         self.fallbacks = []                                   # model swaps after a limit (fallback_snapshot)
         self.traces = []                                      # each tool call's reads and searches (trace_snapshot)
 
-    def note_trace(self, kind, model, calls):
+    def note_trace(self, kind, model, calls, n=None, label=None, timed_out=False):
+        t = {"kind": kind, "model": model, "n_calls": len(calls) if n is None else n, "calls": calls}
+        if t["n_calls"] > len(calls):
+            t["truncated"] = True
+        if label:
+            t["label"] = str(label)[:TRACE_ARG_CHARS]
+        if timed_out:
+            t["timed_out"] = True
         with self.lock:
-            self.traces.append({"kind": kind, "model": model, "calls": calls})
+            self.traces.append(t)
 
     def trace_snapshot(self):
         """-> review.json's tool_trace: per model call with tools, in finish order, what it read and searched
-        ({tool, arg[, lines]}). It tells a reviewer that never opened a file from one that opened it and wrote
+        ({tool, arg[, lines|path]}), with its kind, model, label (the pass or finding it was about), n_calls (all
+        its tool calls; `truncated` when that is more than the TRACE_MAX_CALLS kept) and `timed_out`. A cache hit
+        makes no call and leaves no entry. It tells a reviewer that never opened a file from one that opened it and wrote
         another claim, which the cost and the final JSON alone can't (docs/research/2026-12-out-of-diff-evidence.md)."""
         with self.lock:
             return [dict(t, calls=[dict(c) for c in t["calls"]]) for t in self.traces]
@@ -419,21 +428,22 @@ def is_limit(err):
 
 
 def claude(prompt, model, schema, cwd, budget=None, tools=TOOLS_READ, effort="high", timeout=1500, kind="other",
-           fallback=True):
+           fallback=True, label=None):
     """One isolated, structured model call. Raises Failed on any problem. `kind` labels its tokens and cost in the
     budget (Budget.kind_snapshot). A Fable call refused for a spend/usage limit, or by a Claude Code too old for the
     model, is retried once, on its own, on
     fable_fallback() and noted in the budget (review.json model_fallbacks); the rest of the review keeps its models.
-    fallback=False never retries (`crucible doctor --live` reports the refusal itself)."""
+    fallback=False never retries (`crucible doctor --live` reports the refusal itself). `label` names what
+    the call was about (a pass, a finding) in review.json's tool_trace."""
     try:
-        return _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind)
+        return _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind, label)
     except Failed as e:
         to = fallback_for(model, e) if fallback else None
         if not to:
             raise
         if budget:
             budget.note_fallback(kind, model, to, str(e))
-        return _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind)
+        return _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind, label)
 
 
 TRACE_MAX_CALLS, TRACE_ARG_CHARS = 150, 200
@@ -445,19 +455,39 @@ def tool_trace_on():
     return os.environ.get("CRUCIBLE_TOOL_TRACE", "1").strip().lower() not in ("", "0", "off", "no", "false")
 
 
+HOME_RX = re.compile(r"(?<![\w.~-])/(?:home|Users)/[^/\s'\"`]+")
+
+
+def _scrub(text, cwd):
+    """Free text from a tool input (a pattern, a shell command) with the checkout's own prefix cut (`<root>/x` -> `x`,
+    a bare `<root>` -> `.`, a sibling such as `<root>x` left alone) and any home directory left (`~`, /home/<user>,
+    /Users/<user>) folded to `~`."""
+    text = str(text)
+    if cwd:
+        root = re.escape(os.path.realpath(cwd))
+        text = re.sub(root + r"/", "", text)
+        text = re.sub(root + r"(?=[\s'\"`:;,)]|$)", ".", text)
+    home = os.path.expanduser("~")
+    if home not in ("", "/", "~"):
+        text = re.sub(re.escape(home) + r"(?=/|[\s'\"`:;,)]|$)", "~", text)
+    return HOME_RX.sub("~", text)
+
+
 def _short_path(p, cwd):
-    """A path as the trace keeps it: relative to the checkout, or `.../name` outside it (no home paths in
-    review.json)."""
-    p = str(p)
-    root = os.path.realpath(cwd) if cwd else None
-    full = os.path.realpath(os.path.join(cwd or "", p)) if root else p
-    if root and (full == root or full.startswith(root + os.sep)):
+    """A path as the trace keeps it: relative to the checkout, or `.../name` anywhere outside it, absolute, relative
+    (`../../x`) or `~/x` (no home paths in review.json)."""
+    p = os.path.expanduser(str(p))
+    if not cwd:
+        return _scrub(p, None) if not os.path.isabs(p) else ".../" + os.path.basename(p.rstrip("/\\"))
+    root = os.path.realpath(cwd)
+    full = os.path.realpath(os.path.join(root, p))
+    if full == root or full.startswith(root + os.sep):
         return os.path.relpath(full, root)
-    return ".../" + os.path.basename(p.rstrip("/\\")) if os.path.isabs(p) else p
+    return ".../" + os.path.basename(p.rstrip("/\\"))
 
 
 def trace_entry(name, inp, cwd):
-    """One tool_use block -> {tool, arg[, lines]}, or None for the schema's own StructuredOutput call."""
+    """One tool_use block -> {tool, arg[, lines|path]}, or None for the schema's own StructuredOutput call."""
     if name == "StructuredOutput" or not isinstance(inp, dict):
         return None
     e = {"tool": name}
@@ -466,32 +496,22 @@ def trace_entry(name, inp, cwd):
         if inp.get("offset") or inp.get("limit"):
             e["lines"] = f"{inp.get('offset') or 1}+{inp.get('limit') or ''}"
     elif name in ("Grep", "Glob"):
-        e["arg"] = str(inp.get("pattern", ""))
+        e["arg"] = _scrub(inp.get("pattern", ""), cwd)
         if inp.get("path"):
             e["path"] = _short_path(inp["path"], cwd)
     elif name == "Bash":
-        cmd = str(inp.get("command", ""))
-        root = os.path.realpath(cwd) if cwd else None
-        e["arg"] = cmd.replace(root + os.sep, "").replace(root, ".") if root else cmd
+        e["arg"] = _scrub(inp.get("command", ""), cwd)
     else:
-        e["arg"] = json.dumps(inp, sort_keys=True)
+        e["arg"] = _scrub(json.dumps(inp, sort_keys=True), cwd)
     e["arg"] = e["arg"][:TRACE_ARG_CHARS]
     return e
 
 
-def parse_cli_output(out, cwd=None):
-    """The CLI's stdout -> (result dict, tool trace). A stream-json run is one event per line: the final
-    {"type": "result"} event holds what --output-format json prints whole, and the assistant events hold the tool
-    calls. Plain json output (one object, no events) parses too, with an empty trace. Raises ValueError when neither
-    shape is there."""
-    try:
-        d = json.loads(out)
-        if isinstance(d, dict) and d.get("type") in (None, "result"):    # a lone stream event is not a result
-            return d, []
-    except ValueError:
-        pass
-    result, trace = None, []
-    for line in out.splitlines():
+def stream_trace(out, cwd=None):
+    """-> (result event or None, tool trace, number of tool calls seen) from a stream-json stdout, whole or cut
+    short by a timeout. The trace keeps the first TRACE_MAX_CALLS calls; the count is all of them."""
+    result, trace, n = None, [], 0
+    for line in (out or "").splitlines():
         try:
             ev = json.loads(line)
         except ValueError:
@@ -504,14 +524,31 @@ def parse_cli_output(out, cwd=None):
             for b in (ev.get("message") or {}).get("content") or []:
                 if isinstance(b, dict) and b.get("type") == "tool_use":
                     e = trace_entry(b.get("name"), b.get("input"), cwd)
-                    if e and len(trace) < TRACE_MAX_CALLS:
-                        trace.append(e)
+                    if e:
+                        n += 1
+                        if len(trace) < TRACE_MAX_CALLS:
+                            trace.append(e)
+    return result, trace, n
+
+
+def parse_cli_output(out, cwd=None):
+    """The CLI's stdout -> (result dict, tool trace, tool calls seen). A stream-json run is one event per line: the
+    final {"type": "result"} event holds what --output-format json prints whole, and the assistant events hold the
+    tool calls. Plain json output (one object, no events) parses too, with an empty trace. Raises ValueError when
+    neither shape is there."""
+    try:
+        d = json.loads(out)
+        if isinstance(d, dict) and d.get("type") in (None, "result"):    # a lone stream event is not a result
+            return d, [], 0
+    except ValueError:
+        pass
+    result, trace, n = stream_trace(out, cwd)
     if result is None:
         raise ValueError("no result event")
-    return result, trace
+    return result, trace, n
 
 
-def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind):
+def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind, label=None):
     if budget and budget.exhausted():
         raise Failed(BUDGET_EXHAUSTED)
     env = dict(os.environ)
@@ -544,19 +581,23 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
                            errors="replace", input=prompt, timeout=timeout)
     except FileNotFoundError:
         raise Failed(CLI_MISSING)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as e:
         if budget:
             budget.meter(None, kind, bool(tools))      # it may well have used tokens; unknown is not zero
+            if stream:                                 # what it read before the cut is still on stdout
+                part = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else e.stdout
+                _, trace, n = stream_trace(part, cwd)
+                budget.note_trace(kind, model, trace, n, label, timed_out=True)
         raise Failed(f"model call timed out after {timeout}s")
     try:
-        d, trace = parse_cli_output(r.stdout or "", cwd)
+        d, trace, n = parse_cli_output(r.stdout or "", cwd)
     except ValueError:
         if budget:
             budget.meter(None, kind, bool(tools))
         raise Failed(f"model call failed: {(r.stderr or r.stdout)[-500:]}")
     if budget:
         if stream:
-            budget.note_trace(kind, model, trace)
+            budget.note_trace(kind, model, trace, n, label)
         budget.add(d.get("total_cost_usd", 0))
         budget.meter(usage_of(d, model), kind, bool(tools), d.get("total_cost_usd", 0))
     if not d.get("is_error") and "structured_output" not in d and d.get("subtype") == "success" \
