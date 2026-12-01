@@ -11460,7 +11460,7 @@ class TestTraceFiles(unittest.TestCase):
     def test_native_tools(self):
         m = self._mod()
         self.assertEqual(m.looked_at({"tool": "Read", "arg": "src/a.go", "lines": "40+20"}),
-                         [{"path": "src/a.go", "how": "read", "lines": "40+20"}])
+                         [{"path": "src/a.go", "how": "read", "lines": "40-59"}])
         self.assertEqual(m.looked_at({"tool": "Grep", "arg": "CreateCredential", "path": "pkg/api"}),
                          [{"path": "pkg/api", "how": "grep", "pattern": "CreateCredential"}])
         self.assertEqual(m.looked_at({"tool": "Grep", "arg": "x"})[0]["path"], ".")
@@ -11490,8 +11490,16 @@ class TestTraceFiles(unittest.TestCase):
     def test_git_reads(self):
         m = self._mod()
         self.assertEqual(self._bash(m, 'git -C . show HEAD:README.md | grep -n "x"'), [("README.md", "read", None)])
-        self.assertEqual(self._bash(m, "git diff aa646d0 HEAD -- src/L.js src/S.js"),
-                         [("src/L.js", "read", None), ("src/S.js", "read", None)])
+        self.assertEqual(self._bash(m, "git diff aa646d0 HEAD -- src/L.js src/S.js"),          # changes only
+                         [("src/L.js", "probe", None), ("src/S.js", "probe", None)])
+        self.assertEqual(self._bash(m, "git log --oneline -- pkg/a.go"), [("pkg/a.go", "probe", None)])
+        self.assertFalse(m.covers({"path": "pkg/a.go", "how": "probe"}, "pkg/a.go"))
+        # REV:path is from the repository root unless ./ or ../ (gitrevisions), whatever the cwd (review116)
+        self.assertEqual(self._bash(m, "git -C sub show HEAD:a.py; cd sub && git show HEAD:./b.py"),
+                         [("a.py", "read", None), ("sub/b.py", "read", None)])
+        self.assertEqual(self._bash(m, "git grep -n Foo HEAD"), [(".", "grep", None)])             # a rev, not a path
+        self.assertEqual(self._bash(m, "git grep -n Foo origin/main -- lib"), [("lib", "grep", None)])
+        self.assertEqual(self._bash(m, "git blame -L 1,9 src/x.c"), [("src/x.c", "read", None)])
         self.assertEqual(self._bash(m, "git grep -n Foo -- lib"), [("lib", "grep", None)])
         self.assertEqual(self._bash(m, "git log --oneline 684e124..HEAD"), [])
 
@@ -11505,6 +11513,28 @@ class TestTraceFiles(unittest.TestCase):
         self.assertEqual(len(cut), 200)
         self.assertEqual(self._bash(m, cut), [])
         self.assertEqual(self._bash(m, "cat 'unbalanced.py"), [("unbalanced.py", "read", None)])
+
+    def test_lexer_review116_shapes(self):
+        """Each shape self-review review116 found the shlex version got wrong."""
+        m = self._mod()
+        self.assertEqual(self._bash(m, "cat a.py\ncat b.py"), [("a.py", "read", None), ("b.py", "read", None)])
+        self.assertEqual(self._bash(m, "cd sub\ncat a.py;\ncat b.py"), [("sub/a.py", "read", None), ("sub/b.py", "read", None)])
+        self.assertEqual(self._bash(m, "(cd sub && cat a.py); cat b.py"), [("sub/a.py", "read", None), ("b.py", "read", None)])
+        self.assertEqual(self._bash(m, "if grep -q x a.py; then cat b.py; fi"), [("a.py", "grep", None), ("b.py", "read", None)])
+        self.assertEqual(self._bash(m, "for f in a b; do cat $f; done; { cat c.py; }"), [("c.py", "read", None)])
+        self.assertEqual(self._bash(m, 'grep -rn "operator<<" src'), [("src", "grep", None)])
+        self.assertEqual(m.looked_at({"tool": "Bash", "arg": 'grep -rn "operator<<" src'})[0]["pattern"], "operator<<")
+        self.assertEqual(self._bash(m, 'grep -n "x > y" src/a.py'), [("src/a.py", "grep", None)])
+        self.assertEqual(m.looked_at({"tool": "Bash", "arg": 'grep -n "x > y" a.py'})[0]["pattern"], "x > y")
+        self.assertEqual(self._bash(m, "cat < src/a.py; wc -l<b.py"), [("src/a.py", "read", None), ("b.py", "read", None)])
+        self.assertEqual(self._bash(m, "cat src/a.py>/tmp/o 2>&1"), [("src/a.py", "read", None)])
+        self.assertEqual(self._bash(m, 'grep foo <<< "$x" src/a.c'), [("src/a.c", "grep", None)])
+        self.assertEqual(self._bash(m, "cat <<EOF > /dev/null\nsrc/fake.py\nEOF\nsed -n 1,5p src/a.c"),
+                         [("src/a.c", "read", "1-5")])
+        self.assertEqual(m.looked_at({"tool": "Bash", "arg": 'grep -rn "a\\|b" .'})[0]["pattern"], "a\\|b")
+        self.assertEqual(m.looked_at({"tool": "Read", "arg": "a.py", "lines": "40+20"})[0]["lines"], "40-59")
+        self.assertEqual(m.looked_at({"tool": "Read", "arg": "a.py", "lines": "40+"})[0]["lines"], "40-$")
+        self.assertEqual(m.ARG_CAP, U.TRACE_ARG_CHARS)
 
     def test_lists_never_cover_contents(self):
         m = self._mod()
