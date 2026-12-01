@@ -11366,6 +11366,86 @@ class TestFlawsReach(unittest.TestCase):
                         m.main(["ra"])
 
 
+class TestAnchorsTrain(unittest.TestCase):
+    """eval/replays/anchors_train.py (the assumption-anchor upper bound, pre-registered in eval/NOTES 2026-12-01 1c00714):
+    which anchors a changed line yields, and what each resolver attaches on a small repo."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_anchors", os.path.join(d, "anchors_train.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def _files(self, path, added):
+        return [{"path": path, "hunks": [{"lines": [("+", t, None, n) for n, t in added]}]}]
+
+    def test_anchors_kinds_order_and_skips(self):
+        m = self._mod()
+        files = self._files("src/a.ts", [(1, 'if (ok) { goTo(`/company/dashboard?id=${id}`); }'),
+                                         (2, "// commentCall(z)"), (3, "function helper(a) { return fetchAll(a); }")])
+        an = m.anchors(files)
+        self.assertIn(("call", "goTo", "src/a.ts"), an)
+        self.assertIn(("string", "/company/dashboard?id=${id}", "src/a.ts"), an)
+        self.assertIn(("call", "fetchAll", "src/a.ts"), an)
+        self.assertNotIn("helper", [v for k, v, _ in an if k == "call"])        # the PR's own definition
+        self.assertNotIn("commentCall", [v for _, v, _ in an])                  # comment line
+        self.assertNotIn("company", [v for k, v, _ in an if k == "ident"])      # string contents aren't identifiers
+        self.assertLess(an.index(("call", "goTo", "src/a.ts")), an.index(("call", "fetchAll", "src/a.ts")))
+
+    def test_route_segments_and_path_shape(self):
+        m = self._mod()
+        self.assertEqual(m.route_segments("/company/dashboard?id=${x}"), ["company", "dashboard"])
+        self.assertEqual(m.route_segments("/company"), [])
+        self.assertEqual(m.route_segments("https://x.io/a/b"), [])
+        self.assertTrue(m.looks_like_path("packages/x/bin/ao.js"))
+        self.assertFalse(m.looks_like_path("a / b"))
+        self.assertFalse(m.looks_like_path("/abs/path.js"))
+        self.assertEqual(m.bases_of("export class Omni extends Base<Ent> implements IThing {"), ["Base", "Ent", "IThing"])
+
+    def test_bound_on_a_repo(self):
+        m = self._mod()
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, ignore_errors=True)
+        def w(p, t):
+            os.makedirs(os.path.dirname(os.path.join(root, p)), exist_ok=True)
+            with open(os.path.join(root, p), "w") as fh:
+                fh.write(t)
+        w("lib/store.go", "package lib\n\nfunc Save(x int) bool {\n\tif x == 0 {\n\t\treturn false\n\t}\n\treturn true\n}\n")
+        w("cmd/peer.go", "package cmd\n" + "\n" * 20 + "// delete first, then recreate\nDelete(k)\nSave(k)\n")
+        w("src/routes/company/dashboard/page.ts", "const id = url.searchParams.get('id');\nif (id === 'COMP-001') {}\n")
+        w("src/ent.ts", "export class Child extends Parent {}\n")
+        w("src/parent.ts", "export class Parent {\n  @PrimaryColumn() guid: string;\n}\n")
+        w("vendor/x/store.go", "func Save(x int) bool { return true }\n")
+        subprocess.run(["git", "init", "-q", root], check=True)
+        subprocess.run(["git", "-C", root, "add", "-A"], check=True)
+        files = self._files("src/new.ts", [(1, "if (Save(n)) { go('/company/dashboard?id=' + raw) }"),
+                                           (2, "const e: Child = make('bin/gone.js', 'COMP-001');")])
+        an, got, missing, text = m.bound_pr(root, files)
+        why = lambda p, no: got.get((p, no), set())
+        self.assertIn(("Save", "R-def"), why("lib/store.go", 5))               # callee body: the early return
+        self.assertIn(("Save", "R-peer"), why("cmd/peer.go", 22))              # the peer's comment, 15 lines up
+        self.assertTrue(any(r == "R-route" for _, r in why("src/routes/company/dashboard/page.ts", 2)))
+        self.assertIn(("COMP-001", "R-readers"), why("src/routes/company/dashboard/page.ts", 2))
+        self.assertIn(("Child->Parent", "R-type"), why("src/parent.ts", 2))   # one hop through the base list
+        self.assertEqual(missing, ["bin/gone.js"])
+        self.assertFalse(any(p.startswith("vendor/") for p, _ in got))
+        self.assertEqual(m.reach(an, got, missing, text, None, None), set())    # AO's fact is a different path
+        self.assertTrue(m.reach(an, got, missing, text, lambda p: p == "lib/store.go", lambda n, t: n == 5))
+
+    def test_gate_loci_match_registration(self):
+        m = self._mod()
+        g = {flaw: (k, p, l) for k, flaw, p, l in m.GATE}
+        self.assertEqual(len(g), 6)
+        _, p, l = g["mississippi #20 (strict)"]
+        self.assertFalse(p("docs/Docusaurus/x/spring-sample/a.md"))
+        self.assertFalse(p("samples/Spring/Program.cs"))
+        self.assertFalse(p("src/Inlet.Server.Generators/G.cs"))
+        self.assertTrue(p("src/Inlet.Runtime/Planner.cs") and l(1, "if (x is ManualOnly)"))
+        self.assertIsNone(g["AO [4,17]"][1])
+        with unittest.mock.patch.object(m, "AO_PATH", "never/this.js"):
+            self.assertTrue(m.reach([], {}, ["packages/agent-orchestrator/bin/ao.js"], {}, None, None))
+
+
 class TestSliceTrain(unittest.TestCase):
     """eval/replays/slice_train.py (lever 1, pre-registered b366890): which names count as calls and definitions, and
     what one PR's slice attaches."""
