@@ -3203,3 +3203,59 @@ pass for either.
 **Outcome, as pre-registered.** (a) < 3, so the site revisit is written off: asking again at the reported sites does
 not reach the same-line attention misses. No arm, no knob. The next work is round variance (k first-pass samples). Its
 gate and bars go here before any script or call, and only stored runs are used before any paid step.
+
+### 2026-12-01 · round variance (k first-pass samples, unioned): gate pre-registered ($0, before any script)
+
+**Question.** Would more samples of the first pass, unioned, reach the TRAIN high flaws that the stored rounds miss?
+This is the site-revisit entry's next step and FOCUS 11-30 b's "self-consistency" candidate. The 11-25 union entry
+measured two full rounds as +3 high items on 32 PRs. This entry asks it in **flaws**, on the flaws two rounds miss.
+
+**On record before this entry (in view while writing it).** r8base ∪ r8train credit 14 of the 22 flaws in
+`flaws_train.tsv`. The 8 that neither credits all sit on the 13 stage-1 PRs: Maui #3, AO [4,17], mississippi #20,
+nestjs-yalc #0, entebus #32, dotnet/android #0, ia-dev-environment #28 and obot #0. Call that set **T**. Those 13 PRs
+also have three more stored samples:
+- **seat-s1 seat 1**: Opus, r8train's first-pass brief. The bug sweep is off, and seat 2 had a 30% budget share.
+- **seat-s1 seat 2**: Sonnet, reversed file order, no house-style section.
+- **rf-s1**: Opus with the recall-first contract.
+
+The 11-30 seat addendum already counted credits per seat. Seat 2 alone credits ia-dev #28. rf-s1's one gain is Maui
+#3. Seat 1's sole credits (Maui #22, mississippi #12, swarmbase #43) are all flaws that r8 also credits. So the $0
+answer below is largely known now. The rule is fixed anyway, so the rule makes the decision and not a reading. The
+script must derive the counts again from the stored files, not copy them from that addendum.
+
+**Samples and the reach rule (fixed now).** There are two kinds of sample on the 13 PRs:
+- **Same setup**, k = 3: r8base, r8train and seat 1.
+- **Perturbed**: seat 2 and rf-s1.
+
+A sample reaches a flaw when one of the flaw's golden indices is in the `covered_golden_indices` of a candidate. That
+candidate must join by `stage1.item_of` to a review.json item of that sample, kept findings or nits. For seat-s1, the
+item's seat set (`seats`, else `seat`) must hold 1 for seat 1 or 2 for seat 2. A claim merged from both seats counts
+for both. For r8base, r8train and rf-s1, any item counts: a round is the unit a k-round union buys, so r8train's
+bug-sweep credits count for it. Each credit's producer is printed. A crediting candidate that joins to no item is
+printed as `unmatched` and reaches nothing. A near miss or a dropped raise is printed with `flaws_reach.py`'s classes,
+and neither counts as reach.
+
+**Bars.**
+- **(G1) The gate for any paid k-sample step (COST RULE: ≥ 3 distinct missed flaws at $0).** The third same-setup
+  sample, seat 1, reaches **≥ 3 of the 8 in T**.
+- **(G2) Printed; it decides only the follow-on below.** The union of all five samples reaches ≥ 3 of T.
+- **(C) Cost, fixed now for any later arm.** The added mean cost of one more first-pass sample on these 13 PRs must
+  be ≤ **$0.44 per PR**. That is the amended stage-1 cap ($4.05, 11-29 entry) minus r8train's $3.61 on the same 13.
+  The cost of one same-setup sample is read at $0 as r8base's mean `cost_review_usd` over the 13 PRs, and printed.
+
+**What each outcome leads to.**
+- G1 met: build a first-pass-samples knob (none exists; today a sample is a full review). Register a subset arm on
+  the 13 PRs with its own bars before any call, and (C) must hold.
+- G1 not met and G2 met: the reach comes from changing model, order or brief, not from k. That is the seat and
+  recall-first design, and both already failed stage 1 (ff707ff, 9a0065e). One NOTES line, no arm.
+- Neither met: round variance is written off for these flaws in one line here. Then all five levers tried on TRAIN's
+  never-raised high misses have failed their gates: seat, recall-first, mentions, lever 1 with the assumption check,
+  and the site revisit. The next shift writes that down as the finding, and does not start a sixth lever without new
+  outside research (FOCUS 11-30 b item 2).
+- (C) fails with G1 met: no arm. The cost goes on record.
+
+**Caveats, fixed now.** These are 13 PRs, and the third sample's budget was shared with seat 2. So a seat-1 miss
+whose file is in its `coverage.missing` and not in r8base's is printed as `budget`. It still counts as not reached.
+This is TRAIN only. Nothing in held-out 50 or FINAL 84 is read.
+
+The next step writes `eval/replays/rounds_reach.py`, committed with its output. Nothing for it exists yet.
