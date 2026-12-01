@@ -9,6 +9,11 @@ Work columns come from tokens_by_kind (one entry per call kind: review, verify, 
             util.Budget.cached_call does), so calls + cached is the number of results the review used;
   cached  = results served from the review/verification cache;  unmetered = calls that reported no usage;
   out_tok = output tokens summed over kinds.
+Look columns come from tool_trace, each kept tool call run through trace_files.looked_at() (shell calls included):
+  reads   = files a call read (Read, cat/sed/head...), one per file per call, so a file read in two calls counts twice;
+  greps   = searches, one per searched path per call (Grep, grep/rg/git grep). Lists and probes are not counted.
+"-" when the review stored no tool_trace (before 2026-11-30). A "+" after the pair: some model call ran more tool
+calls than the trace keeps (`truncated`), so both counts are a floor.
 A review with cached or unmetered calls is "partly metered": its tokens and its calls leave out work that a cache hit
 or an unmetered call stood for, so the rank correlations at the end use only fully metered reviews (same rule as stats.metered()).
 
@@ -21,16 +26,11 @@ record, so n counts commits whose latest review finished in the window, not ever
 are not counted."""
 import datetime as dt, glob, json, os, statistics, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from trace_files import looked_at  # noqa: E402
+
+
 ROOT = os.path.expanduser(os.environ.get("CRUCIBLE_REVIEWS", "~/.crucible/reviews"))
-if len(sys.argv) not in (1, 3):
-    sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
-first, last = sys.argv[1:3] if len(sys.argv) == 3 else ("2026-11-29", "2026-11-29")
-try:                                                    # the filter compares strings, so a malformed day must not pass
-    first, last = (dt.date.fromisoformat(d).isoformat() for d in (first, last))
-except ValueError:
-    sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
-if first > last:
-    sys.exit(f"review_work.py: first day {first} is after last day {last}")
 
 
 def utc(stamp):
@@ -47,30 +47,13 @@ def work(r):
     return g("calls"), g("cached_calls"), g("unmetered_calls"), g("output")
 
 
-rows = []
-for p in sorted(glob.glob(os.path.join(ROOT, "*", "*", "review.json"))):
-    try:
-        r = json.load(open(p))
-    except (OSError, ValueError):
-        continue
-    if r.get("status") != "done" or not r.get("started") or not r.get("finished"):
-        continue
-    s, f = utc(r["started"]), utc(r["finished"])
-    if not first <= f.date().isoformat() <= last:
-        continue
-    repo = r.get("repo") or p.split(os.sep)[-3]
-    rows.append({"group": "self" if repo.endswith("__crucible") else "upstream", "done": f, "sha": (r.get("sha") or "")[:8],
-                 "wall": (f - s).total_seconds(), "cost": r.get("cost_usd") or 0.0, "work": work(r)})
-rows.sort(key=lambda x: x["done"])
-
-print(f"Reviews completed {first}..{last} (UTC), read under {ROOT.replace(os.path.expanduser('~'), '~')}: {len(rows)} "
-      f"({sum(x['group'] == 'self' for x in rows)} self, {sum(x['group'] == 'upstream' for x in rows)} upstream).")
-print("| completed UTC | group | sha | wall s | $ | calls | cached | unmetered | out_tok |")
-print("|---|---|---|---|---|---|---|---|---|")
-for x in rows:
-    w = x["work"]
-    cols = " | ".join(str(v) for v in w) if w else "- | - | - | -"
-    print(f"| {x['done']:%Y-%m-%d %H:%M} | {x['group']} | {x['sha']} | {x['wall']:.0f} | {x['cost']:.2f} | {cols} |")
+def looks(r):
+    """-> (reads, greps, truncated) from the review's tool_trace, or None when it stored none."""
+    trace = r.get("tool_trace")
+    if trace is None:
+        return None
+    hows = [h["how"] for t in trace for c in t.get("calls") or [] for h in looked_at(c)]
+    return hows.count("read"), hows.count("grep"), any(t.get("truncated") for t in trace)
 
 
 def ranks(xs):
@@ -91,19 +74,61 @@ def rho(a, b):
     return statistics.correlation(a, b) if len(set(a)) > 1 and len(set(b)) > 1 else float("nan")
 
 
-print()
-for group in ("self", "upstream"):
-    sel = [x for x in rows if x["group"] == group]
-    full = [x for x in sel if x["work"] and not x["work"][1] and not x["work"][2]]
-    if not sel:
-        print(f"{group}: no reviews in the window.")
-        continue
-    print(f"{group}: n={len(sel)}, median wall {statistics.median(x['wall'] for x in sel):.0f} s, median "
-          f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
-    if len(full) < 5:
-        print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")
-        continue
-    wall = [x["wall"] for x in full]
-    print(f"{group}: Spearman rho over {len(full)} fully metered reviews: (calls, wall) "
-          f"{rho([x['work'][0] for x in full], wall):.2f}, (out_tok, wall) {rho([x['work'][3] for x in full], wall):.2f}, "
-          f"($, wall) {rho([x['cost'] for x in full], wall):.2f}. One window of one group: a template, not a rate.")
+def main(argv):
+    if len(argv) not in (1, 3):
+        sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+    first, last = argv[1:3] if len(argv) == 3 else ("2026-11-29", "2026-11-29")
+    try:                                                    # the filter compares strings, so a malformed day must not pass
+        first, last = (dt.date.fromisoformat(d).isoformat() for d in (first, last))
+    except ValueError:
+        sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+    if first > last:
+        sys.exit(f"review_work.py: first day {first} is after last day {last}")
+
+    rows = []
+    for p in sorted(glob.glob(os.path.join(ROOT, "*", "*", "review.json"))):
+        try:
+            r = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        if r.get("status") != "done" or not r.get("started") or not r.get("finished"):
+            continue
+        s, f = utc(r["started"]), utc(r["finished"])
+        if not first <= f.date().isoformat() <= last:
+            continue
+        repo = r.get("repo") or p.split(os.sep)[-3]
+        rows.append({"group": "self" if repo.endswith("__crucible") else "upstream", "done": f, "sha": (r.get("sha") or "")[:8],
+                     "wall": (f - s).total_seconds(), "cost": r.get("cost_usd") or 0.0, "work": work(r), "looks": looks(r)})
+    rows.sort(key=lambda x: x["done"])
+
+    print(f"Reviews completed {first}..{last} (UTC), read under {ROOT.replace(os.path.expanduser('~'), '~')}: {len(rows)} "
+          f"({sum(x['group'] == 'self' for x in rows)} self, {sum(x['group'] == 'upstream' for x in rows)} upstream).")
+    print("| completed UTC | group | sha | wall s | $ | calls | cached | unmetered | out_tok | reads | greps |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    for x in rows:
+        w = x["work"]
+        cols = " | ".join(str(v) for v in w) if w else "- | - | - | -"
+        lk = x["looks"]
+        cols += f" | {lk[0]}{'+' * lk[2]} | {lk[1]}{'+' * lk[2]}" if lk else " | - | -"
+        print(f"| {x['done']:%Y-%m-%d %H:%M} | {x['group']} | {x['sha']} | {x['wall']:.0f} | {x['cost']:.2f} | {cols} |")
+
+    print()
+    for group in ("self", "upstream"):
+        sel = [x for x in rows if x["group"] == group]
+        full = [x for x in sel if x["work"] and not x["work"][1] and not x["work"][2]]
+        if not sel:
+            print(f"{group}: no reviews in the window.")
+            continue
+        print(f"{group}: n={len(sel)}, median wall {statistics.median(x['wall'] for x in sel):.0f} s, median "
+              f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
+        if len(full) < 5:
+            print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")
+            continue
+        wall = [x["wall"] for x in full]
+        print(f"{group}: Spearman rho over {len(full)} fully metered reviews: (calls, wall) "
+              f"{rho([x['work'][0] for x in full], wall):.2f}, (out_tok, wall) {rho([x['work'][3] for x in full], wall):.2f}, "
+              f"($, wall) {rho([x['cost'] for x in full], wall):.2f}. One window of one group: a template, not a rate.")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
