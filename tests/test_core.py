@@ -11682,6 +11682,40 @@ class TestSiteCheck(unittest.TestCase):
         self.assertIn("not raised", so.getvalue())
 
 
+class TestReviewWork(unittest.TestCase):
+    """eval/replays/review_work.py looks(): the reads/greps columns from a review's tool_trace. The first entry is the
+    one recorded in the pest 1877ca5b review (2026-12-01): a sed read, a grep and a cat of the same call, then git log,
+    git diff --stat and cargo test, which are not reads or searches."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_review_work", os.path.join(d, "review_work.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    RECORDED = {"kind": "review", "model": "claude-opus-5-5", "n_calls": 2, "label": "pass 1: meta/src/parser.rs", "calls": [
+        {"tool": "Bash", "arg": "sed -n 360,380p meta/src/parser.rs && grep -n \"leading\\|choice_operator\" meta/src/parser.rs"
+                                " | head -30 && git log --format='%H %s%n%b' 03e6e14..HEAD && cat PR_BODY.md | head -5"},
+        {"tool": "Bash", "arg": "git diff 7694ff5 HEAD --stat && timeout 550 cargo test --all 2>&1 | grep -E \"^test result\""}]}
+
+    def test_recorded_entry(self):
+        m = self._mod()
+        self.assertEqual(m.looks({"tool_trace": [self.RECORDED]}), (2, 1, False))
+
+    def test_counts_per_call_and_native_tools(self):
+        m = self._mod()
+        other = {"kind": "verify", "calls": [{"tool": "Read", "arg": "meta/src/parser.rs", "lines": "1+40"},
+                                             {"tool": "Grep", "arg": "PEEK", "path": "meta/src"},
+                                             {"tool": "Glob", "arg": "*.pest", "path": "grammars"}]}
+        self.assertEqual(m.looks({"tool_trace": [self.RECORDED, other]}), (3, 2, False))   # parser.rs read again: counted
+
+    def test_no_trace_empty_trace_and_truncated(self):
+        m = self._mod()
+        self.assertIsNone(m.looks({"tokens_by_kind": {"review": {"calls": 3}}}))      # stored before tool_trace existed
+        self.assertEqual(m.looks({"tool_trace": []}), (0, 0, False))                  # every call tool-less or cached
+        self.assertEqual(m.looks({"tool_trace": [dict(self.RECORDED, n_calls=60, truncated=True)]}), (2, 1, True))
+
+
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
     Bash args below are shapes recorded in real tool_traces (11-30/12-01 reviews), paths shortened."""
