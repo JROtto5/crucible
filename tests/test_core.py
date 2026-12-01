@@ -11715,6 +11715,27 @@ class TestReviewWork(unittest.TestCase):
         self.assertEqual(m.looks({"tool_trace": []}), (0, 0, False))                  # every call tool-less or cached
         self.assertEqual(m.looks({"tool_trace": [dict(self.RECORDED, n_calls=60, truncated=True)]}), (2, 1, True))
 
+    def test_table_cells(self):
+        import contextlib, io
+        rec = {"status": "done", "started": "2026-12-01T12:00:00+00:00", "finished": "2026-12-01T12:01:00+00:00",
+               "tokens_by_kind": {"review": {"calls": 2, "output": 10}}}
+        with tempfile.TemporaryDirectory() as root:
+            for sha, extra in (("a" * 40, {"tool_trace": [self.RECORDED]}), ("b" * 40, {}),
+                               ("c" * 40, {"tool_trace": [dict(self.RECORDED, truncated=True)]})):
+                os.makedirs(os.path.join(root, "o__r", sha))
+                with open(os.path.join(root, "o__r", sha, "review.json"), "w") as f:
+                    json.dump(dict(rec, sha=sha, **extra), f)
+            with _mock.patch.dict(os.environ, {"CRUCIBLE_REVIEWS": root}):
+                m = self._mod()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["review_work.py", "2026-12-01", "2026-12-01"])
+        rows = {ln.split(" | ")[2]: ln for ln in out.getvalue().splitlines() if ln.startswith("| 2026")}
+        self.assertTrue(rows["aaaaaaaa"].endswith("| 10 | 2 | 1 |"))
+        self.assertTrue(rows["bbbbbbbb"].endswith("| 10 | - | - |"))
+        self.assertTrue(rows["cccccccc"].endswith("| 10 | 2+ | 1+ |"))
+        self.assertIn("| out_tok | reads | greps |", out.getvalue())
+
 
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
