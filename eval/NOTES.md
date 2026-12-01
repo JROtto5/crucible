@@ -3170,3 +3170,36 @@ pass has spent its attention, and it can only add claims.
 Not run this shift. The next shift writes `eval/replays/site_check.py` and commits it before any call, as
 assume_check.py was. It needs PR-head checkouts on the desktop (partial clones from GitHub, blobless for
 dotnet/android).
+
+### 2026-12-01 · site-revisit check run: 2 of 6 flaws raised, bar (a) ≥ 3 NOT met; $5.63, $0.94 per PR, bar (b) met
+
+**Run.** `eval/replays/site_check.py ask` (9143beb, committed before any call) on the desktop, PR-head checkouts in a
+scratch dir: ia-dev-environment as the tree-only stand-in, its tree a9b1dc1 checked equal to the head's on the blaze-3
+copy. The 09:2x ET shift made 3 calls (nestjs, dotnet #0, obot), then stopped with no error logged (ask.log ends after
+obot). This shift made the other 3 with the same script and ledger. There were 0 failed calls and 0 retries, and no
+checkout was left dirty. Answers are in `eval/replays/data/site_check.json`. `site_check.py score <work>` reproduces the
+table at $0.
+
+| flaw | new claims | regex | by hand | flaw span in the 12 sites | tool calls | $ |
+|---|---|---|---|---|---|---|
+| nestjs-yalc #0 | 1 | hit | **same defect** (upsert creates without the caller's guid primary key) | yes | 5 | 0.87 |
+| dotnet/android #0 | 0 | - | - | yes | 19 | 1.09 |
+| obot #0 | 3 | - | - (URL host check, `.git/` raw-file paths, unauthenticated size check) | yes | 13 | 0.82 |
+| hm-cupano #0 | 3 | - | - (env tracking, `bash -lc` PATH, versioned sonames) | **no** | 4 | 0.97 |
+| katana [21,22,26,31] | 3 | hit (#1, #2) | **same defect** (#1: the new SKU impls read the variant cache with no `@cache_read` sync) | yes | 10 | 1.01 |
+| ia-dev-environment #28 | 4 | - | - (shared tasks path, DoR files, task order, TASK-N ids) | **no** | 19 | 0.86 |
+
+**Bars.** (a) **2 of 6 raised, bar ≥ 3: NOT met.** (b) $5.63 / 6 = **$0.94 per PR ≤ $1.00: met.** Printed only: 14
+new claims, 0 repeat a settled one by the proxy. None was judged for truth: no claim here enters a review.
+
+**Read.** Where the flaw's site was among the 12, the revisit found it 2 times of 4 (nestjs, katana). It missed dotnet #0
+(19 tool calls, 0 claims) and obot. hm-cupano's and ia-dev's flaw spans fell outside the 12 sites. The cap was fixed
+before the run, and the registration says this is no reason to re-run. The revisit did not repeat settled claims and it
+did open outside code: every claim cites a file or line beyond its site. So the prompt does what it asks. It just
+lands on other defects at those sites. Overlap with assume_check (fb364ec, 2 of 6: dotnet #0, nestjs): nestjs is
+reached by both, katana only here, and dotnet #0 only there. These are different levers, so their union (3) is not a
+pass for either.
+
+**Outcome, as pre-registered.** (a) < 3, so the site revisit is written off: asking again at the reported sites does
+not reach the same-line attention misses. No arm, no knob. The next work is round variance (k first-pass samples). Its
+gate and bars go here before any script or call, and only stored runs are used before any paid step.

@@ -1,0 +1,872 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "prs": {
+  "NestDevLab_nestjs-yalc_123-3ce6ba57": {
+   "flaw": "nestjs-yalc #0",
+   "run": "r8train",
+   "cost_usd": 0.866,
+   "error": null,
+   "sites": [
+    {
+     "file": "examples/omnikernel-module/src/base/omni-external-ref.entity.ts",
+     "line": 7,
+     "severity": "medium"
+    },
+    {
+     "file": "examples/omnikernel-module/src/base/omni-record.entity.ts",
+     "line": 20,
+     "severity": "medium"
+    },
+    {
+     "file": "examples/omnikernel-module/src/omni-external-ref.service.ts",
+     "line": 34,
+     "severity": "medium"
+    },
+    {
+     "file": "examples/omnikernel-module/src/omni-external-ref.service.ts",
+     "line": 64,
+     "severity": "medium"
+    },
+    {
+     "file": "examples/omnikernel-module/src/omni-relation.resolver.ts",
+     "line": 22,
+     "severity": "medium"
+    },
+    {
+     "file": "PR_DRAFT.md",
+     "line": 1,
+     "severity": "medium"
+    },
+    {
+     "file": "docs/todo/FEAT-omnikernel.md",
+     "line": 68,
+     "severity": "low"
+    },
+    {
+     "file": "docs/todo/FEAT-omnikernel.md",
+     "line": 84,
+     "severity": "low"
+    },
+    {
+     "file": "examples/omnikernel-module/README.md",
+     "line": 25,
+     "severity": "low"
+    },
+    {
+     "file": "examples/omnikernel-module/jest.config.cjs",
+     "line": 19,
+     "severity": "low"
+    },
+    {
+     "file": "examples/omnikernel-module/src/__tests__/omni-document.service.spec.ts",
+     "line": 75,
+     "severity": "low"
+    },
+    {
+     "file": "examples/omnikernel-module/src/__tests__/omni-external-ref.service.spec.ts",
+     "line": 166,
+     "severity": "low"
+    }
+   ],
+   "tool_calls": 5,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 5,
+     "calls": [
+      {
+       "tool": "Grep",
+       "arg": "async (createEntity|updateEntity|getRepository|validateConditions)\\b|getRepository\\(|getRepositoryWrite\\(",
+       "path": "crud-gen/src/typeorm/generic.service.ts"
+      },
+      {
+       "tool": "Read",
+       "arg": "crud-gen/src/typeorm/generic.service.ts",
+       "lines": "340+200"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; cat database/src/timestamp.entity.ts; grep -rn \"BeforeInsert\\|uuid\\|Generated\" examples/omnikernel-module/src examples/skeleton-module/src --include=*.ts | grep -v __tests__ | head -20"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; ls types/src | head; grep -rhoE \"from '@nestjs-yalc/[a-z-]+'\" crud-gen/src database/src graphql/src utils/src --include=*.ts | grep -v __tests__ | sort | uniq -c"
+      },
+      {
+       "tool": "Read",
+       "arg": "crud-gen/src/typeorm/generic.service.ts",
+       "lines": "150+70"
+      }
+     ],
+     "label": "nestjs-yalc #0"
+    }
+   ],
+   "claims": [
+    {
+     "file": "examples/omnikernel-module/src/omni-external-ref.service.ts",
+     "line": 88,
+     "title": "Upsert create path inserts without a primary key, so syncDocumentReference/syncCollectionReference fail for new refs",
+     "body": "When no existing ref matches, `upsertExternalRef` calls `this.createEntity(input)` with whatever the caller passed. The sync helpers (`syncDocumentReference`, `syncCollectionReference`) build that input from `OmniExternalRefSyncInput`, which only has provider/externalId/account/container/payload. It has no `guid`, so `guid` is never set. The primary key is not generated anywhere. `OmniBaseEntity` declares `@PrimaryColumn('varchar', { name: 'guid', length: 36 })`, not a `PrimaryGeneratedColumn`. `EntityWithTimestamps` (database/src/timestamp.entity.ts) only adds the createdAt/updatedAt columns, with no `@BeforeInsert` hook. `GenericService.createEntity` (crud-gen/src/typeorm/generic.service.ts:356-376) just does `repositoryWrite.create(...)` and then `insert(...)`. So the INSERT leaves out the NOT NULL primary key. SQLite fails with 'NOT NULL constraint failed: omni-external-ref.guid', MySQL fails with \"Field 'guid' doesn't have a default value\", and the error comes back as a `CreateEntityError`. The result: the first sync of any document or collection to a provider always fails, and the README presents these helpers as the main external-ref workflow. The spec doesn't catch this because it stubs `createEntity` with `jest.spyOn(service, 'createEntity').mockResolvedValue(...)`. The GraphQL create path works only because `OmniExternalRefCreateInput` makes `guid` a required input."
+    }
+   ]
+  },
+  "dotnet_android_11084-ac02d09a": {
+   "flaw": "dotnet/android #0",
+   "run": "r8train",
+   "cost_usd": 1.0882,
+   "error": null,
+   "sites": [
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.NativeAOT.targets",
+     "line": 270,
+     "severity": "important"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.TypeMap.LlvmIr.targets",
+     "line": 277,
+     "severity": "important"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+     "line": 75,
+     "severity": "medium"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.TypeMap.LlvmIr.targets",
+     "line": 237,
+     "severity": "low"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.TypeMap.LlvmIr.targets",
+     "line": 251,
+     "severity": "low"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+     "line": 65,
+     "severity": "low"
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+     "line": 85,
+     "severity": "low"
+    },
+    {
+     "file": "PR_DRAFT.md",
+     "line": 1,
+     "severity": "low"
+    }
+   ],
+   "tool_calls": 19,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 19,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "cd .; git log --oneline -3; sed -n 180,320p src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.TypeMap.LlvmIr.targets; grep -rn \"_ComputeAssembliesToPostprocessOnPubli"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; f=$(grep -rl \"class FixLegacyResourceDesignerStep\" src); echo $f; cat $f; grep -rn \"class MSBuildLinkContext\" -A40 src | head -60"
+      },
+      {
+       "tool": "Grep",
+       "arg": "_ComputeAssembliesToPostprocessOnPublish|class FixLegacyResourceDesignerStep|class MSBuildLinkContext|PreTrimmingFixLegacyDesigner",
+       "path": "src"
+      },
+      {
+       "tool": "Grep",
+       "arg": "_ComputeAssembliesToPostprocessOnPublish|PostprocessAssembly",
+       "path": "."
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd src/Xamarin.Android.Build.Tasks; grep -rn \"Import Project\\|_AndroidTypeMapImplementation\" Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.targets Microsoft.Android.Sdk/targets/Microsoft.Android"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; git show b28ccdf6 --stat; git show b28ccdf6 | head -80; grep -rn \"_GenerateResourceDesignerAssemblyOutput>\\|_DesignerIntermediateOutputPath>\" src/Xamarin.Android.Build.Tasks/MSBuild/Xamarin/Andr"
+      },
+      {
+       "tool": "Bash",
+       "arg": "git -C . show b28ccdf6 | head -60"
+      },
+      {
+       "tool": "Grep",
+       "arg": "_GenerateResourceDesignerAssemblyOutput>|_DesignerIntermediateOutputPath>|Name=\"_SetupDesignerProperties\"",
+       "path": "src/Xamarin.Android.Build.Tasks/MSBuild/Xamarin/Android/Xamarin.Android.Resource.Designer.targets"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.NativeAOT.targets",
+       "lines": "225+60"
+      },
+      {
+       "tool": "Grep",
+       "arg": "Import Project",
+       "path": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/Sdk"
+      },
+      {
+       "tool": "Grep",
+       "arg": "AfterMicrosoftNETSdkTargets|After.targets",
+       "path": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk"
+      },
+      {
+       "tool": "Bash",
+       "arg": "git show b28ccdf6 | head -70"
+      },
+      {
+       "tool": "Grep",
+       "arg": "public static bool IsFrameworkAssembly \\(ITaskItem|static bool IsFrameworkAssembly",
+       "path": "src/Xamarin.Android.Build.Tasks/Utilities"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cat src/Xamarin.Android.Build.Tasks/Utilities/MSBuildLinkContext.cs; grep -n \"LogError\\|LogMessage\\|Resolve\\b\\|AssemblyDefinition Resolve\" -A4 src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/Li"
+      },
+      {
+       "tool": "Grep",
+       "arg": "FixLegacy|PostTrimming|UseDesignerAssembly",
+       "path": "src/Xamarin.Android.Build.Tasks"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.AssemblyResolution.targets",
+       "lines": "85+30"
+      },
+      {
+       "tool": "Grep",
+       "arg": "_ComputeFilesToPublishForRuntimeIdentifiers=true|Targets=\"_ComputeFilesToPublishForRuntimeIdentifiers|Name=\"_ComputeFilesToPublishForRuntimeIdentifiers\"",
+       "path": "src/Xamarin.Android.Build.Tasks"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.AssemblyResolution.targets",
+       "lines": "76+10"
+      }
+     ],
+     "label": "dotnet/android #0"
+    }
+   ],
+   "claims": []
+  },
+  "obot-platform_obot_6351-343e5688": {
+   "flaw": "obot #0",
+   "run": "r8train",
+   "cost_usd": 0.8244,
+   "error": null,
+   "sites": [
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 127,
+     "severity": "medium"
+    },
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 168,
+     "severity": "medium"
+    },
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 176,
+     "severity": "medium"
+    },
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 197,
+     "severity": "medium"
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/github.go",
+     "line": 43,
+     "severity": "medium"
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/github.go",
+     "line": 59,
+     "severity": "medium"
+    },
+    {
+     "file": "ui/user/src/lib/components/admin/McpServerGitSync.svelte",
+     "line": 161,
+     "severity": "medium"
+    },
+    {
+     "file": "docs/docs/configuration/mcp-server-gitops.md",
+     "line": 47,
+     "severity": "low"
+    },
+    {
+     "file": "docs/docs/configuration/mcp-server-gitops.md",
+     "line": 50,
+     "severity": "low"
+    },
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 62,
+     "severity": "low"
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/git_fs_test.go",
+     "line": 13,
+     "severity": "low"
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/github.go",
+     "line": 69,
+     "severity": "low"
+    }
+   ],
+   "tool_calls": 13,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 13,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "git log --oneline -1 && grep -n \"RevealCredential\\|ErrNotFound\\|DeleteCredential\" pkg/api/handlers/mcpcatalogs.go pkg/controller/handlers/mcpcatalog/*.go | head -30; grep -rn \"type ErrNotFound\" $(go e"
+      },
+      {
+       "tool": "Bash",
+       "arg": "grep -n \"RevealCredential\\|ErrNotFound\\|DeleteCredential\" pkg/api/handlers/mcpcatalogs.go pkg/controller/handlers/mcpcatalog/*.go | head -30; go env GOMODCACHE; grep -n gptscript-ai/go-gptscript go.mo"
+      },
+      {
+       "tool": "Grep",
+       "arg": "RevealCredential|ErrNotFound|DeleteCredential",
+       "path": "pkg"
+      },
+      {
+       "tool": "Glob",
+       "arg": "go/pkg/mod/github.com/gptscript-ai/go-gptscript*/credentials.go",
+       "path": ".../johnr"
+      },
+      {
+       "tool": "Read",
+       "arg": "pkg/api/handlers/mcpcatalogs.go",
+       "lines": "40+185"
+      },
+      {
+       "tool": "Read",
+       "arg": "pkg/controller/handlers/cleanup/credentials.go"
+      },
+      {
+       "tool": "Read",
+       "arg": "pkg/auditlogexport/credentials.go",
+       "lines": "60+60"
+      },
+      {
+       "tool": "Read",
+       "arg": "pkg/controller/handlers/mcpcatalog/mcpcatalog.go",
+       "lines": "82+140"
+      },
+      {
+       "tool": "Grep",
+       "arg": "credentialCleanup|Credentials\\.Remove|\\.Remove\\)|DefaultMCPCatalogPath\\s*[:=]|DefaultMCPCatalogPath string",
+       "path": "pkg"
+      },
+      {
+       "tool": "Grep",
+       "arg": "DefaultMCPCatalogPath",
+       "path": "pkg/services/config.go"
+      },
+      {
+       "tool": "Grep",
+       "arg": "obot-platform/mcp-catalog",
+       "path": "."
+      },
+      {
+       "tool": "Read",
+       "arg": "ui/user/src/lib/components/admin/McpServerGitSync.svelte",
+       "lines": "120+95"
+      },
+      {
+       "tool": "Grep",
+       "arg": "CreateCredential",
+       "path": "pkg"
+      }
+     ],
+     "label": "obot #0"
+    }
+   ],
+   "claims": [
+    {
+     "file": "pkg/api/handlers/mcpcatalogs.go",
+     "line": 127,
+     "title": "Adding https:// lets local paths pass validation as URLs with no host",
+     "body": "Before this change, any input without a scheme failed the `u.Scheme != \"https\"` check. That included non-default filesystem paths such as `/opt/catalog`. Now every input without `://` gets `https://` prepended. `/opt/catalog` becomes `https:///opt/catalog`, and `url.Parse` accepts that with Scheme \"https\" and an empty Host. The only check after this is on the scheme, so nothing rejects the empty host. The URL is saved to the spec. Later, the controller's `readMCPCatalog` sees the `https://` prefix, `isGitRepoURL` returns false (empty host, no `.git`), and the raw-file GET fails with \"no Host in request URL\". So an input that used to get a clear 400 from the API is now accepted and only shows up later as a sync error. Fix: after normalizing, reject the URL when `u.Host == \"\"`."
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/github.go",
+     "line": 59,
+     "title": "Raw-file URLs that pass through a `repo.git/` path segment are now sent to git clone",
+     "body": "`isGitRepoURL` returns true for any path containing `.git/`. Some web frontends serve raw files from paths like that, for example cgit: `https://git.example.com/org/repo.git/plain/catalog.yaml`. Before this change, every URL not on github.com was fetched as a raw file in `readMCPCatalog`. Now `parseGitURL` splits at the `.git` segment and treats `plain/catalog.yaml` as a branch name. `validateBranchName` allows it, so `CloneContext` asks for `refs/heads/plain/catalog.yaml` and fails with a missing-reference error. A raw-file catalog source on such a host that used to sync now fails on every sync. (This is a different trigger from the settled gitlab.com finding: it hits self-hosted hosts that match through the `.git/` substring rule, not the host allowlist.)"
+    },
+    {
+     "file": "pkg/controller/handlers/mcpcatalog/github.go",
+     "line": 69,
+     "title": "GitHub size-check API calls are now always unauthenticated, and a rate-limit 403 fails the whole sync",
+     "body": "`readGitCatalog` passes `resolveToken(token, catalogURL)` to `checkGitHubRepoSize`. `resolveToken` only returns GITHUB_AUTH_TOKEN for `defaultCatalogURL`, and `checkGitHubRepoSize` returns early for `org == \"obot-platform\"` before using the token. As a result, every other GitHub source without a per-URL token now calls `api.github.com/repos/...` with no Authorization header. Before this change, the global token was sent for every GitHub URL. Unauthenticated calls are limited to 60 per hour per IP. `checkGitHubRepoSize` treats any non-200 response, including the rate-limit 403/429, as an error, and `readGitCatalog` returns it as \"repository size check failed\". So a deployment that set GITHUB_AUTH_TOKEN to avoid rate limits, with several public GitHub sources or behind a shared egress IP, gets sync errors on public repos that would otherwise clone fine. Fix: treat 403/429 from the size check as \"unknown size\" and rely on the clone-time limit, as `checkGitLabRepoSize` already does."
+    }
+   ]
+  },
+  "cjolivier01_hm-cupano_14-03aa0246": {
+   "flaw": "hm-cupano #0",
+   "run": "r8train",
+   "cost_usd": 0.9747,
+   "error": null,
+   "sites": [
+    {
+     "file": "buildfiles/third_party/opencv_linux_defs.bzl",
+     "line": 97,
+     "severity": "important"
+    },
+    {
+     "file": "tests/BUILD.bazel",
+     "line": 92,
+     "severity": "important"
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 113,
+     "severity": "medium"
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 238,
+     "severity": "medium"
+    },
+    {
+     "file": "tests/BUILD.bazel",
+     "line": 101,
+     "severity": "medium"
+    },
+    {
+     "file": "toolchain_env.sh",
+     "line": 95,
+     "severity": "medium"
+    },
+    {
+     "file": "PR_DRAFT.md",
+     "line": 1,
+     "severity": "medium"
+    },
+    {
+     "file": ".bazelrc",
+     "line": 58,
+     "severity": "low"
+    },
+    {
+     "file": "MODULE.bazel",
+     "line": 5,
+     "severity": "low"
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 5,
+     "severity": "low"
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 29,
+     "severity": "low"
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 120,
+     "severity": "low"
+    }
+   ],
+   "tool_calls": 4,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 4,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "git show --stat HEAD | head -30; cat .bazelversion 2>/dev/null; cat .bazelrc; git show HEAD~1:MODULE.bazel; grep -rn \"googletest\\|gtest\\|@com_google\" --include=BUILD* --include=*.bzl --include=WORKSPA"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cat -n buildfiles/third_party/opencv_linux_defs.bzl; grep -rn \"opencv_linux_defs\\|opencv_library\" --include=BUILD* --include=*.bzl --include=WORKSPACE . ; grep -rn \"cudacodec\\|cudaimgproc\\|cudawarping"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cat -n bazel/ffmpeg_repo.bzl | sed -n 1,10p; cat -n bazel/ffmpeg_repo.bzl | sed -n 90,125p; cat -n bazel/ffmpeg_repo.bzl | sed -n 225,243p; cat -n tests/BUILD.bazel | sed -n 1,20p; sed -n 85,110p tool"
+      },
+      {
+       "tool": "Bash",
+       "arg": "sed -n 100,175p toolchain_env.sh; grep -n \"rules_cuda\" -A4 WORKSPACE | head -12"
+      }
+     ],
+     "label": "hm-cupano #0"
+    }
+   ],
+   "claims": [
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 238,
+     "title": "Tracking AR/CC/CXX/LD/NM/RANLIB forces FFmpeg rebuilds when switching commands, and FFmpeg ignores them",
+     "body": "The `environ` list includes AR, CC, CXX, LD, NM and RANLIB. `.bazelrc` sets these as `build --repo_env=AR=/usr/bin/ar`, `CC=/usr/bin/gcc` and so on, and those values reach `build`, `test`, `run` and `cquery`. They do not reach `query` or `fetch`. Any command outside the `build` family that fetches `@ffmpeg_linux`, such as `bazel query 'deps(//tests:ffmpeg_cuda_runtime_test)'` or an IDE sync, sees different values for these variables. Bazel then marks the repository dirty, and the next `make`/`bazel build` runs the whole FFmpeg configure + make again.\n\nTracking them also buys nothing. `_build_env` copies them into the environment, but FFmpeg's `configure` does not read `CC`/`LD`/`AR` from the environment; it takes `--cc=`, `--ld=` and similar flags. The generated `config.mak` then sets `CC=gcc` explicitly. So these entries can invalidate the expensive repository without changing what gets built. This is a separate problem from the PATH entry."
+    },
+    {
+     "file": "bazel/ffmpeg_repo.bzl",
+     "line": 238,
+     "title": "The PATH that is tracked and injected is discarded by `bash -lc` login shells",
+     "body": "The rule lists PATH in `environ`, and `_build_env` prepends `$CUDA_HOME/bin` to it. Every command then runs through `ctx.execute([\"bash\", \"-lc\", ...], environment = env)`: the `command -v nvcc` check, `_detect_nvcc_arch`, `nproc`, and configure/make. `-l` starts a login shell, which sources `/etc/profile` and `~/.bash_profile`/`~/.profile` before the command runs. On Debian, `/etc/profile` assigns `PATH=\"/usr/local/bin:/usr/bin:/bin:...\"` outright, which throws away the CUDA bin prefix and the caller's PATH.\n\nOn a Debian host with CUDA in `/usr/local/cuda`, `command -v nvcc` therefore fails and the repository rule hits the `fail(\"Could not find nvcc ...\")` path even though CUDA_HOME is correct. More generally, the build environment depends on per-user login scripts that Bazel does not track, while the PATH it does track is not the one that gets used. Using `bash -c` (non-login) would make the `environment` dict actually take effect."
+    },
+    {
+     "file": "buildfiles/third_party/opencv_linux_defs.bzl",
+     "line": 97,
+     "title": "The early library check accepts versioned-only sonames, but linking needs the unversioned .so",
+     "body": "`_ensure_required_libs` globs `{lib_dir}/libopencv_<name>.so*`, so a bare versioned file such as `libopencv_cudacodec.so.4.13` passes the check. The consumers need the unversioned development symlink. `opencv_library` links `-l:libopencv_core.so` (and imgproc, imgcodecs and the rest), and `tests/BUILD.bazel` links `-lopencv_cudacodec`, `-lopencv_cudaimgproc` and `-lopencv_cudawarping`; both forms resolve only `libopencv_X.so`.\n\nAs a result, the check added to \"fail early at analysis\" does not catch the case it is meant for: runtime-only or partially installed OpenCV, including the mixed 4.10/4.13 soname setup the PR notes mention. The build still fails later, at link time, with a linker error. Matching `libopencv_<name>.so` exactly would line the check up with what the link lines need."
+    }
+   ]
+  },
+  "dougborg_katana-openapi-client_309-dfc5d17b": {
+   "flaw": "katana [21,22,26,31]",
+   "run": "rf-s1",
+   "cost_usd": 1.0077,
+   "error": null,
+   "sites": [
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py",
+     "line": 560,
+     "severity": "important"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py",
+     "line": 393,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/items.py",
+     "line": 541,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/manufacturing_orders.py",
+     "line": 340,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/tool_result_utils.py",
+     "line": 64,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/tests/test_prefab_ui.py",
+     "line": 1,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/tests/tools/test_inventory.py",
+     "line": 52,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_public_api_client/models/purchase_order_status.py",
+     "line": 5,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_public_api_client/utils.py",
+     "line": 252,
+     "severity": "medium"
+    },
+    {
+     "file": "PR_DRAFT.md",
+     "line": 42,
+     "severity": "medium"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/resources/help.py",
+     "line": 357,
+     "severity": "low"
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/templates/inventory_check.md",
+     "line": 10,
+     "severity": "low"
+    }
+   ],
+   "tool_calls": 10,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 10,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "cd .; git log --oneline -1; ls PR_DRAFT.md; sed -n 30,50p PR_DRAFT.md; grep -n \"def _get_kwargs\" -A40 katana_public_api_client/api/manufacturing_order/get_all_manufacturing_orders.py | grep -nE \"ids|o"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; grep -nE \"^    (quantity_in_stock|quantity_committed|quantity_expected|quantity_change|balance_after|value_per_unit|movement_date|resource_type|caused_by_order_no)\\b\" katana_public_api_client/mo"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd katana_mcp_server/src/katana_mcp; sed -n 318,345p tools/foundation/manufacturing_orders.py; echo ----; sed -n 385,400p tools/foundation/inventory.py; echo ---; sed -n 550,570p tools/foundation/inve"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; grep -nE \"^    \\w+:\" katana_public_api_client/models/update_variant_request.py; grep -rn \"get_by_sku\\|ensure_variants_synced\" katana_mcp_server/src --include=*.py | grep -v \"def \" | head -20; gr"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd katana_mcp_server/src/katana_mcp; sed -n 1,80p tools/decorators.py; grep -n \"@cache_read\\|@observe_tool\\|^async def \\|^def \" tools/foundation/items.py tools/foundation/inventory.py"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd katana_mcp_server/src/katana_mcp; grep -rn \"synced\\|cache_read\" --include=*.py . | grep -v \"cache_sync.py\\|decorators.py\" | head; sed -n 40,70p tools/tool_result_utils.py; grep -rn \"structured_cont"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; uv run --offline python -I -c \"\nfrom datetime import datetime\nfrom katana_mcp.tools.prefab_ui import build_order_created_ui\nimport json\na=build_order_created_ui({'id':1,'production_deadline_date"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd katana_mcp_server; sed -n 340,365p src/katana_mcp/resources/help.py; grep -n \"def create_stock_adjustment\\|async def asyncio_detailed\" -A12 ../katana_public_api_client/api/stock_adjustment/create_s"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; sed -n 30,75p katana_public_api_client/api/stock_adjustment/create_stock_adjustment.py; grep -n \"stock_adjustment:\\|/stock_adjustments:\" -A3 docs/katana-openapi.yaml | head; grep -n \"operationId"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd .; sed -n 76,120p katana_public_api_client/utils.py; grep -nE \"^    \\w+:\" katana_public_api_client/models/detailed_error_response.py"
+      }
+     ],
+     "label": "katana [21,22,26,31]"
+    }
+   ],
+   "claims": [
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py",
+     "line": 393,
+     "title": "New SKU lookups read the variant cache without syncing it first",
+     "body": "`_check_inventory_impl`, `_get_inventory_movements_impl` and `_create_stock_adjustment_impl` all resolve SKUs with `services.cache.get_by_sku(...)`. None of them is decorated with `@cache_read(EntityType.VARIANT)`. The existing callers of the same API in items.py are decorated: `_search_items_impl` at items.py:126 and `_get_variant_details_impl` at items.py:805. `get_by_sku` (cache.py:460) is a plain SQLite SELECT and never triggers a sync. I found no other place in the server that calls `ensure_variants_synced`: a grep for `synced`/`cache_read` outside cache_sync.py and decorators.py only hits those two decorated items.py functions.\n\nOn a fresh or cold cache, or after `mark_dirty(VARIANT)`, these lookups return None for a SKU that really exists:\n- `check_inventory` takes the not-found path and reports 0 in-stock, 0 available and 0 expected for a real item.\n- `get_inventory_movements` reports no movements.\n- `create_stock_adjustment` raises `SKU '...' not found`.\n\nThe old `check_inventory` asked the API directly, so it did not have this cold-cache failure."
+    },
+    {
+     "file": "katana_mcp_server/src/katana_mcp/tools/foundation/items.py",
+     "line": 541,
+     "title": "update_item reports success when it sends nothing, and its SKU lookup skips the cache sync",
+     "body": "`helper.update` now runs only when `has_item_fields` is true, and `update_variant` only when `has_variant_fields` is true. Neither list includes `sku`. So a call with no updatable fields makes no API request at all, for example `{id, type, sku}` alone or just `{id, type}`. It still marks the cache dirty and returns `UpdateItemResponse(name=\"Unknown\", message=\"... (ID n) updated successfully\")`. The caller is told the item was updated when nothing was written.\n\nSeparately, `_update_item_impl` is not wrapped in `@cache_read(EntityType.VARIANT)`. The other `get_by_sku` caller in this file, `_get_variant_details_impl` at line 805, is wrapped. On a cold cache, or right after a previous `update_item` has called `mark_dirty(VARIANT)`, which nothing re-syncs before this lookup, a valid SKU raises `SKU '...' not found` and the variant edit is refused."
+    },
+    {
+     "file": "katana_mcp_server/tests/test_prefab_ui.py",
+     "line": 1,
+     "title": "Prefab UI tests pass invalid order types and wrong dict shapes, so the branches they claim to cover never run",
+     "body": "`build_order_preview_ui` and `build_order_created_ui` take `order_type: Literal[\"Purchase Order\", \"Sales Order\", \"Manufacturing Order\"]`. The tests pass `\"Purchase\"` and `\"Sales\"`. In `build_order_created_ui`, the `if/elif order_type == ...` footer branches therefore never match, and none of the per-type action buttons (Receive Items, Verify Document, Fulfill Order, Complete Order) is ever built in a test.\n\nThe dicts also differ from what the tools actually pass:\n- `test_created` uses the key `order_id`, but `_extract_order_fields` reads `id`.\n- `TestBuildFulfillSuccessUI` passes `inventory_updates` as a string. `_render_inventory_updates` iterates it one character at a time, but the real `FulfillOrderResponse.inventory_updates` is a `list[str]`.\n\nThe tests pass while exercising code paths and data shapes that production never uses."
+    }
+   ]
+  },
+  "edercnj_ia-dev-environment_198-76a99258": {
+   "flaw": "ia-dev-environment #28",
+   "run": "rf-s1",
+   "cost_usd": 0.8649,
+   "error": null,
+   "tree_only_checkout": true,
+   "sites": [
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 87,
+     "severity": "important"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 680,
+     "severity": "important"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 10,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 95,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 105,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 364,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 420,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 474,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 652,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 678,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 801,
+     "severity": "medium"
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md",
+     "line": 21,
+     "severity": "medium"
+    }
+   ],
+   "tool_calls": 19,
+   "tool_trace": [
+    {
+     "kind": "site",
+     "model": "claude-opus-5-5",
+     "n_calls": 19,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "cd .; ls java/src/main/resources/targets/claude/skills/core/ | head -80; ls java/src/main/resources/targets/claude/skills/ ; find java/src/main/resources -name \"_TEMPLATE-*\" | head -30; find java/src/"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd java/src/main/resources; ls targets/claude/skills/knowledge-packs/ targets/claude/skills/knowledge-packs/*/references 2>/dev/null | head -80; grep -rn \"templates/_TEMPLATE\" targets/claude/skills/co"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd java/src/main/resources; ls targets/claude/skills/knowledge-packs/ ; ls targets/claude/skills/knowledge-packs/testing targets/claude/skills/knowledge-packs/story-planning"
+      },
+      {
+       "tool": "Grep",
+       "arg": "templates/_TEMPLATE|architecture-principles|testing-philosophy|coding-conventions\\.md|testing-conventions",
+       "path": "java/src/main/resources/targets/claude/skills/core"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd targets/claude/skills/core/x-story-plan; for r in 8,12 80,110 360,372 415,425 470,480 648,682 795,805; do sed -n \"${r}p\" SKILL.md | cat -n | sed \"s/^/[$r] /\"; echo ---; done; sed -n 15,25p referenc"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+       "lines": "80+30"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/shared/templates/_TEMPLATE-DOR-CHECKLIST.md"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/shared/templates/_TEMPLATE-TASK-BREAKDOWN.md"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+       "lines": "355+125"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/shared/templates/_TEMPLATE-TASK-PLAN.md"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+       "lines": "480+40"
+      },
+      {
+       "tool": "Grep",
+       "arg": "^## |^### 8|Sub-?[Tt]asks|Sub-tarefas|Cen[a\u00e1]rio",
+       "path": "java/src/main/resources/shared/templates/_TEMPLATE-STORY.md"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+       "lines": "636+60"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+       "lines": "700+50"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/resources/shared/templates/_TEMPLATE-STORY-PLANNING-REPORT.md"
+      },
+      {
+       "tool": "Grep",
+       "arg": "^allowed-tools:",
+       "path": "java/src/main/resources/targets/claude/skills/core"
+      },
+      {
+       "tool": "Grep",
+       "arg": "tasks-story-|architecture-story-|tests-story-|security-story-|plan-story-",
+       "path": "java/src/main/resources/targets/claude/skills/core"
+      },
+      {
+       "tool": "Grep",
+       "arg": "tasks-|TASK-|Task Breakdown|task breakdown",
+       "path": "java/src/main/resources/targets/claude/skills/core"
+      },
+      {
+       "tool": "Grep",
+       "arg": "contract_tests|contract-tests|contractTests",
+       "path": "java/src/main"
+      }
+     ],
+     "label": "ia-dev-environment #28"
+    }
+   ],
+   "claims": [
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 93,
+     "title": "Tasks file path is shared with x-lib-task-decomposer, so each skill reuses the other's output",
+     "body": "The staleness check treats `plans/epic-XXXX/plans/tasks-story-XXXX-YYYY.md` as this skill's own artifact. x-lib-task-decomposer writes the same path (`lib/x-lib-task-decomposer/SKILL.md:41,201`) and runs the same mtime reuse check (`:45`). x-dev-lifecycle Phase 1C invokes the decomposer to produce that file (`x-dev-lifecycle/SKILL.md:289`).\n\nScenario: a story has already gone through x-dev-lifecycle, so a decomposer breakdown exists and is newer than the story. Running `/x-story-plan story-X` then logs \"Reusing existing story plan\" and jumps to Phase 5. None of the 5 agents run, no planning report or task plans are generated, and the single-agent breakdown is validated as if it were the multi-agent result.\n\nThe reverse also happens. After x-story-plan runs, the decomposer and the lifecycle Phase 0 pre-check reuse x-story-plan's table. That table lacks the template's `Test Scenario Ref`/`Tier`/`Budget` columns, which the lifecycle depends on."
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 715,
+     "title": "DoR checks 1, 2, 3 and 9 depend on plan files and agent output that this skill never writes",
+     "body": "Checks 1, 2, 3 and 9 pass only if the agent output is available in memory or if `architecture-story-*`, `tests-story-*`, `security-story-*` or `plan-story-*` already exist. Phase 4 writes only the tasks file, the task-plan files, the planning report and the DoR file (4.1\u20134.4). The architecture, test, security and implementation plans the agents return are never saved.\n\nAs a result:\n- Checks 1 and 9 require \"File exists\", and no such file is written on a first run.\n- On the reuse path (line 104: skip to Phase 5, \"Do NOT invoke any subagent\") there is no agent output at all. Unless other skills happened to create those four files, checks 1, 2, 3 and 9 (and conditional checks 11 and 12) fail.\n\nSo a story that was READY on the first run becomes NOT_READY on an idempotent re-run, even though nothing changed."
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 486,
+     "title": "Task ordering puts every RED before any GREEN, and IDs are assigned before dependency edges exist",
+     "body": "Section 3.3 sorts by TDD phase first: all RED tasks, then all GREEN, then all REFACTOR. It then assigns TASK IDs. Two problems follow:\n\n1. The project's `_TEMPLATE-TASK-BREAKDOWN.md` (rows TASK-1..TASK-7) interleaves RED\u2192GREEN\u2192REFACTOR per TPP level, with the next RED depending on the previous REFACTOR. That is the per-scenario TDD cycle the lifecycle runs. A batch of all RED tasks first does not match it.\n2. Section 3.4 adds implicit edges after the IDs are fixed, including \"Domain layer tasks before application layer tasks\". An application-layer RED task, numbered early because it is in the RED block, then depends on a domain-layer GREEN task with a higher number. The task IDs no longer follow a valid execution order.\n\n`references/planning-guide.md` step 4 says dependency order overrides the sort. SKILL.md 3.3 has no such step and assigns IDs before the DAG is built."
+    },
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 495,
+     "title": "Zero-padded TASK-001 IDs do not match the TASK-N format used by other planning artifacts",
+     "body": "Step 4 assigns `TASK-001, TASK-002, ...`. Other code that reads or writes the same tasks file uses unpadded `TASK-N`:\n- `_TEMPLATE-TASK-BREAKDOWN.md` (rows `TASK-1`\u2026`TASK-7`, `Depends On` = `TASK-1`)\n- x-lib-task-decomposer (`Depends On | M | List of prerequisite TASK-N references`, `### TASK-N:`)\n- x-dev-lifecycle (`Depends On: TASK-N`, lines 281 and 387)\n\nWhen the template is present, this skill is told to use it (RULE-007) but to number differently. The tasks file at that shared path therefore ends up with inconsistent ID formats, depending on which skill wrote it last."
+    }
+   ]
+  }
+ },
+ "spent_usd": 5.626
+}
