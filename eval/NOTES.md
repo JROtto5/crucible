@@ -3180,7 +3180,7 @@ obot). This shift made the other 3 with the same script and ledger. There were 0
 checkout was left dirty. Answers are in `eval/replays/data/site_check.json`. `site_check.py score <work>` reproduces the
 table at $0.
 
-| flaw | new claims | regex | by hand | flaw span in the 12 sites | tool calls | $ |
+| flaw | new claims | regex | by hand | flaw span in the sites (cap 12; dotnet had 8) | tool calls | $ |
 |---|---|---|---|---|---|---|
 | nestjs-yalc #0 | 1 | hit | **same defect** (upsert creates without the caller's guid primary key) | yes | 5 | 0.87 |
 | dotnet/android #0 | 0 | - | - | yes | 19 | 1.09 |
@@ -3192,12 +3192,11 @@ table at $0.
 **Bars.** (a) **2 of 6 raised, bar ≥ 3: NOT met.** (b) $5.63 / 6 = **$0.94 per PR ≤ $1.00: met.** Printed only: 14
 new claims, 0 repeat a settled one by the proxy. None was judged for truth: no claim here enters a review.
 
-**Read.** Where the flaw's site was among the 12, the revisit found it 2 times of 4 (nestjs, katana). It missed dotnet #0
-(19 tool calls, 0 claims) and obot. hm-cupano's and ia-dev's flaw spans fell outside the 12 sites. The cap was fixed
-before the run, and the registration says this is no reason to re-run. The revisit did not repeat settled claims and it
-opened outside code: 6 of 14 claims cite another file or line (a regex count), and the rest name outside functions
-or config such as `.bazelrc` or `readMCPCatalog`. So the prompt does what it asks. It just lands on other defects at
-those sites. Overlap with assume_check (fb364ec, 2 of 6: dotnet #0, nestjs): nestjs is
+**Read.** Where the flaw's site was among the sites, the revisit found it 2 times of 4 (nestjs, katana). It missed dotnet #0
+(19 tool calls, 0 claims) and obot. hm-cupano's and ia-dev's flaw spans fell outside their 12 sites. The cap was fixed
+before the run, and the registration says this is no reason to re-run. The revisit did not repeat settled claims, and it used the read tools (4–19 calls per PR, stored
+`tool_trace`). But its other 12 claims are other claims at those sites, and their truth was not checked. So nothing
+here says whether they are real defects or false alarms. Overlap with assume_check (fb364ec, 2 of 6: dotnet #0, nestjs): nestjs is
 reached by both, katana only here, and dotnet #0 only there. These are different levers, so their union (3) is not a
 pass for either.
 
