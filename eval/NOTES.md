@@ -3291,22 +3291,32 @@ seat"), so it counts for seat 2 only. How to read the non-reached cells: for sea
 whole seat-s1 review.json, both seats together, so `near` there means the run had an item at the line, not
 necessarily that seat. No seat-1 miss was re-classed `budget` by the caveat rule.
 
+**What the misses are, by title** (the script prints the near items' titles, with each one's seat set for seat-s1).
+`where()` reads the whole seat-s1 review.json, so its seat-1 and seat-2 cells show the same items. In near items the
+seat-s1 rows are one run, not two. The near cells come from four runs: r8base, r8train, seat-s1 and rf-s1.
+- nestjs-yalc #0, all 4 runs at `omni-external-ref.service.ts:63-72`: the same three other claims each time (a raw `Error`
+  instead of the YalcEventService helpers, a check-then-insert with no unique constraint, a trim checked but not
+  stored). None is the missing guid.
+- dotnet/android #0, all 4 runs at `PreTrimmingFixLegacyDesigner.cs:65-66`: "the comment says it matches
+  ProcessAssembly's filtering, but it doesn't" (r8train adds a no-tests claim). None is the callee's silent `false`.
+- obot #0, 3 of 4 runs at `mcpcatalogs.go:197`: "spec saved before the credential write" (rf-s1: `file`, nothing at
+  the line).
+- entebus #32: only seat-s1 is at the line, and with another claim (an empty id when `apiId` is missing).
+In seat-s1, the nestjs, dotnet and obot near items carry no seat (`seats=[]`: a step other than the two seats'
+review passes, such as the nit pass). Only nestjs's check-then-insert claim is seat 1's. So the per-seat reading of
+near items is weak. The per-run reading is not.
+
 **Outcome, as pre-registered: neither met, so round variance is written off for these flaws.** A third
-same-setup sample adds nothing over two rounds, and changing the model or brief adds 2 (the seat and recall-first
-gains already on record). The near cells repeat across all five samples for nestjs, dotnet #0 and obot. Five samples
-sit at the same lines and write the same other claims, so the misses are not sampling noise.
+same-setup sample adds nothing over two rounds. Changing the model or brief adds 2, the seat and recall-first gains
+already on record. Every run at those lines writes the same other claims there: all 4 runs for nestjs and dotnet #0,
+3 of 4 for obot. So these misses are not sampling noise.
 
-**The finding (the gate's "neither met" branch).** Five levers have now failed their $0 gates on TRAIN's
-never-raised high flaws:
-- the second seat (ff707ff);
-- recall-first (9a0065e);
-- mentions (5affbd0);
-- the call slice with the assumption check (fb364ec);
-- the site revisit (1ced664);
-- and now round variance.
-
-Each gets these flaws to 0–2 of the targets. For the three "at the line, another claim" flaws (nestjs, dotnet #0, obot), five
-samples, two briefs and two models all agree: none of them gets to the defect. So no setting of the current first pass
-does. No sixth lever starts without new outside research (FOCUS 11-30 b item 2). docs/research/2026-12-out-of-diff-evidence.md
-is that research's first pass. Its catalogue items 2 (peer convention as a majority rule), 7 (co-change) and 9
-(test-gap prompts) are the ones no lever here has tested. Each needs its own $0 reach replay and a gate set first.
+**The finding (the gate's "neither met" branch).** Round variance makes six levers that have failed their $0 gates on
+TRAIN's never-raised high flaws. The five the gate named are the second seat (ff707ff), recall-first (9a0065e),
+mentions (5affbd0), the call slice with the assumption check (fb364ec) and the site revisit (1ced664). Each reaches
+0–2 of its targets. For nestjs and dotnet #0, four runs over two briefs land on the same other claims. obot does the
+same in three runs. No setting of the current first pass tried so far reaches them.
+No further lever starts without new outside research (FOCUS 11-30 b item 2).
+docs/research/2026-12-out-of-diff-evidence.md is that research's first pass. Its catalogue items 2 (peer convention
+as a majority rule), 7 (co-change) and 9 (test-gap prompts) are the ones no lever here has tested. Each needs its own
+$0 reach replay and a gate set first.
