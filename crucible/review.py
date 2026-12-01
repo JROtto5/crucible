@@ -636,7 +636,8 @@ def bug_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rul
             if budget.exhausted():
                 break
             try:
-                out, _ = claude(prompt, model, BUG_SWEEP_SCHEMA, repo, budget, kind="bug_sweep")
+                out, _ = claude(prompt, model, BUG_SWEEP_SCHEMA, repo, budget, kind="bug_sweep",
+                                label="sweep: " + ", ".join(ch["files"]))
                 cache_put(key, out)
             except Failed as e:
                 failed += 1
@@ -776,7 +777,8 @@ def second_seat(passes, prompt_for, model, budget, repo, fresh=False, log=print)
         log(f"  second seat pass {i}/{len(passes)} ({model}, {order} file order): {', '.join(ch['files'])[:80]}")
         call = pool.slot() if pool else budget
         try:
-            out, _ = claude(prompt, model, FINDINGS_SCHEMA, repo, call, kind="seat2")
+            out, _ = claude(prompt, model, FINDINGS_SCHEMA, repo, call, kind="seat2",
+                            label=f"seat2 pass {i}: {', '.join(ch['files'])}")
             cache_put(key, out)
             return out, None
         except Failed as e:
@@ -870,7 +872,7 @@ def verify_nits(nits, codes, repo, budget, model, fresh=False, drop_any=True, ba
             try:
                 schema = NIT_VERDICTS_SITES_SCHEMA if any(f.get("also_at") for f, _ in batch) else NIT_VERDICTS_SCHEMA
                 out, _ = claude(prompt, model, schema, repo, budget, tools=TOOLS_READ, effort="medium",
-                                timeout=900, kind="verify_nits")
+                                timeout=900, kind="verify_nits", label=trace_label([f for f, _ in batch]))
                 cache_put(key, out)
             except Failed as e:
                 err = str(e)
@@ -1868,6 +1870,11 @@ def needs_escalation(v):
     return bool(v["keep"]) and v["severity"] in BLOCKING
 
 
+def trace_label(findings):
+    """tool_trace's label for a verifier call: each claim's file:line (title start), `; `-joined."""
+    return "; ".join(f"{f.get('file')}:{f.get('line')} {str(f.get('title') or '')[:40]}" for f in findings)
+
+
 def verify_tiered(f, code, repo, budget, tiers, fresh=False, since="", draft_label=None, argument=False,
                   no_exec=False, scope="", measured=""):
     """-> (verdict, trail). trail lists each tier's model, keep, severity and confidence.
@@ -1886,7 +1893,8 @@ def verify_tiered(f, code, repo, budget, tiers, fresh=False, since="", draft_lab
             try:
                 tools = TOOLS_READ if no_exec else TOOLS_RUN
                 schema = VERIFY_SITES_SCHEMA if f.get("also_at") else VERIFY_SCHEMA
-                v, cost = claude(prompt, model, schema, repo, budget, tools=tools, effort="high", kind=kind)
+                v, cost = claude(prompt, model, schema, repo, budget, tools=tools, effort="high", kind=kind,
+                                 label=trace_label([f]))
                 v = dict(v, cost=round(cost or 0, 4))
             except NoStructuredOutput as e:
                 v = salvage_verdict(f, e.text, repo, budget)
@@ -2039,7 +2047,7 @@ def verify_batched(items, repo, budget, model, fresh=False, base="", added=None,
             try:
                 schema = BATCH_VERDICTS_SITES_SCHEMA if any(f.get("also_at") for f, _ in batch) else BATCH_VERDICTS_SCHEMA
                 res, _ = claude(prompt, model, schema, repo, budget, tools=TOOLS_READ if no_exec else TOOLS_RUN,
-                                effort="high", timeout=1800, kind="verify")
+                                effort="high", timeout=1800, kind="verify", label=trace_label([f for f, _ in batch]))
                 # a short answer isn't cached, or a re-run would replay it and never get the missing verdicts
                 if {v.get("index") for v in res.get("verdicts") or []} >= set(range(len(batch))):
                     cache_put(key, res)
@@ -2752,7 +2760,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             log(f"  review pass {i}/{len(chunks)}: {', '.join(ch['files'])[:90]}")
             call = pbudget.slot() if isinstance(pbudget, ShareBudget) else pbudget
             try:
-                out, cost = claude(prompt, review_model, schema, repo, call, kind="review")
+                out, cost = claude(prompt, review_model, schema, repo, call, kind="review",
+                                   label=f"pass {i}: {', '.join(ch['files'])}")
                 cache_put(key, out)
             except Failed as e:
                 held_pass = str(e) == BUDGET_EXHAUSTED and pass_hold and not budget.exhausted()
