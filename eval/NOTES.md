@@ -3121,19 +3121,29 @@ dotnet #0, katana and ia-dev (table above, and 08a49ca). That is this lever's ma
 
 **Lever, pre-registered before any script or call: a second look at the reported sites.** After the first pass, one
 call per PR with read tools on the PR-head checkout is given the PR's title, body and diff, plus the run's kept
-findings and nits as a settled list (file, line, title). It is told they are already reported and not in question,
-and asked for *different* defects at those sites. In particular: what the code at each site assumes about code outside it (a
-callee's return, a type or entity's fields, how other callers of the same API use it, what readers of a value
-expect), checked by opening that code. The prompt names no flaw and no repo. This is not recall-first: that was a contract
-line inside the first pass. This is a separate call that starts after the first pass has spent its attention, and
-it can only add claims.
+findings and nits as a settled list (file, line, title). **The prompt, verbatim (fixed here; the script may only
+add the inputs after it):** "A reviewer has already reported the findings listed below. They are settled: do not
+repeat, restate or dispute them. Look again at the code at each listed site and report only *different* defects
+there. For each site, work out what the code assumes about code outside it, using these kinds: a callee's return or
+side effect, how other callers of the same API use it, what readers of a value it produces expect, a path or file it
+names, a property of a type it uses. Check each assumption by opening that code before you report. Report a defect
+only when the code you opened shows it." The prompt names no flaw and no repo. **Its kind list is assume_check's
+(2d2adf3) word for word, and that list was written on 12-01, after these flaws were grouped and read (d43d108,
+08a49ca).** So it fits TRAIN, and a pass here says nothing out of sample: only a later arm on unseen PRs can. This is
+not recall-first: that was a contract line inside the first pass. This is a separate call that starts after the first
+pass has spent its attention, and it can only add claims.
 - **Inputs (fixed now):** for each of the 6 flaws, the stored run that missed it with a kept finding at the line,
   newest first: nestjs-yalc, dotnet/android #0, obot, hm-cupano → `r8train`; katana, ia-dev-environment → `rf-s1`.
   Sites = every kept finding and nit of that run's review.json, grouped into one site per file and 10-line window,
   ordered by severity then diff order, **capped at 12 sites**. The cap is fixed without looking at where the flaw's
   site ranks. Whether the flaw's own site made the 12 is printed and is not a reason to re-run.
 - **Model and budget:** the first pass's model (Opus 5.5), `--effort medium`, Read/Grep/Glob only, $1.50 per call,
-  **$9 total cap** (the same ledger rule as assume_check.py). Answers are stored under eval/replays/data/, so a
+  **$9 total cap**. $1.50, not assume_check's $0.50: those calls were tool-less ($0.12–0.37 each), and this one
+  takes read-tool turns on a checkout. The ledger is assume_check.py's: it counts every charged call and only grows,
+  a failed call costs at least $1.50, and a call starts only if the ledger plus $1.50 stays within $9. So a failed
+  call is retried only while that holds. A PR whose call still has no answer is scored as **not raised**, never
+  dropped from the 6. A successful call can go a little past its budget, so the ledger may end slightly over $9. The
+  overshoot is printed, not hidden. Answers are stored under eval/replays/data/, so a
   shift can score them again at $0.
 - **Scoring, mechanical first (regexes fixed here from flaws_train.tsv, case-insensitive, on title + body of each new
   claim):** nestjs `guid` AND `(primary|generat|suppl|provided|missing|omit)`; dotnet #0 `designer` AND
