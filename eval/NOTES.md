@@ -2950,3 +2950,60 @@ paid run that happens for another reason, on the 3 PRs at the earliest.
 Next shift: the assumption-anchor upper-bound replay (docs/research/2026-12-out-of-diff-evidence.md, entry 4), with
 its anchor kinds, resolvers, loci (the 08a49ca/b366890 ones) and the ≥ 3-of-6 gate pre-registered here before the
 script exists. If even that bound reaches < 3, no context lever can reach these flaws.
+
+### 2026-12-01 · the assumption-anchor upper bound: anchors, resolvers, loci and gate pre-registered ($0, before the replay exists)
+
+Entry 4 of docs/research/2026-12-out-of-diff-evidence.md, as its upper bound: no model, every anchor resolved every
+way, no cap. It asks one question: **could any context lever built from lexical anchors on the changed lines put the
+fact of these 6 flaws in front of the reviewer at all?** If the bound reaches < 3 of the 6, no such lever can, and the
+remaining work is on the model's attention (prompt or verifier), not on context. If it reaches ≥ 3, the bound alone
+says nothing about whether a model would pick the right anchor, so it also prints how much picking there is.
+Written before any code of `eval/replays/anchors_train.py` exists. The diffs of the 6 PRs were not re-read for it; the
+loci are those of b366890 except as marked.
+
+**Anchors**, per added non-comment line of the PR (the comment rule, keywords and the PR's own definitions as in
+lever 1):
+- *A-call*: each `name(` (lever 1's CALL rule).
+- *A-ident*: each identifier of ≥ 3 chars that isn't a keyword (calls and type names included).
+- *A-string*: each string literal's contents ('…', "…", `…`; a template's `${…}` parts become a gap).
+
+**Resolvers**, every anchor through every resolver that takes its kind, uncapped:
+- *R-def* (A-ident): every definition line in tracked files (lever 1's DEF_RX, plus `class|interface|struct|enum|type|
+  record|trait NAME` heads), attaching the line and the 29 after. Changed files count: the diff is in front of the
+  reviewer already, but nestjs's locus sits in a changed file (shape J), so it is a join, not a new fact.
+- *R-peer* (A-call): every other call site of `name(` (not a definition, not an added line), 15 lines before through 2
+  after. The 15 stays the tuned window of b366890, so an obot reach is still marked *tuned*.
+- *R-type* (A-ident, one hop): for each type head R-def found, the names in its base list (`extends`, `implements`,
+  `:`) and its generic arguments, resolved by R-def again. No second hop.
+- *R-path* (A-string): a literal that looks like a repo path (contains `/`, no `://`, no spaces, ends in a dot-extension
+  or its first segment is a top-level entry at HEAD), checked for existence at HEAD. A missing one is a *fact* (no line
+  to attach).
+- *R-route* (A-string): a literal starting with `/` (query and `${…}` gaps cut) whose ≥ 2 leading segments appear as
+  consecutive directories in a tracked path (`…/a/b/…`): every such file attached whole.
+- *R-readers* (A-string of ≥ 4 chars): every line in tracked files containing it, 2 lines either side (the mentions
+  note's idea, uncapped).
+Identifiers get no "every line that mentions it" resolver: with it the bound is the whole repo and says nothing.
+Skipped files as in lever 1 (vendored, `dist`, minified, > 1 MB, binary).
+
+**Reach** (per flaw, any attached line in the locus, or for AO the fact):
+
+| flaw | locus | change from b366890 |
+|---|---|---|
+| dotnet/android #0 | `FixLegacyResourceDesignerStep.cs:87-90` | none |
+| obot #0 | `pkg/api/handlers/modelprovider.go:294-302` | none (tuned window) |
+| nestjs-yalc #0 | `examples/omnikernel-module/src/base/omni-base.entity.ts:7-8` | none |
+| AO [4, 17] | R-path flags `packages/agent-orchestrator/bin/ao.js` (or a literal ending in `bin/ao.js`) missing | new: b366890 had no line to attach; this is the "dangling path" resolver, already counted as reaching AO in research entry 2 of 11-30 |
+| entebus #32 | any line under `src/routes/company/dashboard/` | none |
+| mississippi #20 | a line naming `ManualOnly` in a file outside `src/Inlet.*Generators/`, outside any `docs/` directory and outside any path with `sample` in it (any case) | **stricter**: lever 1's loose hit was a docs page and a sample `Program.cs`, which say nothing about the runtime planner. Made stricter after seeing that, so it can only lower the count |
+
+**Gate: ≥ 3 of the 6 reached** (obot counted, marked tuned). Printed beside it, not counted, per gate PR: the number
+of anchors by kind, attached lines in total, and for a reached flaw the (anchor, resolver) pairs that reach it and the
+position of the first reaching anchor among the PR's anchors in diff order. Over all 60 TRAIN PRs: median and max
+anchors and attached lines (the bound's size). Reach on the 7 flaws that come and go (golden span as locus), printed
+only.
+
+**What each outcome leads to.** < 3: entry 4 and every lexical-context lever are written off for these flaws in one
+line here, and the next shift turns to attention levers (the 3 right-line-other-claim flaws first, with `tool_trace`
+on the next paid run). ≥ 3: the next step is a separate pre-registered paid check (≤ $3, the 6 stored diffs only, not
+in this note): one tool-less call per PR that lists its assumptions, scored on whether it names a reaching anchor. No
+review-path change either way.
