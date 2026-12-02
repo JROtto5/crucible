@@ -3614,8 +3614,13 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   existing rule (a fresh finding `similar()` to a re-verified one is dropped, the earlier one wins). Cost: one
   verifier call each, store median $0.024 per verified finding, so ~$0.02-0.05 on a typical full re-review.
 - **Shipped rule vs this split:** `find_window` also needs the window to appear exactly once and to hold ≥ 2
-  non-blank lines; `classify` (the rule as registered) doesn't. Re-run under the shipped rule: 27 of 80 (one
-  own-repo row drops), upstream unchanged at 17 of 46 in 5 projects. Both bars still hold (self-review review148).
+  non-blank lines; `classify` (the rule as registered) doesn't. `vanish_split.py --shipped` (output
+  `eval/replays/data/vanish_split_shipped.out`): 27 of 80 (one own-repo row drops), upstream unchanged at 17 of 46
+  in 5 projects. Both bars still hold (self-review review148/149).
+- **Correction to "what untouched means" above (self-review review149):** untouched is not an upper bound on lost.
+  A finding can stay true with its window edited (counted touched), and one can be fixed in another file with its
+  window unchanged (counted untouched; absence titles, the usual case, are already apart). It is the count of
+  vanished findings whose cited code the commit left alone: neither a bound on, nor a count of, real losses.
 - **What would show it was wrong:** reopened findings that the verifier keeps and the author then answers `refuted`
   far more often than fresh ones (dispositions are fixed / deferred / refuted). `crucible stats` has no such split:
   it needs a short join of review.json findings with `prior_open` against their answers.json disposition. Not

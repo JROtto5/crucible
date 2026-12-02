@@ -1,0 +1,7 @@
+vanished into a full review: 180 (135 upstream)
+  why B ran full: {'base': 69, 'other': 111}
+  absence titles: 36
+  non-absence, cited code at B: {'touched': 53, 'untouched': 27, 'unknown': 64}
+  all: untouched 27/80 = 34% of classifiable; by why: {'other': 20, 'base': 7}; by sev: {'low': 25, 'medium': 2}
+  upstream: untouched 17/46 = 37% of classifiable; by why: {'other': 16, 'base': 1}; by sev: {'low': 16, 'medium': 1}
+  upstream projects with an untouched vanish: 5: Open-Wine-Components__umu-launcher, colyseus__schema, flightlessmango__MangoHud, lutris__lutris, supabase__supabase-js

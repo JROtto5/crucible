@@ -1,4 +1,4 @@
-"""vanish_split.py [-v] : were the kept findings that vanish on a full re-review fixed by the commit between the
+"""vanish_split.py [-v] [--shipped] : were the kept findings that vanish on a full re-review fixed by the commit between the
 rounds, or lost? $0, store and git reads only. Rule and bar pre-registered in eval/NOTES (2026-12-02, "vanished on
 a full re-review"), before this script existed.
 
@@ -13,12 +13,14 @@ Per vanished finding:
          touched (file at B, window not found), gone (no file at B), unknown (no file/line, or a blob unreadable);
   absence = the title matches review.ABSENCE_RX (its fix lands elsewhere, so `code` says nothing about it).
 Blobs come from a local clone that has the commit (CLONES below), else the GitHub contents API (gh), cached in
-memory. Reviews: ~/.crucible (CRUCIBLE_HOME to override)."""
+memory. Reviews: ~/.crucible (CRUCIBLE_HOME to override).
+--shipped classifies with review.find_window, the rule CRUCIBLE_PRIOR_OPEN ships (the window must also appear once
+and hold >= 2 non-blank lines): what the shipped gate would reopen, beside the registered count."""
 import base64, glob, json, os, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-from crucible.review import ABSENCE_RX  # noqa: E402
+from crucible.review import ABSENCE_RX, find_window  # noqa: E402
 
 S = os.environ.get("CRUCIBLE_HOME", os.path.expanduser("~/.crucible"))
 D = os.path.expanduser("~/dev")
@@ -73,12 +75,15 @@ def why_full(a, b):
     return "other"
 
 
-def classify(old, new, line):
-    """old/new: the file's text at A and at B (new None: absent at B; old None: unreadable). line: 1-based."""
+def classify(old, new, line, shipped=False):
+    """old/new: the file's text at A and at B (new None: absent at B; old None: unreadable). line: 1-based.
+    shipped: untouched only where review.find_window places the line (unique window, >= 2 non-blank lines)."""
     if old is None or not line:
         return "unknown"
     if new is None:
         return "gone"
+    if shipped:
+        return "untouched" if find_window(old, new, line) is not None else "touched"
     o = [s.strip() for s in old.split("\n")]
     lo, hi = max(0, line - 1 - WIN), min(len(o), line + WIN)
     win = o[lo:hi]
@@ -118,7 +123,7 @@ def blob(proj, sha, path):
     return val
 
 
-def split(rows, read=blob):
+def split(rows, read=blob, shipped=False):
     out = []
     for proj, a, b, f in rows:
         path, line = f.get("file"), f.get("line")
@@ -126,7 +131,7 @@ def split(rows, read=blob):
         if path and line:                          # an untracked draft label reads as None at A: unknown
             old, new = read(proj, a["sha"], path), read(proj, b["sha"], path)
             if old is not MISSING and new is not MISSING:
-                code = classify(old, new, line)
+                code = classify(old, new, line, shipped)
         out.append(dict(proj=proj, a=a["sha"][:8], b=b["sha"][:8], why=why_full(a, b), code=code,
                         absence=bool(ABSENCE_RX.search(f.get("title") or "")), sev=f.get("severity"),
                         file=path, line=line, title=f.get("title")))
@@ -156,4 +161,4 @@ def report(rows, verbose=False):
 
 
 if __name__ == "__main__":
-    report(split(vanished()), "-v" in sys.argv)
+    report(split(vanished(), shipped="--shipped" in sys.argv), "-v" in sys.argv)
