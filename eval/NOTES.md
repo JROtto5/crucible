@@ -3566,3 +3566,29 @@ is kept as a regression guard for the shape. The real miss had 8 other findings 
 file, which a 36-line fixture does not reproduce, so the remaining test is the one the ticket names: Mcp-Docker_29
 alone through the ReviewBench image, base vs clause, ≥ 3 rounds per arm (~$5 per PR-round), with the gate "clause
 raises the PKCE gap in ≥ 2 of 3 rounds where base raises it in ≤ 1 of 3" written here before it runs.
+
+## 2026-12-02: vanished on a full re-review: silently fixed or lost? (pre-registered before any count, $0)
+
+crucible note 12-02 §7 counted 180 kept findings that vanish when the next review of the same branch is a *full*
+review (not incremental), with no answer and no refutation (`exchange/2026-12-02-s7-vanish.py`, store window 11-04
+.. 12-02). Its open question: how many were fixed by the commit between the rounds. Lever on the table: a full
+re-review also carries the previous round's unanswered kept findings whose cited code is unchanged (re-verified, as
+the incremental round does with `split_prev`). Rule and bar, fixed here before the script exists:
+
+- **Unit:** one vanished finding (A kept it, B is a full review that keeps nothing with its id or title, B's drops
+  have neither, no `answers.json` through B answers it). Same selection as §7.
+- **Why B ran full** (from the records): `base` (B's merge-base differs from A's: a rebase), `incomplete` (A's
+  coverage incomplete or budget exhausted, so `previous_review` skips it), `other` (same base, A complete: `--full`,
+  a knob mismatch, or a no-exec mismatch).
+- **Cited code at B:** read A's and B's blob of the finding's file (local clone if it has both commits, else the
+  GitHub contents API). `untouched`: the 5 lines `line-2..line+2` of A's file appear contiguous and verbatim in B's
+  file (whitespace-trimmed per line, so a re-indent counts as untouched); `touched`: the file exists at B and the
+  window doesn't; `gone`: the file is absent at B; `unknown`: no file or line, the draft label, or a blob unreadable.
+  An *absence* title (`ABSENCE_RX`) is reported apart: its fix lands elsewhere, so an untouched cited line says
+  nothing about it.
+- **What untouched means:** the code the claim is about is the same at B, so the commit did not fix it there; B's
+  pass just didn't raise it. It is an upper bound on "lost", not a claim the finding was right.
+- **Bar to build the carry (both):** (1) untouched non-absence findings are ≥ 1/3 of the classifiable (not
+  `unknown`) non-absence vanishes; (2) they come from ≥ 3 upstream projects (JROtto5__* left out). Below either: a
+  "why not" line here, no build. Cost of the lever if built: one re-verify per carried finding per full re-review,
+  priced from the store's verify cost per finding.
