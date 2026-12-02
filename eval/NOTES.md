@@ -3398,6 +3398,9 @@ Every row's PR had a crucible review before the catch, so the GREEN gate was nev
 - **Raised and shipped anyway (6: U07, U08, U11, U14, U19, U27).** crucible kept the finding and the PR went out
   with the defect. 3 were low and 3 medium. In 2 of them (U07, U19) the finding is not in the next review of the same
   draft, so it was either fixed in part or lost between incremental reviews. This read can't tell which.
+  *Settled by the later 2026-12-02 "raised but shipped" entry: U07 was acted on (the fix was narrowed at bbf1da20).
+  U19 was not carried because its next review was a full one, not incremental. U14 was a third lost row: a re-check
+  dropped it.*
   This is a lane problem as much as an engine one: a kept low reads as optional.
 - **Probes.** crucible's upstream reviews run `no_exec`. On three reached rows (U08 raised; U23, U26 dropped) the
   verifier says its probe attempts were denied, so those verdicts rest on reading alone.
