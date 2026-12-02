@@ -11797,6 +11797,31 @@ class TestReviewWork(unittest.TestCase):
         self.assertTrue(rows["cccccccc"].endswith("| 10 | 2+ | 1+ |"))
         self.assertIn("| out_tok | reads | greps |", out.getvalue())
 
+    def test_p90_nearest_rank(self):
+        m = self._mod()
+        self.assertEqual(m.p90([7]), 7)
+        self.assertEqual(m.p90([30, 10, 20]), 30)                    # ceil(2.7) = 3rd smallest
+        self.assertEqual(m.p90(list(range(10, 101, 10))), 90)       # ceil(9.0) = 9th of 10
+        self.assertEqual(m.p90(list(range(1, 12))), 10)             # ceil(9.9) = 10th of 11, an observed value
+        self.assertEqual(m.p90([5] * 9 + [500]), 5)                 # one slow review in 10 is above the p90
+
+    def test_summary_prints_p90_beside_median(self):
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as root:
+            for i, wall in enumerate([60, 60, 60, 60, 60, 60, 60, 60, 300, 900]):   # flat median, a long tail
+                sha = f"{i:040d}"
+                os.makedirs(os.path.join(root, "o__r", sha))
+                with open(os.path.join(root, "o__r", sha, "review.json"), "w") as f:
+                    json.dump({"status": "done", "sha": sha, "started": "2026-12-01T12:00:00+00:00",
+                               "finished": f"2026-12-01T12:{wall // 60:02d}:{wall % 60:02d}+00:00"}, f)
+            with _mock.patch.dict(os.environ, {"CRUCIBLE_REVIEWS": root}):
+                m = self._mod()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["review_work.py", "2026-12-01", "2026-12-01"])
+        self.assertIn("upstream: n=10, median wall 60 s (p90 300 s), median $0.00", out.getvalue())
+        self.assertIn("self: no reviews in the window.", out.getvalue())
+
 
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
