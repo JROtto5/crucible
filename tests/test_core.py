@@ -12407,8 +12407,10 @@ class TestPriorOpenLog(unittest.TestCase):
                 "c": {"status": "done", "started": "2026-12-02T12:00"},
                 "d": {"status": "done", "finished": "2026-12-02T13:00"}}
         hist = ["a", "b", "c", "d"]
-        # c's round: d is newer (after c in history), b failed, so a; prior_open today would take d
+        # c's round: d finished after it started (not done then), b failed, so a; prior_open today would take d
         self.assertEqual(m.runtime_prior(hist, "c", "2026-12-02T12:00", recs), "a")
+        # a re-review of c that started after d finished: d counts though it sits after c's slot (not cut at sha)
+        self.assertEqual(m.runtime_prior(hist, "c", "2026-12-02T14:00", recs), "d")
         self.assertIsNone(m.runtime_prior(hist, "a", "2026-12-02T09:00", recs))
         # a prior listed earlier but finished after this round started was not there yet
         self.assertIsNone(m.runtime_prior(["a", "c"], "c", "2026-12-02T09:30", recs))
