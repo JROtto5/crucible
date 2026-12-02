@@ -1,0 +1,36 @@
+# Maintainer-caught defects on our own upstream PRs (rule: eval/NOTES 2026-12-02 "upstream miss list, rule").
+# One read of maintainer comments, reviews and maintainer-pushed commits on the 74 PRs JROtto5 opened in repos that have
+# crucible review records (gh, 2026-12-02 ~08:00Z). Labelled BEFORE any crucible review.json was opened.
+# Columns: id, repo#pr, source (inline|issue|review|commit:<sha8>), path[:line] where the defect sits ("-" if not named),
+# flaw (one line, our words), class, sure|unsure (unsure = the maintainer hedged, or the defect may predate our change).
+# Classes: behaviour (wrong result/crash/lost data), missing-case (a case the change's own promise covers but it skips),
+# compat (breaks existing callers), test-spec (a test or fixture asserts something false), race.
+U01	domcyrus/rustnet#753	inline	crates/rustnet-core/src/network/dpi/stun.rs:123	capped SOFTWARE prefix returns Some(prefix) when the byte after the cap is an invalid continuation; the old parser returned None	behaviour	sure
+U02	domcyrus/rustnet#753	inline	crates/rustnet-core/src/network/dpi/stun.rs:242	cap test fixture has 128 characters, but RFC 8489 14.14 requires fewer than 128, so it does not test a valid boundary	test-spec	sure
+U03	gkjohnson/three-mesh-bvh#979	inline	src/workers/ParallelMeshBVHWorker.js:123	a newly generated index is not assigned back when the geometry had none, so the BVH won't work	missing-case	unsure
+U04	gkjohnson/three-mesh-bvh#956	issue	src/webgpu/tsl/fns.js	ndcToCameraRay's signature changes with no backwards-compatible path, so existing two-argument callers break	compat	sure
+U05	gkjohnson/three-mesh-bvh#956	inline	src/webgpu/tsl/fns.js:160	ray direction is derived from a far point, so large far clip planes add precision error	behaviour	unsure
+U06	lutris/lutris#7031	issue	-	the new try/except turns a core-info download timeout into [], which get_libretro_cores() caches for the whole session	behaviour	sure
+U07	lutris/lutris#7009	issue	-	the fix keys off launch_config_name being falsey, but a command-line launch can set it	behaviour	sure
+U08	lutris/lutris#7004	issue	-	the block disables the automatic runner fallback entirely, so a game whose wine version was uninstalled won't start	behaviour	sure
+U09	supabase/supavisor#1274	inline	lib/supavisor/secret_checker.ex:132	a SCRAM exchange started on the old verifier can re-insert old-salt upstream keys after the drop (self-heals next tick)	race	unsure
+U10	supabase/supavisor#1274	inline	lib/supavisor/secret_checker.ex	the :not_started refresh path updates the validation cache without the stale-key drop	missing-case	unsure
+U11	colyseus/schema#250	issue	-	the CLEAR + re-ADD fallback runs for slots that did not move, firing onRemove/onAdd for every element	behaviour	sure
+U12	colyseus/schema#250	issue	-	sort() on a @view() array sends REPLACE ops carrying a refId where clients read a slot index	behaviour	unsure
+U13	gitpython-developers/GitPython#2363	commit:f0df3249	git/objects/submodule/base.py:1934	a bare valueless branch key is read as refs/heads/master, so a latest update can switch the submodule to master	behaviour	sure
+U14	gitpython-developers/GitPython#2362	commit:a03950f2	-	branch = . is resolved only at clone; later latest-revision updates keep the old branch after the superproject switches	missing-case	sure
+U15	gitpython-developers/GitPython#2362	commit:c3275908	-	an explicit submodule.<name>.branch in the superproject config is ignored when .gitmodules says branch = .	missing-case	sure
+U16	gitpython-developers/GitPython#2362	commit:6caf1e1c	-	with a detached superproject HEAD an inherited latest update falls back to the tracking branch instead of raising	behaviour	sure
+U17	gitpython-developers/GitPython#2362	commit:01abf356	-	a symbolic HEAD alias chain is not followed, so branch = . selects the alias, not the final branch	missing-case	sure
+U18	gitpython-developers/GitPython#2365	commit:be93e83e	-	a PurePosixPath branch path makes branch_path and branch raise (the inheritance check calls string methods on it)	behaviour	sure
+U19	gitpython-developers/GitPython#2365	commit:919b1697	-	the branch accessors ignore a superproject config override and raise while detached even when one is set	missing-case	sure
+U20	gitpython-developers/GitPython#2365	commit:177a2793	-	a detached-superproject update fails after creating __new_origin__, and a retry keeps fetching the old origin	behaviour	sure
+U21	gitpython-developers/GitPython#2365	commit:5fe2add9	-	when the inherited branch already points at the new gitlink, checkout is skipped and the worktree keeps the old files	behaviour	sure
+U22	gitpython-developers/GitPython#2365	commit:91b72744	-	a URL-only update can reset a checked-out branch that has unpushed commits	behaviour	unsure
+U23	gitpython-developers/GitPython#2364	commit:056d90aa	-	push status lines are split at every colon, so a tree-path source (HEAD:file) loses its status	behaviour	unsure
+U24	gitpython-developers/GitPython#2364	commit:445287e4	-	an UnsafeOptionError from the new revision lookup stops the stdout reader and loses later push statuses	behaviour	sure
+U25	gitpython-developers/GitPython#2364	commit:e021277b	-	resolving hashes inside the stdout reader counts against kill_after_timeout and can lose statuses	behaviour	sure
+U26	gitpython-developers/GitPython#2364	commit:c8ed494c	-	Reference.from_path accepts a describe expression starting with refs/, so the push returns a reference that does not exist	behaviour	sure
+U27	gitpython-developers/GitPython#2364	commit:b06a835a	-	the source is looked up after the push, which may have moved the ref, and without the per-call Git environment	behaviour	sure
+U28	gitpython-developers/GitPython#2364	commit:b4658427	-	the Gix backend resolves @{push} through origin, not the configured pushRemote, so it reports the wrong object id	behaviour	unsure
+U29	gitpython-developers/GitPython#2364	commit:2d6d27a0	-	the source lookup consumes one-shot options queued for the push (repo.git(**opts) state), so the lookup is skipped	behaviour	sure
