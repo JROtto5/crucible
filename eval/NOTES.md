@@ -3636,5 +3636,7 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   **Replay caveat (self-review review151):** `prior_open` walks branches.json newest first, skipping this sha and
   any review that is not `done`, and takes the first done one, wherever it sits in the order. If that commit is gone,
   it returns none and does not fall back to an older one. Unlike `previous_review`, it has no same-base, coverage or
-  budget filter. So replaying a1eaa38 today would pick the later d5bf7ec. The script cuts the history at the sha and
-  at reviews that finished after the round started, which is what the store held at run time.
+  budget filter. So replaying a1eaa38 today would pick the later d5bf7ec. The script skips the sha and every review
+  that had not finished when the round started (not done then), and marks a prior whose commit is gone, which is
+  what prior_open saw at run time (review152). The committed output is regenerated with each commit, so it also
+  lists the later self-review rounds (all incremental so far); the full-round count above is unchanged by them.
