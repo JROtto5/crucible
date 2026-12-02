@@ -3542,3 +3542,27 @@ answered across the branch's reviews" rule would have kept both on the report. T
 **Data fix.** `flaws_upstream_scored.tsv` U27's note said "again 4dee33d4 kept low". The store has CR-31fe0ece kept at
 26d6822a and c7e4f81b (the opened head) and dropped at 4dee33d4. The note is corrected; the `raised` score itself is
 unchanged.
+
+## 2026-12-02: DRG-127 "advertised vs enforced", planted case A/B (lane 2026-12-02_1000, $2.69)
+
+The 11-15 R3/R4 table above names one miss worth a look: Mcp-Docker_29 handler.go, PKCE S256 advertised in the
+discovery document but optional at /authorize and /token. Candidate lever: one clause in NITS_NOTE's security list,
+"a protection the change advertises in one place (a discovery or metadata document, config, schema or README: PKCE
+S256, auth, a size limit) that the handlers in another still accept requests without".
+
+New nit case `nit-py-pkce-advertised` (build): discovery.py adds `code_challenge_methods_supported: ["S256"]` beside
+`token_endpoint_auth_methods_supported: ["none"]`; server.py takes `code_challenge=None` and verifies only when a
+challenge was stored. Both arms ran it and `clean-py-pkce-enforced` with `--nits --no-write`, 1 round each, at HEAD
+3bef772 (base in a worktree) and HEAD + the clause:
+
+| arm | nit-py-pkce-advertised | clean-py-pkce-enforced | $ |
+|---|---|---|---|
+| base | 1/1 ("PKCE is optional even though every client is public", medium, server.py:18) | 1 false blocking | 1.59 |
+| + clause | 1/1 ("PKCE is optional even though S256 is advertised and every client is public", medium, server.py:32) | clean | 1.10 |
+
+The base prompt already raises it, so the fixture does not separate the arms, and the clean twin's 1 vs 0 is the
+same flip the 11-17/11-18 runs showed (n=1 per arm). No evidence for the clause; it was **not committed**. The case
+is kept as a regression guard for the shape. The real miss had 8 other findings competing in one large handler
+file, which a 36-line fixture does not reproduce, so the remaining test is the one the ticket names: Mcp-Docker_29
+alone through the ReviewBench image, base vs clause, ≥ 3 rounds per arm (~$5 per PR-round), with the gate "clause
+raises the PKCE gap in ≥ 2 of 3 rounds where base raises it in ≤ 1 of 3" written here before it runs.
