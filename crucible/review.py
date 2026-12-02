@@ -2299,11 +2299,13 @@ def later_touched(dropped, ranges, files_changed=()):
     return out
 
 
+DOUBT_CAP = "the verifier doubted it but could not disprove it"     # non_blocking of a low-confidence "no"
+
+
 def new_code(f):
     """The finding re-verified because its code (or anchor) changed: failed attempts on the old code don't count, and
     an earlier round's doubt cap is undone, so the verifier sees the severity it capped and no arm keeps a stale cap."""
-    v = f.get("verification") or {}
-    if v.get("unsure") and "capped_from" in f:
+    if f.get("non_blocking") == DOUBT_CAP and "capped_from" in f:    # never an honesty cap: it holds every round
         f = {k: x for k, x in f.items() if k not in ("capped_from", "non_blocking")} | {"severity": f["capped_from"]}
     if not verify_failed(f):
         return f
@@ -3045,7 +3047,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                         apply_honesty(f)               # first: its cap to low wins, and keeps the proposed severity
                         if f["severity"] in BLOCKING:
                             f["capped_from"], f["severity"] = f["severity"], "medium"
-                            f["non_blocking"] = "the verifier doubted it but could not disprove it"
+                            f["non_blocking"] = DOUBT_CAP
                         kept.append(f)
                     else:
                         f["verification"] = {"status": "dropped", "method": v["method"], "actions": v["actions"],
