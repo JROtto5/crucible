@@ -3569,6 +3569,50 @@ class TestRunReviewTranscribed(unittest.TestCase):
                 self.assertEqual(r2["dropped"], [])
 
 
+class TestRunReviewUnsureNo(unittest.TestCase):
+    """DRG-310: the last tier's "no" at low confidence ("I could not check: the code is in another repo") is a doubt.
+    The finding is kept as disputed at the verifier's severity; a medium or high "no" still drops it."""
+
+    def test_low_confidence_no_is_kept_disputed(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            repo, home = os.path.join(d, "r"), os.path.join(d, "home")
+            os.makedirs(os.path.join(repo, "src"))
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
+            g("init", "-q", "-b", "main")
+            for n in "abc":
+                w(f"src/{n}.js", f"export const {n} = 1;\n")
+            g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+            for n in "abc":
+                w(f"src/{n}.js", f"export const {n} = 1;\nexport function f{n}() {{ return 2; }}\n")
+            g("commit", "-qam", "add fns")
+            conf = {"src/a.js": "low", "src/b.js": "medium", "src/c.js": "high"}
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
+                if "findings" in schema["properties"]:
+                    return {"summary": "s", "findings": [
+                        {"severity": "important", "file": p, "line": 2, "title": f"claim on {p}", "problem": "p",
+                         "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
+                        for p in conf if p in prompt]}, 0
+                p = re.search(r"\(at (src/\w\.js):", prompt).group(1)
+                return {"keep": False, "severity": "low", "confidence": conf[p], "method": "read",
+                        "actions": "a", "evidence": f"no at {conf[p]}"}, 0
+
+            with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
+                    mock.patch.object(V, "claude", fake), mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c"),
+                                                           "CRUCIBLE_VERIFY_CHEAP": "none", "CRUCIBLE_VERIFY_MODEL": "strong"}):
+                r = U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
+                                                          log=lambda *_: None), "review.json"))
+            self.assertEqual(r["status"], "done", r.get("reason"))
+            self.assertEqual([(f["file"], f["severity"], f["verification"]["status"]) for f in r["findings"]],
+                             [("src/a.js", "low", "disputed")])
+            self.assertEqual(r["findings"][0]["verification"]["evidence"], "no at low")
+            self.assertEqual(sorted(f["file"] for f in r["dropped"]), ["src/b.js", "src/c.js"])
+
+
 class TestRunReviewAbsenceAnchor(unittest.TestCase):
     """ROADMAP item 1, the bug-l self-review case: "no test for the guard" cites the guard, its test lands in the test
     file, the guard's lines don't change. The old line-based carry kept the finding (and with one verify tier never

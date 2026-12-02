@@ -3028,6 +3028,13 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                              "evidence": v["evidence"], "confidence": v.get("confidence"), "tiers": trail}
                         f["severity"] = v["severity"]
                         kept.append(apply_honesty(f))
+                    elif v.get("confidence") == "low":
+                        # the last tier's unsure "no" is a doubt, as the batch arm treats an uncited one (DRG-310: a
+                        # real off-by-one in prose about another repo's code was dropped on "I could not check")
+                        f["verification"] = {"status": "disputed", "method": v["method"], "actions": v["actions"],
+                                             "evidence": v["evidence"], "confidence": "low", "tiers": trail}
+                        f["severity"] = v["severity"]
+                        kept.append(apply_honesty(f))
                     else:
                         f["verification"] = {"status": "dropped", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": v.get("confidence"), "tiers": trail}
