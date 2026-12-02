@@ -2,7 +2,7 @@
 model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
 work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
 override) with status "done" and both stamps; each group's summary gives the median wall time and its p90 (nearest
-rank, an observed value) beside it; stamps are naive local time (review.py: dt.datetime.now()) and are
+rank, an observed value; with fewer than 10 reviews it is the slowest one and is printed as "max") beside it; stamps are naive local time (review.py: dt.datetime.now()) and are
 converted to UTC here, as in walltime_days.py.
 
 Work columns come from tokens_by_kind (one entry per call kind: review, verify, verify_cheap, ...):
@@ -59,10 +59,15 @@ def looks(r):
 
 def p90(xs):
     """Nearest-rank 90th percentile: the ceil(0.9 n)-th smallest value, so it is always an observed wall time (no
-    interpolation between two reviews). BLAZE 12-02 technique 2: quote the tail beside the median, since a flat median
-    can hide a tail that moved."""
+    interpolation between two reviews). Below 10 values that is the maximum, so tail() labels it "max" there.
+    BLAZE 12-02 technique 2: quote the tail beside the median, since a flat median can hide a tail that moved."""
     xs = sorted(xs)
     return xs[max(0, -(-9 * len(xs) // 10) - 1)]
+
+
+def tail(walls):
+    """The summary's tail label: "p90 X s" from 10 reviews up, "max X s" below (where the nearest-rank p90 is the max)."""
+    return f"{'p90' if len(walls) >= 10 else 'max'} {p90(walls):.0f} s"
 
 
 def ranks(xs):
@@ -129,7 +134,7 @@ def main(argv):
             print(f"{group}: no reviews in the window.")
             continue
         walls = [x["wall"] for x in sel]
-        print(f"{group}: n={len(sel)}, median wall {statistics.median(walls):.0f} s (p90 {p90(walls):.0f} s), median "
+        print(f"{group}: n={len(sel)}, median wall {statistics.median(walls):.0f} s ({tail(walls)}), median "
               f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
         if len(full) < 5:
             print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")

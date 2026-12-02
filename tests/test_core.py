@@ -11804,6 +11804,8 @@ class TestReviewWork(unittest.TestCase):
         self.assertEqual(m.p90(list(range(10, 101, 10))), 90)       # ceil(9.0) = 9th of 10
         self.assertEqual(m.p90(list(range(1, 12))), 10)             # ceil(9.9) = 10th of 11, an observed value
         self.assertEqual(m.p90([5] * 9 + [500]), 5)                 # one slow review in 10 is above the p90
+        self.assertEqual(m.tail([5] * 9 + [500]), "p90 5 s")
+        self.assertEqual(m.tail([5] * 8 + [500]), "max 500 s")      # n < 10: nearest rank is the max, so say so
 
     def test_summary_prints_p90_beside_median(self):
         import contextlib, io
