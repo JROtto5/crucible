@@ -1,0 +1,187 @@
+vanished into a full review: 180 (135 upstream)
+  why B ran full: {'base': 69, 'other': 111}
+  absence titles: 36
+  non-absence, cited code at B: {'touched': 52, 'untouched': 28, 'unknown': 64}
+  all: untouched 28/80 = 35% of classifiable; by why: {'other': 20, 'base': 8}; by sev: {'low': 25, 'medium': 3}
+  upstream: untouched 17/46 = 37% of classifiable; by why: {'other': 16, 'base': 1}; by sev: {'low': 16, 'medium': 1}
+  upstream projects with an untouched vanish: 5: Open-Wine-Components__umu-launcher, colyseus__schema, flightlessmango__MangoHud, lutris__lutris, supabase__supabase-js
+    JROtto5__crucible bf663cd9 7f86180b base untouched ABS low crucible/evalrun.py:349 No CHANGELOG.md line for the changed `crucible eval --no-write` behaviour and the two new 
+    JROtto5__crucible bf663cd9 7f86180b base touched - low CONTRIBUTING.md:30 Eval case counts in docs are now further out of date
+    JROtto5__crucible 73445c03 9354b340 base touched - low CHANGELOG.md:5 The list of TEST_PATH_RX consumers is incomplete
+    JROtto5__crucible 73445c03 9354b340 base untouched ABS low tests/test_core.py:284 The CHANGELOG's scanner claim has no test
+    JROtto5__crucible 73445c03 9354b340 base touched - low CHANGELOG.md:5 The entry is dated a day after the commits
+    JROtto5__crucible 25a3ba69 77916ef0 other untouched ABS medium tests/test_core.py:154 No test for the polish carry-over or the review/evaluate wiring
+    JROtto5__crucible 25a3ba69 77916ef0 other touched - low crucible/style.py:272 Re-running polish duplicates the notes marker
+    JROtto5__crucible 25a3ba69 77916ef0 other untouched - low crucible/style.py:187 Template headings now trigger the 'rarely used headings' check with no learned style
+    JROtto5__crucible 25a3ba69 77916ef0 other touched - low crucible/readiness.py:38 Fence tracking ignores fence type and length
+    JROtto5__crucible 77916ef0 9d7209dc other touched - important crucible/readiness.py:58 `## Body` search is not bounded by the notes boundary, so a `## Body` inside the notes bec
+    JROtto5__crucible 77916ef0 9d7209dc other untouched - medium crucible/style.py:273 `polish` drops the preamble from the polished draft, though the README says notes are carr
+    JROtto5__crucible 77916ef0 9d7209dc other touched - low crucible/readiness.py:67 Title fallback uses a leading H1 even when it is a metadata label, and `## Title` is ignor
+    JROtto5__crucible 77916ef0 9d7209dc other untouched ABS low crucible/review.py:244 New wiring in `run_review`, `style.check` and `polish` is only partly covered by tests
+    JROtto5__crucible 9d7209dc e05c736f other touched - medium crucible/readiness.py:27 NOTES_HEAD_RX matches phrases anywhere in a heading and can silently cut the real body
+    JROtto5__crucible 9d7209dc e05c736f other touched - low crucible/assist.py:31 `prep` still treats the whole PR_DRAFT.md, notes included, as the PR description
+    JROtto5__crucible 9d7209dc e05c736f other touched - low crucible/readiness.py:73 Text above `## Title` is lost when there is no `## Body`
+    JROtto5__crucible 9d7209dc e05c736f other untouched - low crucible/readiness.py:24 Fence detection accepts lines CommonMark would not treat as fences
+    JROtto5__crucible e05c736f 80e8043b other touched - low crucible/readiness.py:221 A draft whose body ends up empty is reported as "no PR_DRAFT.md found"
+    JROtto5__crucible e05c736f 80e8043b other untouched ABS low tests/test_core.py:150 No test for the new `run_prep` split or the review log line
+    JROtto5__crucible e05c736f 80e8043b other untouched ABS low crucible/readiness.py:65 The fence handling in `_unfenced` has no comment on what it deliberately does not cover
+    JROtto5__crucible 59a5b350 2763f61a other touched ABS low CHANGELOG.md:6 Changelog entry omits the test count the previous entries carry
+    JROtto5__crucible 59a5b350 2763f61a other untouched - low ROADMAP.md:12 Unrelated edit to the 'carried finding' roadmap item rides along in a packaging commit
+    JROtto5__crucible 59a5b350 2763f61a other touched - low tests/test_core.py:478 Packaging test skips entirely on Python 3.10, which pyproject declares as supported
+    JROtto5__crucible a3992766 19b23715 base touched - low crucible/review.py:1277 lens.json's draft filter misses findings carried from an earlier plain review
+    JROtto5__crucible a3992766 19b23715 base touched - low tests/test_core.py:7493 New test class is defined after the unittest.main() guard
+    JROtto5__crucible a3992766 19b23715 base untouched - low tests/test_core.py:7555 test_small_tier_caps_the_budget_and_skips_the_sweep never checks the sweep skip
+    JROtto5__crucible ec23bdf5 fe9b47bc base untouched - medium crucible/review.py:272 Later slots can be capped well under the $1 floor, so the README/CHANGELOG claim does not 
+    JROtto5__crucible ec23bdf5 fe9b47bc base untouched ABS low crucible/review.py:1421 No test that disputed nits are left out of lens.json
+    JROtto5__crucible ec23bdf5 fe9b47bc base untouched - low crucible/review.py:533 Nit verification rule changed with no `crucible eval` run after it
+    JROtto5__crucible ec23bdf5 fe9b47bc base untouched ABS low crucible/review.py:304 ShareBudget.skip and its cache-hit wiring have no test
+    JROtto5__crucible ec23bdf5 fe9b47bc base touched - low crucible/review.py:501 verify_nits and run_nits docstrings still describe the old keep/drop rule
+    JROtto5__crucible ec23bdf5 fe9b47bc base touched - low README.md:195 CRUCIBLE_NITS_DROP wording is ambiguous about lens.json
+    JROtto5__crucible adc9f61e fb364ec8 base touched - low eval/replays/trace_files.py:324 Bare branch names and tree-ish operands are not recognised as revs in `git grep` without `
+    JROtto5__crucible adc9f61e fb364ec8 base touched ABS low tests/test_core.py:11504 No test for `git grep -e PAT REV PATH` without `--`
+    JROtto5__crucible 6df1aa8f 4d3e7c6d base untouched - low eval/replays/assume_check.py:59 --force discards stored good PRs on the first write, before they are re-asked
+    JROtto5__crucible 6df1aa8f 4d3e7c6d base touched - low eval/replays/assume_check.py:219 score() prints total_usd as the cost, which can differ from the new spent_usd ledger
+    JROtto5__crucible 45d53304 b4c2cda0 base touched - low eval/NOTES.md:3120 Re-wrap of the first spliced paragraph left a ~150-char line
+    JROtto5__crucible 45d53304 b4c2cda0 base touched - low eval/NOTES.md:3121 Spliced sentences leave an over-wrapped line and a run-on in the correction bullet
+    JROtto5__crucible d2f4fbe0 42e8dc22 base untouched - low eval/NOTES.md:3239 Gate G1 is practically decided before the script exists
+    JROtto5__crucible be0cf82e 044818f4 base touched ABS low eval/replays/rounds_reach.py:105 Near-title seat tagging stays inline in main() and is untested
+    JROtto5__crucible be0cf82e 044818f4 base touched - low tests/test_core.py:11331 The module loader is duplicated; the new `_m` helper isn't used by the first test
+    JROtto5__crucible 05582176 2faf2188 base touched - low docs/research/2026-12-attention-misses.md:78 "Can't reach >= 3 of 6" is asserted for columns marked "not checked"
+    JROtto5__crucible 05582176 2faf2188 base untouched - low docs/research/2026-12-attention-misses.md:12 Radiology heading and NOTES line say a checklist did not remove the miss, but the cited 20
+    JROtto5__upstream-card acbd757c f1280539 base touched - low src/github.js:57 resetAt prefers x-ratelimit-reset over retry-after, so secondary limits report the wrong t
+    JROtto5__upstream-card acbd757c f1280539 base untouched - low README.md:107 RateLimitError is a new public export and fetchPRs can now throw it, but the Library secti
+    Open-Wine-Components__umu-launcher d2f65037 8bacf1a8 other touched - low docs/umu.1.scd:150 `e.g.` without the comma used elsewhere in umu(1)
+    Open-Wine-Components__umu-launcher d2f65037 8bacf1a8 other touched - low docs/umu.1.scd:150 Workaround tells users to invent umu-<id> values without warning that the id also selects 
+    Open-Wine-Components__umu-launcher d2f65037 8bacf1a8 other untouched - low umu/umu_test.py:3390 Test cases skip the unset-GAMEID → `default` case that the README now documents
+    Open-Wine-Components__umu-launcher 8bacf1a8 7080f400 other touched - low umu/umu_test.py:3423 Unset-GAMEID check copies the loop body
+    Open-Wine-Components__umu-launcher 8bacf1a8 7080f400 other touched - low docs/umu.1.scd:148 Man page doesn't say unset GAMEID also groups apps
+    Open-Wine-Components__umu-launcher 7080f400 afa5e410 other touched - low README.md:89 README log-name rule is wrong for umu- ids containing other characters
+    Open-Wine-Components__umu-launcher 0d41b335 0f4b8eeb other touched - low umu/umu_test.py:3379 Updated assertions hard-code ~/.local/share/umu instead of UMU_LOCAL
+    Open-Wine-Components__umu-launcher 0d41b335 0f4b8eeb other untouched - low umu/umu_test.py:3420 Symlink test only checks that the patched path appears in the mounts
+    Open-Wine-Components__umu-launcher d66d3f3e dfdee247 other touched - important packaging/deb/0001-deb-fix-build-by-using-rustup.patch:36 Debian bookworm patch no longer applies, breaking the Debian 12 build
+    colyseus__schema 7d111e3f a66bea42 other unknown - low PR_DRAFT.md:32 Behaviour-change note leaves out the clean-tick sort-then-remove restate
+    colyseus__schema 7d111e3f a66bea42 other touched - low src/types/custom/ArraySchema.ts:761 splice() re-states the whole array even when nothing is deleted
+    colyseus__schema 7d111e3f a66bea42 other untouched ABS low src/types/custom/ArraySchema.ts:494 Paused-tracking branch of `$restateIfSorted` has no test
+    colyseus__schema a66bea42 f34fa60d other untouched - low src/types/custom/ArraySchema.ts:715 sort() dirty-tick fallback drops pending ops when tracking is paused
+    colyseus__schema a66bea42 f34fa60d other untouched ABS low test/ArraySchema.test.ts:3222 No StateView/@view coverage for the new sort fallback and restate paths
+    colyseus__schema a66bea42 f34fa60d other touched - low src/types/custom/ArraySchema.ts:515 `$changeAt` re-states on a plain append after sort()
+    colyseus__schema f34fa60d 8a5d35da other touched - low src/types/custom/ArraySchema.ts:716 Dirty-tick sort() fallback discards earlier recorded ops when tracking is paused
+    colyseus__schema f34fa60d 8a5d35da other touched - low src/types/custom/ArraySchema.ts:716 Calling sort() a second time in the same tick now forces a full CLEAR + re-ADD
+    colyseus__schema f34fa60d 8a5d35da other touched - low src/types/custom/ArraySchema.ts:764 splice() pre-check re-implements JS start/deleteCount normalization that the rest of splic
+    colyseus__schema 8a5d35da de4c6272 other touched - low src/types/custom/ArraySchema.ts:739 Paused sort on a dirty tick shrinks the staged tmpItems layout
+    colyseus__schema 8a5d35da de4c6272 other untouched ABS low test/ArraySchema.test.ts:3222 `$deleteAt` re-state hook (`delete arr[i]` / `arr[i] = undefined`) has no test
+    colyseus__schema de4c6272 87942592 other unknown - medium PR_DRAFT.md:1 PR description: length reads as generated
+    colyseus__schema de4c6272 87942592 other untouched - low src/types/custom/ArraySchema.ts:716 A second sort() in the same tick now does a full re-state where it used to reorder in plac
+    colyseus__schema de4c6272 87942592 other unknown - low PR_DRAFT.md:1 PR description is ~300 words with a table, against a project norm of ~19 words
+    colyseus__schema de4c6272 87942592 other touched - low src/types/custom/ArraySchema.ts:738 Paused-branch comment says 'keep it' but the code sorts tmpItems
+    colyseus__schema 87942592 3763f0a8 other untouched - low src/types/custom/ArraySchema.ts:716 A second sort() in the same tick now degrades to CLEAR + re-ADD (wire size and callbacks)
+    colyseus__schema 87942592 3763f0a8 other untouched ABS low src/types/custom/ArraySchema.ts:739 New paused-tracking branches in sort() and $restateIfSorted are untested
+    colyseus__schema 87942592 3763f0a8 other touched - low src/types/custom/ArraySchema.ts:765 splice() guard comment says 'same condition as the body below', but it isn't
+    colyseus__schema 7bc3179f 7fac193a other untouched - low src/types/custom/ArraySchema.ts:484 JSDoc for $restateIfSorted is attached to $onlySortPending
+    colyseus__schema 7bc3179f 7fac193a other untouched - low test-external/generate-arrayschema-fixtures.ts:203 No SDK fixture for the new wire shapes (sort + removal, dirty-tick sort)
+    colyseus__schema 7bc3179f 7fac193a other unknown - low PR_DRAFT.md:3 PR body has a `Closes #ISSUE` placeholder
+    colyseus__schema 7bc3179f 7fac193a other touched ABS low src/types/custom/ArraySchema.ts:763 Paused sort sets sortedThisTick from unrelated pending ops; paused branches untested
+    colyseus__schema fcf1d110 2f295d3b other untouched - low src/types/custom/ArraySchema.ts:717 splice() with no arguments now clears the whole array
+    colyseus__schema fcf1d110 2f295d3b other untouched - low test/ArraySchema.test.ts:1401 New describe copies the sibling's fixtures verbatim
+    colyseus__schema 2f295d3b 02d07b61 other unknown - low PR_DRAFT.md:3 Issue placeholder `Closes #ISSUE` left in the description
+    colyseus__schema 2f295d3b 02d07b61 other unknown - low PR_DRAFT.md:5 Description is ~150 words against a project median of 19 (p75 50)
+    colyseus__schema 2f295d3b 02d07b61 other touched - low src/types/custom/ArraySchema.ts:715 `start === undefined` early return doesn't match Array semantics for explicit `undefined`
+    colyseus__schema 02d07b61 c6f32fab other touched - low src/types/custom/ArraySchema.ts:714 "untyped `splice()`" is unclear wording
+    colyseus__schema 2712d17f 1ccae532 other unknown - low PR_DRAFT.md:3 Literal `Closes #ISSUE` placeholder in the PR body
+    colyseus__schema 2712d17f 1ccae532 other untouched - low src/types/custom/ArraySchema.ts:783 Comments don't say why `splice()` and explicit-undefined `deleteCount` differ from Array
+    colyseus__schema 555a1eee 195a7cec base unknown - important PR_DRAFT.md:1 PR description describes the previous design, not this commit
+    colyseus__schema 555a1eee 195a7cec base untouched - medium src/encoder/Root.ts:183 Catching the error leaves the parent with a queued change it can't encode
+    colyseus__schema 555a1eee 195a7cec base touched - low src/encoding/assert.ts:72 Comment says setters pay nothing extra, but they reach Root.add()
+    colyseus__schema 555a1eee 195a7cec base untouched ABS low test/Encoder.test.ts:28 No test compiles a decorated class with useDefineForClassFields: true
+    flightlessmango__MangoHud be5d3995 765cacfb other unknown - medium PR_DRAFT.md:1 PR description: no testing evidence
+    flightlessmango__MangoHud be5d3995 765cacfb other unknown - low PR_DRAFT.md:1 PR description is long for this project and one sentence slightly overstates the reset
+    flightlessmango__MangoHud a78e4601 eabf5180 other unknown - medium PR_DRAFT.md:1 PR description: length reads as generated
+    flightlessmango__MangoHud a78e4601 eabf5180 other unknown - medium PR_DRAFT.md:1 PR description: no testing evidence
+    flightlessmango__MangoHud a78e4601 eabf5180 other touched - low src/overlay.cpp:730 Positive cellpadding_y leaves top padding but trims the bottom
+    flightlessmango__MangoHud eabf5180 efc4d8eb other touched - low src/overlay.cpp:726 Over-commented compared with this file
+    flightlessmango__MangoHud eabf5180 efc4d8eb other touched - low src/overlay.cpp:732 Negative text_outline_thickness shrinks the bottom margin
+    flightlessmango__MangoHud eabf5180 efc4d8eb other untouched - low src/overlay.cpp:734 Logger dot gets less vertical room in a single-row compact HUD
+    flightlessmango__MangoHud eabf5180 efc4d8eb other touched - low src/overlay.cpp:728 Comment is denser than the file's style
+    flightlessmango__MangoHud efc4d8eb 8e51962d other touched - low src/overlay.cpp:729 Fixed 2px descender allowance does not scale with font_scale, so descenders/outline can be
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low /home/johnr/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 PR description gives no underlying motivation
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown ABS low git/objects/submodule/base.py:1100 Normalization also fixes re-read `branch = <name>` (ValueError before), but this is not te
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown ABS low git/objects/submodule/base.py:1102 Detached-superproject fallback is not tested
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low /home/johnr/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 Motivation sentence assumes context the reader doesn't have
+    gitpython-developers__GitPython 62f29f42 365930db base unknown - low git/objects/submodule/base.py:1102 `branch = .` is only resolved on a fresh clone; RootModule.update and Submodule.branch sti
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/base.py:1844 Commit 8e1c8e4d has no body and no `Agent-Model` trailer
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/root.py:315 Commit 8e1c8e4d has no body, which AGENTS.md forbids
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/base.py:1868 HEAD commit message has only a title, no body and no Agent-Model trailer
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium PR_DRAFT.md:1 PR description describes the previous PR and contradicts this change
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown ABS medium git/objects/submodule/base.py:1844 Public branch accessors change behaviour and can now raise ValueError, with no changelog e
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/base.py:1844 Accessors ignore the superproject-config branch override that update() honours
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/base.py:1846 Changelog does not mention the new behaviour of the public branch accessors
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown ABS low git/objects/submodule/root.py:402 No changelog entry for the user-visible accessor and RootModule.update() behavior change
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown ABS low git/objects/submodule/base.py:1847 New ValueError from public `branch_path`/`branch_name`/`branch` is missing from the change
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown ABS low git/objects/submodule/root.py:315 URL-change path of RootModule.update() is untested, including the `self.branch_name` → `br
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - low test/test_submodule.py:2084 subTest label leaves out the re-read variant
+    gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - low doc/gix-backend.md:1020 GIX-44 ledger row lists only `_branch_for_update()` as using the CLI fallback
+    gkjohnson__three-gpu-pathtracer 4e1ff044 dc203845 base unknown - medium PR_DRAFT.md:1 PR description: no testing evidence
+    gkjohnson__three-gpu-pathtracer 4e1ff044 dc203845 base unknown - low PR_DRAFT.md:3 PR body still contains the literal placeholder "#CLEARCOAT_PR"
+    gkjohnson__three-gpu-pathtracer 4e1ff044 dc203845 base unknown ABS low PR_DRAFT.md:3 Description has no test or perf statement for a kernel-gating change
+    gkjohnson__three-mesh-bvh a3dd0015 d009938f other unknown - important src/utils/BufferUtils.js:45 Normalized (quantized) positions build a wrong BVH in the worker, and the PR claims the op
+    gkjohnson__three-mesh-bvh a3dd0015 d009938f other unknown - medium src/workers/GenerateMeshBVHWorker.js:78 Default switches from zero-copy transfer to a main-thread copy for all existing callers
+    gkjohnson__three-mesh-bvh a3dd0015 d009938f other unknown ABS low test/Workers.test.js:218 No test for separate attributes that are views into one shared ArrayBuffer (the GLTFLoader
+    gkjohnson__three-mesh-bvh a3dd0015 d009938f other unknown - low src/utils/BufferUtils.js:54 New default adds a main-thread copy of position and index on every generate(), with no num
+    gkjohnson__three-mesh-bvh d009938f e72b8787 base unknown - medium src/workers/GenerateMeshBVHWorker.js:133 Index write-back assumes the geometry's index is unchanged during the build, and a throw h
+    gkjohnson__three-mesh-bvh d009938f e72b8787 base unknown - low src/workers/ParallelMeshBVHWorker.js:141 Default copy also runs on arrays already backed by a SharedArrayBuffer, which used to be z
+    gkjohnson__three-mesh-bvh d009938f e72b8787 base unknown - low src/workers/GenerateMeshBVHWorker.js:104 Index write-back repeats MeshBVH.deserialize's setIndex logic
+    gkjohnson__three-mesh-bvh d009938f e72b8787 base unknown - low PR_DRAFT.md:2 Test counts in the description don't include the normalized matrix
+    gkjohnson__three-mesh-bvh 03fd46da a9b74dc6 base unknown - low src/workers/ParallelMeshBVHWorker.js:161 transferBuffers has a different, undocumented meaning on ParallelMeshBVHWorker
+    gkjohnson__three-mesh-bvh 03fd46da a9b74dc6 base unknown - low src/workers/GenerateMeshBVHWorker.js:50 Docs say arrays are copied with transferBuffers: false, but SharedArrayBuffer arrays are s
+    gkjohnson__three-mesh-bvh 67e61d08 e557c294 base unknown - low src/webgpu/BVHComputeData.js:675 getDefaultAttributeValue docs don't say how defaults change under packed types
+    gkjohnson__three-mesh-bvh 67e61d08 e557c294 base unknown - low src/webgpu/utils/packBVHBufferUtils.js:411 Packed-type checks are hard-coded strings in several places instead of coming from ATTRIBU
+    gkjohnson__three-mesh-bvh 67e61d08 e557c294 base unknown - low PR_DRAFT.md:1 PR description doesn't point reviewers to the trade-offs
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown ABS medium src/webgpu/BVHComputeData.js:465 No CHANGELOG entry for the new getVertex function or the buffer layout change
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown ABS medium src/webgpu/BVHComputeData.js:77 No CHANGELOG entry and WEBGPU_API.md not regenerated for the layout change and the new get
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - medium PR_DRAFT.md:1 PR description: no testing evidence
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - low src/webgpu/utils/packBVHBufferUtils.js:335 TSL type strings that worked before ('vec3', 'vec4', 'float') now throw with no deprecatio
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - low src/webgpu/utils/packBVHBufferUtils.js:334 getAttributeLayout throws for type strings StructTypeNode accepted before
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown ABS low src/webgpu/shapecastFns/getVertexFn.js:30 No test compiles or runs the integer getVertex path
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - low src/webgpu/shapecastFns/getSampleTrianglePointFn.js:22 sampleTrianglePoint emits u32/i32 * f32 for integer members, which is invalid WGSL
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - low src/webgpu/shapecastFns/getVertexFn.js:83 Missing or non-float position fails with an opaque null-call error during shader build
+    gkjohnson__three-mesh-bvh c504fc5c 40ef4c0d base unknown - low src/webgpu/shapecastFns/getVertexFn.js:6 Hand-built tagged-template helper and escaped-string WGSL are harder to read than the file
+    gkjohnson__three-mesh-bvh 5768380b 065e4411 other unknown - low PR_DRAFT.md:15 PR body claims the new test fails on master with a direction error, but as written it can'
+    gkjohnson__three-mesh-bvh 5768380b 065e4411 other unknown - low test/WebGPU.Shapecast.test.js:93 Test thresholds are unexplained, maxDist bound sits near the f32 floor, and the errors arr
+    gkjohnson__three-mesh-bvh 065e4411 1342a3d9 other unknown - low test/WebGPU.Shapecast.test.js:93 maxDist tolerance contradicts its own justifying comment
+    gkjohnson__three-mesh-bvh 1342a3d9 7291129a other unknown - low PR_DRAFT.md:1 Commit has no body, and the PR doesn't say lint or `npm test` were run
+    gkjohnson__three-mesh-bvh 44698610 4f8ad62a other unknown ABS low test/WebGPU.BVHComputeData.test.js:43 Test never covers nonzero vertexStart/writeOffset or the skinned bypass
+    gkjohnson__three-mesh-bvh 44698610 4f8ad62a other unknown - low src/webgpu/utils/packBVHBufferUtils.js:346 Guard doesn't say why normalized / half float / skinned attributes are excluded
+    gkjohnson__three-mesh-bvh 44698610 4f8ad62a other unknown - low PR_DRAFT.md:1 Perf table comes from an ad-hoc script, the scene isn't described, and an outlier isn't ex
+    gkjohnson__three-mesh-bvh 4f8ad62a fadf9ff7 other unknown - low PR_DRAFT.md:1 Perf numbers come from a bench the reviewer can't run, and the table has no delta or perce
+    gkjohnson__three-mesh-bvh 4f8ad62a fadf9ff7 other unknown - low src/webgpu/utils/packBVHBufferUtils.js:359 Single-letter index names `r`, `w`, `c` in the new copy loop
+    gkjohnson__three-mesh-bvh 4f8ad62a fadf9ff7 other unknown ABS low test/WebGPU.BVHComputeData.test.js:70 Skinned-tangent exclusion from the copy path isn't covered
+    lutris__lutris 1e341d7e d8a6d0e5 other untouched ABS medium lutris/gui/widgets/window.py:17 No regression test for the window-group fix
+    lutris__lutris 1e341d7e d8a6d0e5 other untouched - low lutris/gui/dialogs/issue.py:90 The `parent=self` change on NoticeDialog isn't explained
+    lutris__lutris d8a6d0e5 92ec0fbb other untouched - low tests/_test_dialogs.py:51 Test covers only the window group, not the NoticeDialog parent change
+    lutris__lutris 9a121d5e c655fef2 other untouched - low lutris/runners/wine.py:1079 'Open Bash terminal' game action still falls back to GE-Proton on the game's prefix
+    lutris__lutris c655fef2 27934942 other untouched - low lutris/runners/wine.py:1204 New launch-blocking error doesn't name the setting to fix and can show a misleading path
+    lutris__lutris c655fef2 27934942 other touched ABS low tests/_test_wine.py:193 Tests don't cover the ordering the fix depends on (check before prefix creation)
+    lutris__lutris 27934942 c0ec9261 other touched - medium lutris/runners/wine.py:1204 Games explicitly set to GE-Proton (Latest) are now blocked when the runner-wide default ve
+    lutris__lutris 27934942 c0ec9261 other touched - low lutris/runners/wine.py:856 New launch-blocking error shows only a path and gives no hint which setting to change
+    lutris__lutris c0ec9261 bb4e15ac other touched ABS low tests/_test_wine.py:191 No test for a game that inherits a missing global (runner-level) Wine version
+    lutris__lutris c0ec9261 bb4e15ac other unknown - low PR_DRAFT.md:1 Description doesn't say the global runner version is affected too
+    lutris__lutris c0ec9261 bb4e15ac other touched - low lutris/runners/wine.py:858 'custom' Wine version gets a misleading 'not installed' message that drops the path
+    lutris__lutris c0ec9261 bb4e15ac other touched - low lutris/runners/wine.py:888 `get_game_executable` reads as the game's .exe in this runner
+    mrdoob__three.js dd178b93 662cc9c4 other unknown - low src/renderers/common/Renderer.js:3381 Return-value doc covers only the 'not tracked' case for `undefined`
+    mrdoob__three.js dd178b93 662cc9c4 other unknown - low src/renderers/common/Backend.js:676 Base `Backend.resolveTimestampsAsync()` JSDoc left stale and inconsistent
+    mrdoob__three.js fd02549a 333e15a3 other unknown - low src/renderers/common/Renderer.js:3381 Return doc implies `undefined` is the only 'no data yet' value, but a stale `0` is also re
+    mrdoob__three.js 2f1488d6 af5f8ca7 other unknown - medium PR_DRAFT.md:1 PR description: length reads as generated
+    mrdoob__three.js 2f1488d6 af5f8ca7 other unknown - low PR_DRAFT.md:1 Description is far longer than the project norm and still contains internal notes
+    mrdoob__three.js af5f8ca7 d513e80e other unknown - low PR_DRAFT.md:9 Description compares against `WebGLRenderer`, which has no timestamp tracking
+    mrdoob__three.js af5f8ca7 d513e80e other touched - low src/renderers/webgpu/WebGPUBackend.js:946 Timestamp writes object is allocated even when `trackTimestamp` is false
+    mrdoob__three.js af5f8ca7 d513e80e other unknown - low PR_DRAFT.md:20 Repro page is mentioned but not linked; one table row has no measurement
+    supabase__supabase-js f5f1298b 2fef6bdf other unknown - medium PR_DRAFT.md:1 PR description: length reads as generated
+    supabase__supabase-js f5f1298b 2fef6bdf other unknown - low packages/core/postgrest-js/src/PostgrestFilterBuilder.ts:779 `isDistinct` still sends Date.toString()
+    supabase__supabase-js f5f1298b 2fef6bdf other unknown - low packages/core/postgrest-js/src/PostgrestFilterBuilder.ts:1025 contains/containedBy/overlaps still send Date.toString() for Date[] elements; PR note give
+    supabase__supabase-js f5f1298b 2fef6bdf other unknown - low packages/core/postgrest-js/test/filter-date-values.test.ts:4 Test header comment tells the bug's history
+    supabase__supabase-js 9a7ac07e 543ff044 other touched - low packages/core/postgrest-js/src/PostgrestClient.ts:576 Invalid-Date comment says the server rejects it, which only holds for date/time params
+    supabase__supabase-js 9a7ac07e 543ff044 other untouched - low packages/core/postgrest-js/test/rpc.test.ts:284 Server acceptance is only covered by mocked-fetch tests
+    supabase__supabase-js 9a7ac07e 543ff044 other untouched ABS low packages/core/postgrest-js/src/PostgrestClient.ts:583 `head: true` with a Date now returns 25006 on volatile functions, and there is no migratio
+    supabase__supavisor 9ac99c03 30e50d14 other unknown - medium PR_DRAFT.md:1 Description still has a PROOF_LINE placeholder, says nothing on how it was tested, and is 
+    supabase__supavisor 9ac99c03 30e50d14 other unknown ABS low test/integration/secret_checker_test.exs:180 Rotation test never opens a new upstream connection, so the reported 28P01 isn't exercised
+    supabase__supavisor 9ac99c03 30e50d14 other unknown ABS low lib/supavisor/secret_checker.ex:170 No test for the multi-pool case that justifies comparing per pool
