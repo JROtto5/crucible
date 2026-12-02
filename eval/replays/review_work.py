@@ -1,7 +1,8 @@
 """review_work.py [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
 model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
 work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
-override) with status "done" and both stamps; stamps are naive local time (review.py: dt.datetime.now()) and are
+override) with status "done" and both stamps; each group's summary gives the median wall time and its p90 (nearest
+rank, an observed value) beside it; stamps are naive local time (review.py: dt.datetime.now()) and are
 converted to UTC here, as in walltime_days.py.
 
 Work columns come from tokens_by_kind (one entry per call kind: review, verify, verify_cheap, ...):
@@ -54,6 +55,14 @@ def looks(r):
         return None
     hows = [h["how"] for t in trace for c in t.get("calls") or [] for h in looked_at(c)]
     return hows.count("read"), hows.count("grep"), any(t.get("truncated") for t in trace)
+
+
+def p90(xs):
+    """Nearest-rank 90th percentile: the ceil(0.9 n)-th smallest value, so it is always an observed wall time (no
+    interpolation between two reviews). BLAZE 12-02 technique 2: quote the tail beside the median, since a flat median
+    can hide a tail that moved."""
+    xs = sorted(xs)
+    return xs[max(0, -(-9 * len(xs) // 10) - 1)]
 
 
 def ranks(xs):
@@ -119,7 +128,8 @@ def main(argv):
         if not sel:
             print(f"{group}: no reviews in the window.")
             continue
-        print(f"{group}: n={len(sel)}, median wall {statistics.median(x['wall'] for x in sel):.0f} s, median "
+        walls = [x["wall"] for x in sel]
+        print(f"{group}: n={len(sel)}, median wall {statistics.median(walls):.0f} s (p90 {p90(walls):.0f} s), median "
               f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
         if len(full) < 5:
             print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")
