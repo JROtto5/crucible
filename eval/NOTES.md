@@ -3389,8 +3389,8 @@ naive local ET and were converted to UTC before being compared with GitHub times
 | raised (kept, before the catch) | 6 | 6 | 3 |
 | dropped (only among drops) | 4 | 3 | 1 |
 | near (another claim at the site) | 6 | 4 | 3 |
-| file (findings in the file, none at the site) | 13 | 8 | 5 |
-| none / unreviewed | 0 / 0 | 0 / 0 | 0 / 0 |
+| file (findings in the file, none at the site) | 12 | 8 | 5 |
+| none / unreviewed | 1 / 0 | 0 / 0 | 0 / 0 |
 
 Every row's PR had a crucible review before the catch, so the GREEN gate was never skipped here.
 
@@ -3399,17 +3399,20 @@ Every row's PR had a crucible review before the catch, so the GREEN gate was nev
   with the defect. 3 were low and 3 medium. In 2 of them (U07, U19) the finding is not in the next review of the same
   draft, so it was either fixed in part or lost between incremental reviews. This read can't tell which.
   This is a lane problem as much as an engine one: a kept low reads as optional.
+- **Probes.** crucible's upstream reviews run `no_exec`. On three reached rows (U08 raised; U23, U26 dropped) the
+  verifier says its probe attempts were denied, so those verdicts rest on reading alone.
 - **Dropped (4: U04, U20, U23, U26).** U04 is the `ndcToCameraRay` break already noted at about l.2505: dropped as
   `important` four times on "in-repo callers updated, an unstable-API note elsewhere, a precedent". The other three are
   one pattern. **The verifier confirmed the defect and dropped it only because it predates the change** (U20: "the
   claim holds … not a regression introduced by this range"; U23, U26 were self-declared `not caused by this change` and
   were confirmed by reading). The maintainer had all three fixed inside the PR anyway.
-- **Never reached (19 near/file).** 8 of the 13 `file` rows sit on three GitPython PRs (#2362, #2364, #2365), where
+- **Never reached (19 near/file/none).** 7 of the 12 `file` rows and the one `none` (U28) sit on three GitPython PRs (#2362, #2364, #2365), where
   the maintainer's agent wrote one failing regression per defect against real `git` behaviour (symbolic aliases,
   config overrides, a path-typed branch, checkout skips, reader errors and timeouts, `@{push}` on Gix). Those are
   Git-parity edge cases found by running code. Read-only review raised none of those 8 (3 other GitPython rows, U13, U16
-  and U29, are `near`). The other 5 `file` rows (rustnet, three-mesh-bvh ×2, lutris, supavisor) are not that shape. crucible's upstream reviews run `no_exec`, and in U08, U23 and U26 the
-  verifier says that its probe attempts were denied.
+  and U29, are `near`). The other 5 `file` rows (rustnet, three-mesh-bvh ×2, lutris, supavisor) are not that shape.
+  (U28 was first scored `file`; its fix is in `git/_backend.py`, a file no review of #2364 has a finding in, so it is
+  `none`. Self-review review141.)
 
 **Lever this list suggests, with its $0 reach on paper:** a verdict that confirms the defect but refutes only
 causation becomes a kept non-blocking `low` ("pre-existing, in the code this change touches") instead of a drop. It
