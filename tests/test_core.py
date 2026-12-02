@@ -3641,12 +3641,15 @@ class TestRunReviewUnsureNo(unittest.TestCase):
             self.assertNotIn("non_blocking", d2)
 
     def test_new_code_undoes_only_a_doubt_cap(self):
-        doubted = {"severity": "medium", "capped_from": "important", "non_blocking": "the verifier doubted it",
+        doubted = {"severity": "medium", "capped_from": "important", "non_blocking": V.DOUBT_CAP,
                    "verification": {"status": "disputed", "unsure": True}}
         self.assertEqual(V.new_code(doubted), {"severity": "important", "verification": doubted["verification"]})
         honest = {"severity": "low", "capped_from": "important", "non_blocking": "not caused by this change",
                   "verification": {"status": "verified"}}
         self.assertEqual(V.new_code(honest), honest)
+        # unsure, but the honesty cap won in that round: it stays, so a failed re-verify can't make it blocking
+        both = dict(honest, caused_by_this_change=False, verification={"status": "disputed", "unsure": True})
+        self.assertEqual(V.new_code(both), both)
 
 
 class TestRunReviewAbsenceAnchor(unittest.TestCase):
