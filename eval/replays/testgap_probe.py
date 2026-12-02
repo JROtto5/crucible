@@ -21,7 +21,7 @@ is charged at least PER_CALL, a call starts only if spent + PER_CALL <= TOTAL; a
 score ($0): prints each row's claims for the hand score (the upstream list's `raised` rule: same faulty element, same
 consequence as the flaw text), claims per call, and bar B2 (ledger / calls made <= $1.00). B1 (>= 3 flaws raised,
 from >= 2 repos) is read by hand and written in NOTES."""
-import glob, json, os, re, subprocess, sys
+import json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))

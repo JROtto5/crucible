@@ -3501,4 +3501,10 @@ Those two are not attention misses: the reviewer reached the line and described 
 where "is this outcome wrong?" needs a statement of intended behaviour the call didn't weigh (a gitmodules/Git
 parity spec, the task's purpose). U01 got one tool call, so it was barely looked at. A next lever would have to supply
 or ask for the oracle ("what should this input produce, by the spec or the PR's promise, and does it?"). It is noted
-here as a candidate only; no gate, and none is built against these 5 flaws, which this read has now seen.
+here as a candidate only; no gate, and none is built against these 5 flaws, which this read has now seen. U12 (18 tool calls) read the sort/clear/re-index paths,
+StateView filtering, `ChangeTree.has`/`discard` and Root refcounts, and found nothing. It tried to write and run a
+`@view` sort test into the checkout, and U16 tried to run a probe script. Both were refused: `TOOLS_READ` allows
+neither Write nor `mkdir`/`cat >`. `tool_trace` records attempts, and the checkouts were clean afterwards, with no
+scratch files. So U12 is the one miss where the call looked hard and was then stopped from executing. Execution was
+off for these 5 calls as it is for upstream reviews (`no_exec`), so this read can't say whether running the test would
+have reached it (self-review review143).

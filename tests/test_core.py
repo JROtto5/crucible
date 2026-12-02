@@ -11841,6 +11841,52 @@ class TestTestgapProbe(unittest.TestCase):
         self.assertEqual(so.getvalue().count(": absent: not raised"), 2)
         self.assertIn("ERROR timed out: not raised", so.getvalue())
 
+    def test_ask_keeps_stored_rows_charges_failures_and_force_reasks(self):
+        import contextlib, io
+        m = self._mod()
+        from crucible import util
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        out = os.path.join(d, "out.json")
+        first = m.GATE[0][0]
+        with open(out, "w") as fh:
+            json.dump({"model": "x", "effort": "high", "spent_usd": 0.1, "rows": {first: {
+                "error": None, "cost_usd": 0.1, "claims": [{"title": "kept"}]}}}, fh)
+        fin = {"file": "a", "line": 1, "title": "t", "problem": "p"}
+        calls, seen = [], []
+        def fake(prompt, model, schema, cwd, budget, **kw):
+            calls.append(kw.get("label"))
+            seen.append(len(json.load(open(out))["rows"]))           # the file grows call by call
+            if len(calls) == 2:
+                raise util.Failed("model call timed out")
+            budget.add(0.2)
+            return {"path_correct": True, "claims": []}, 0.2
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
+                unittest.mock.patch.object(m, "inputs", lambda row, a, b: (d, "h", "findings", fin, "T", "B", "D")), \
+                contextlib.redirect_stdout(io.StringIO()) as so:
+            m.ask(d, d)
+        rec = json.load(open(out))
+        self.assertEqual(calls, [r[0] for r in m.GATE[1:]])          # the stored error-free row is not asked again
+        self.assertEqual(seen, [1, 2, 3, 4])
+        self.assertEqual(rec["rows"][first]["claims"], [{"title": "kept"}])
+        failed = rec["rows"][m.GATE[2][0]]
+        self.assertEqual((failed["cost_usd"], failed.get("cost_estimated")), (m.PER_CALL, True))
+        self.assertAlmostEqual(rec["spent_usd"], 0.1 + 3 * 0.2 + m.PER_CALL)
+        self.assertIn("spent over all runs $1.70", so.getvalue())
+        calls.clear()
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
+                unittest.mock.patch.object(m, "inputs", lambda row, a, b: (d, "h", "findings", fin, "T", "B", "D")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            m.ask(d, d)                                               # only the failed row is asked again
+        self.assertEqual(calls, [m.GATE[2][0]])
+        calls.clear()
+        with unittest.mock.patch.object(m, "OUT", out), unittest.mock.patch.object(util, "claude", fake), \
+                unittest.mock.patch.object(m, "inputs", lambda row, a, b: (d, "h", "findings", fin, "T", "B", "D")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            m.ask(d, d, force=True)                                   # --force re-asks every row, ledger only grows
+        self.assertEqual(calls, [r[0] for r in m.GATE])               # its 2nd call fails again, charged PER_CALL
+        self.assertAlmostEqual(json.load(open(out))["spent_usd"], 0.1 + 4 * 0.2 + m.PER_CALL + 4 * 0.2 + m.PER_CALL)
+
 
 class TestReviewWork(unittest.TestCase):
     """eval/replays/review_work.py looks(): the reads/greps columns from a review's tool_trace. The first entry is the
