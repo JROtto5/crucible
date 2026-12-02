@@ -3424,3 +3424,49 @@ them adds at most about 0.1–0.2 notes per upstream review. **Not built this sh
 upstream PRs' maintainer catches get scored into this list as they land (append-only, same rule), and (2) the lever is
 built only if a non-GitPython row joins the three, with the noise bar (≤ 0.2 added notes per upstream review on a $0
 replay of stored drops) fixed in NOTES before the replay.
+
+### 2026-12-02 · test-gap probe: reach rule and gate pre-registered ($0, before the count or any call)
+
+**Where the idea came from (post hoc, said up front).** Three `near` rows of the upstream miss list (U01 rustnet,
+U12 colyseus, U16 GitPython; entry above) have a kept finding at the defect's site that says only "this path has no
+test" (`attr_length > MAX_SOFTWARE_LEN guard has no test`, `No StateView/@view coverage for the new sort fallback`,
+`Detached-superproject fallback is not tested`). The maintainer then found the path does something wrong. crucible
+pointed at the right path and asked for a test, but it never traced what the path does. I saw those three rows before
+writing this rule, and I skimmed the first 40 lines of `flaws_reach.out` (TRAIN near titles) while looking for the
+file's format. So neither list is blind. The rule below is mechanical so the count can't be steered, and the real test
+is stage B (a model call), not the count.
+
+**Lever.** For each test-gap finding (kept or dropped, finding or nit), one extra call traces the untested path on
+the inputs it exists for and reports a wrong result only if the code it opens shows one. It is not the site revisit
+(12-01, written off at 2 of 6): that one revisited every reported site and asked for *other* defects. This one starts
+only from the reviewer's own "untested" claims and asks what that path *does*.
+
+**Stage A, $0 reach (rule fixed here).** A title is a test-gap title when it matches, case-insensitive,
+`\buntested\b|\b(no|not|lacks?|without|missing|zero)\b[^.;]{0,40}\b(tests?|tested|coverage|covered)\b`.
+- TRAIN: from the committed `eval/replays/data/flaws_reach.out` (runs r8base, r8train, seat-s1, rf-s1). A flaw is
+  reached when, in a run whose cell for it is not `C`, a printed `near:` or `dnear:` title for it matches.
+- Upstream: from `flaws_upstream_scored.tsv`. A row is reached when it is not `raised` and its recorded finding title
+  matches. `file` and `none` rows record no title and so can't be reached by this rule. (Most have no line to anchor a
+  site rule, and I'm not adding a per-row hand search after the idea.)
+- Printed, not barred: kept test-gap findings per stored upstream review (`~/.crucible/reviews`), i.e. calls per
+  review if built.
+- **Gate A:** ≥ 3 distinct flaws reached across TRAIN ∪ upstream, from ≥ 2 repos. The three upstream rows above would
+  meet it alone, so gate A only screens. The TRAIN count is the number to read.
+
+**Stage B, the probe call (≤ $8, run only if gate A holds).** For each reached flaw, its newest stored review that
+has the test-gap finding at the site. One call on the review's head checkout, same model and tools as the first pass
+(Opus 5.5, effort high, `util.TOOLS_READ`), $1.00 per call, ledger as assume_check/site_check (a call starts only if
+the ledger + $1.00 stays within $8). Given the PR title, body, diff and the one finding (file, line, title, body).
+**Prompt, verbatim (the script may only append the inputs):** "A reviewer flagged the code path below as untested.
+Do not propose a test and do not repeat that it is untested. Work out what this path actually does for the inputs it
+exists to handle, including the edge inputs it was added for (empty, absent, boundary, invalid, detached or failure
+states, other formats). Open the code it calls and the code that uses its result. Report a defect only when the code
+you opened shows the path gives a wrong result, crashes, loses data or breaks a caller; give the input and the wrong
+outcome. If the path is correct, say so."
+- **Scored** by hand with the upstream list's `raised` rule (same faulty element, same consequence) against the flaw
+  text. A call with no answer counts as not raised.
+- **Bars:** (B1) ≥ 3 distinct flaws raised, from ≥ 2 repos; (B2) mean ≤ $1.00 per call (ledger ÷ calls). Printed
+  only: claims per call.
+- **Outcomes.** B1 and B2 met → build `CRUCIBLE_TESTGAP_PROBE=1` (≤ 2 probes per review, after verification, its
+  claims verified like any finding), with tests and self-review, then a TRAIN subset arm (reached PRs + the 3 clean
+  ones) with bars registered first. B1 < 3 → written off in one line here. B2 alone fails → no knob, cost on record.
