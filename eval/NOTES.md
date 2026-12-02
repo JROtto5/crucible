@@ -3377,3 +3377,46 @@ function, with another claim), `file` (findings in the file, none at the site), 
 review of that PR's code before the catch). **Bars:** none: this is a read, not a lever. Its use: the next lever's
 $0 reach gate is counted on the not-`raised` rows of this list (≥ 3 distinct rows reached), alongside TRAIN, and the
 count of `unreviewed` rows says how often the GREEN gate itself was skipped.
+
+### 2026-12-02 · upstream miss list, read: crucible raised 10 of 29 before the maintainer did, 4 of them only in drops ($0)
+
+Scored by the rule above, one hand read after the labels were committed (7715691), per row in
+`eval/replays/data/flaws_upstream_scored.tsv` (review sha, time and the finding's title). Review `started` stamps are
+naive local ET and were converted to UTC before being compared with GitHub times.
+
+| | all 29 | sure (21) | without GitPython (12) |
+|---|---|---|---|
+| raised (kept, before the catch) | 6 | 6 | 3 |
+| dropped (only among drops) | 4 | 3 | 1 |
+| near (another claim at the site) | 6 | 4 | 3 |
+| file (findings in the file, none at the site) | 13 | 8 | 5 |
+| none / unreviewed | 0 / 0 | 0 / 0 | 0 / 0 |
+
+Every row's PR had a crucible review before the catch, so the GREEN gate was never skipped here.
+
+**What the 10 reached rows say.**
+- **Raised and shipped anyway (6: U07, U08, U11, U14, U19, U27).** crucible kept the finding and the PR went out
+  with the defect. 3 were low and 3 medium. In 2 of them (U07, U19) the finding is not in the next review of the same
+  draft, so it was either fixed in part or lost between incremental reviews. This read can't tell which.
+  This is a lane problem as much as an engine one: a kept low reads as optional.
+- **Dropped (4: U04, U20, U23, U26).** U04 is the `ndcToCameraRay` break already noted at about l.2505: dropped as
+  `important` four times on "in-repo callers updated, an unstable-API note elsewhere, a precedent". The other three are
+  one pattern. **The verifier confirmed the defect and dropped it only because it predates the change** (U20: "the
+  claim holds … not a regression introduced by this range"; U23, U26 were self-declared `not caused by this change` and
+  were confirmed by reading). The maintainer had all three fixed inside the PR anyway.
+- **Never reached (19 near/file).** 11 of the 13 `file` rows sit on the two GitPython PRs where the maintainer's
+  agent wrote one failing regression per defect against real `git` behaviour (detached HEAD, symbolic aliases, config
+  overrides, colon parsing, reader timeouts, one-shot options). Those are Git-parity edge cases found by running code.
+  Read-only review reached none of them. crucible's upstream reviews run `no_exec`, and in U08, U23 and U26 the
+  verifier says that its probe attempts were denied.
+
+**Lever this list suggests, with its $0 reach on paper:** a verdict that confirms the defect but refutes only
+causation becomes a kept non-blocking `low` ("pre-existing, in the code this change touches") instead of a drop. It
+reaches **U20, U23, U26 = 3 rows**, which is exactly the ≥ 3 bar. **But all three are on GitPython, from one maintainer**, so the
+reach is one repo's taste, not yet a class. It does not touch the high-severity ranking metric, since the rows would stay `low`.
+Its noise, measured by a crude regex over every stored drop's verifier evidence: upstream, 292 of 1579 drops are worded
+on causation, 46 of them also say the claim holds, and 74 drops were self-declared pre-existing. So keeping
+them adds at most about 0.1–0.2 notes per upstream review. **Not built this shift.** Before building: (1) the next
+upstream PRs' maintainer catches get scored into this list as they land (append-only, same rule), and (2) the lever is
+built only if a non-GitPython row joins the three, with the noise bar (≤ 0.2 added notes per upstream review on a $0
+replay of stored drops) fixed in NOTES before the replay.
