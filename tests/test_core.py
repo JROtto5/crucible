@@ -11426,6 +11426,51 @@ class TestFlawsReach(unittest.TestCase):
                     with contextlib.redirect_stdout(io.StringIO()):
                         m.main(["ra"])
 
+    def test_first_missed_is_earliest_dated_miss(self):
+        """Fixture runs listed out of date order: first_missed picks the earliest-dated non-C, non-'-' cell; a flaw
+        credited everywhere gives '-'; a run with no review.json falls back to its results.details.json mtime."""
+        import io, contextlib, tempfile
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as rb:
+            os.makedirs(f"{rb}/corpus/heldout50"); os.makedirs(f"{rb}/corpus/final84"); os.makedirs(f"{rb}/golden")
+            for n in ("heldout50", "final84"):
+                with open(f"{rb}/corpus/{n}/SEAL.json", "w") as f:
+                    json.dump({"keys": []}, f)
+            tsv = os.path.join(rb, "flaws.tsv")
+            with open(tsv, "w") as f:
+                f.write("pr_key\tindices\tflaw\tconfidence\nx_P-1\t0\tmissed flaw\tsure\nx_P-1\t1\tkept flaw\tsure\n")
+            with open(f"{rb}/golden/x_P-1.json", "w") as f:
+                json.dump({"findings": [{"file": "a.py", "start_line": 10, "end_line": 10},
+                                        {"file": "b.py", "start_line": 1, "end_line": 1}]}, f)
+            # run -> (started, covered indices, kept findings); rlate is listed first but dated last
+            spec = {"rlate": ("2026-11-25T10:00:00", [1], []),
+                    "rcred": ("2026-11-20T09:00:00", [0, 1], []),
+                    "rmid": ("2026-11-22T08:00:00", [1], [{"file": "a.py", "line": 11, "title": "other"}])}
+            for run, (started, cov, kept) in spec.items():
+                os.makedirs(f"{rb}/runs/{run}/scoring"); os.makedirs(f"{rb}/.try-agent-{run}/out/x_P-1")
+                with open(f"{rb}/runs/{run}/scoring/results.details.json", "w") as f:
+                    json.dump([{"pr_key": "x_P-1", "candidate_findings": [{"covered_golden_indices": cov}]}], f)
+                with open(f"{rb}/.try-agent-{run}/out/x_P-1/review.json", "w") as f:
+                    json.dump({"started": started, "findings": kept}, f)
+            m.B = rb
+            real = m.flaws
+            m.flaws = lambda: real(tsv)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["rlate", "rcred", "rmid"])
+            lines = out.getvalue().splitlines()
+            self.assertEqual(lines[0].split()[2:6], ["none", "C", "near", "rmid@2026-11-22"])
+            self.assertEqual(lines[2].split()[2:6], ["C", "C", "C", "-"])   # lines[1] is rmid's near note
+            self.assertIn("rlate 2026-11-25T10:00:00", lines[-1])
+            os.makedirs(f"{rb}/runs/rnone/scoring")                        # no review.json: mtime fallback
+            p = f"{rb}/runs/rnone/scoring/results.details.json"
+            with open(p, "w") as f:
+                json.dump([], f)
+            os.utime(p, (1764000000, 1764000000))
+            import datetime
+            self.assertEqual(m.run_date("rnone"),
+                             datetime.datetime.fromtimestamp(1764000000).isoformat(timespec="seconds"))
+
 
 class TestAnchorsTrain(unittest.TestCase):
     """eval/replays/anchors_train.py (the assumption-anchor upper bound, pre-registered in eval/NOTES 2026-12-01 1c00714):

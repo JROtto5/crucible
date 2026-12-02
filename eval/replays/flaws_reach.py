@@ -11,8 +11,11 @@ the closest thing the run's review.json holds, best first:
   none     nothing in any flaw item's file
   -        the run has no result for the PR
 Lines near the item are printed with the cell so "another claim" vs "same claim, unmatched" can be read by hand.
+first_missed (after the cells): the earliest run, by run date, whose cell is neither C nor "-", printed run@date; "-" if
+no run missed it. A run's date is the earliest `started` in its review.json files (else its results.details.json
+mtime); ties go by run name. The footer lists each run's date.
 RB: the ReviewBench checkout (default ~/rb-work/ReviewBench); review.json is read from .try-agent-<run>."""
-import json, os, sys
+import datetime, glob, json, os, sys
 
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +62,31 @@ def where(items, rev):
     return best, notes
 
 
+def run_date(run):
+    """Earliest review.json `started` of a run (ISO seconds), else its results.details.json mtime."""
+    st = []
+    for rj in glob.glob(f"{B}/.try-agent-{run}/out/*/review.json"):
+        try:
+            v = json.load(open(rj)).get("started")
+        except (OSError, ValueError):
+            continue
+        if isinstance(v, str) and v:
+            st.append(v[:19])
+    if st:
+        return min(st)
+    t = os.path.getmtime(f"{B}/runs/{run}/scoring/results.details.json")
+    return datetime.datetime.fromtimestamp(t).isoformat(timespec="seconds")
+
+
+def first_missed(cells, runs, dates):
+    """run@date of the earliest-dated run whose cell is a miss (not C, not '-'), or '-'."""
+    miss = [(dates[r], r) for r, c in zip(runs, cells) if c not in ("C", "-")]
+    if not miss:
+        return "-"
+    d, r = min(miss)
+    return f"{r}@{d[:10]}"
+
+
 def main(runs):
     sealed = set()
     for name in ("heldout50", "final84"):
@@ -73,6 +101,7 @@ def main(runs):
             for c in p["candidate_findings"]:
                 s |= set(c.get("covered_golden_indices") or [])
     tally = {r: {} for r in runs}
+    dates = {r: run_date(r) for r in runs}
     for key, idx, text, conf in flaws():
         assert key not in sealed, key
         g = json.load(open(f"{B}/golden/{key}.json"))["findings"]
@@ -90,11 +119,12 @@ def main(runs):
             cells.append(cell)
             tally[run][cell] = tally[run].get(cell, 0) + 1
         print(f"{key.split('_', 1)[1][:34]:34} {','.join(map(str, idx)):12} " + " ".join(f"{c:6}" for c in cells)
-              + f"  {text[:70]}")
+              + f" {first_missed(cells, runs, dates):20}  {text[:70]}")
         for n in dict.fromkeys(notes):
             print(f"{'':48}{n}")
     print("\nflaws per class: " + "; ".join(f"{r} " + ", ".join(f"{k} {v}" for k, v in sorted(t.items()))
                                             for r, t in tally.items()))
+    print("run dates: " + "; ".join(f"{r} {dates[r]}" for r in runs))
 
 
 if __name__ == "__main__":
