@@ -30,6 +30,6 @@ U23	dropped	f805f9f0@11-25T07:46Z	dropped low: Push sources of the form `:/<text
 U24	file	57a81fb1,ea31dcbc,26d6822a,c7e4f81b,4dee33d4,f805f9f0@11-25	-	GitPython keyword search (see header): no finding names this defect
 U25	file	57a81fb1,ea31dcbc,26d6822a,c7e4f81b,4dee33d4,f805f9f0@11-25	-	GitPython keyword search (see header): no finding names this defect
 U26	dropped	c7e4f81b@11-25T03:23Z	dropped low: Revisions written with a full ref prefix (`refs/heads/main~1`, `refs/tags/v1^{}`) are still treated as refs	self-declared pre-existing; verifier: holds by reading, not caused by this change
-U27	raised	57a81fb1@11-25T02:30Z	kept low: `local_hash` re-resolves the revision after the push, so it can name the wrong object	again 4dee33d4 kept low ('Fallback still resolves revision sources after the push')
+U27	raised	57a81fb1@11-25T02:30Z	kept low: `local_hash` re-resolves the revision after the push, so it can name the wrong object	again kept low at 26d6822a and c7e4f81b, the opened head ('Fallback still resolves revision sources after the push'); dropped at 4dee33d4
 U28	none	57a81fb1,ea31dcbc,26d6822a,c7e4f81b,4dee33d4,f805f9f0@11-25	-	the fix (b4658427) is in git/_backend.py, which none of these reviews has a finding in
 U29	near	26d6822a@11-25T03:13Z	kept important, then dropped x3: Pre-push rev_parse runs a git command before push, which likely breaks the command-guard push tests under cli	same pre-push lookup, another consequence

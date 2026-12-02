@@ -3508,3 +3508,34 @@ neither Write nor `mkdir`/`cat >`. `tool_trace` records attempts, and the checko
 scratch files. So U12 is the one miss where the call looked hard and was then stopped from executing. Execution was off for all 5 calls
 (`TOOLS_READ`, as registered), so this read can't say whether running the test would
 have reached it (self-review review143).
+
+### 2026-12-02 · upstream miss list: the 6 "raised but shipped" rows, sorted by what happened to the finding ($0)
+
+The crucible 09:00 ET check-in commitment (the gate side of "raised is not acted on"). Sources, per row: the review
+store's `answers.json` beside each `review.json` (`~/.crucible/reviews/<repo>/<sha>/`), the lane's
+`work/**/*.answers*.md` files, the review logs, and the prep sheet (PREP.md). Store times are naive local (ET). The
+three bins in the commitment didn't fit: U07 needed a fourth. The bin is the outcome for the finding the row was
+scored on.
+
+| row | finding (sha) | what happened | bin |
+|---|---|---|---|
+| U11 colyseus/schema#250 | CR-3cecfabf medium (99b78f83), CR-830be41f medium (3763f0a8) | `answers.json` `deferred` on both, with bytes measured (sort();sort() 14 → 91 B) and the PR body changed to state the cost; same rule as master's `reverse()`; a fast path offered as a follow-up | answered, deferred |
+| U27 GitPython#2364 | CR-e7964c49 low (57a81fb1); residual CR-31fe0ece low (26d6822a, c7e4f81b) | the first was fixed (hash from git's old..new summary, ea31dcbc). The residual was `deferred` in `answers.json` at the opened head: resolving before the push broke 6 `test_command_guards` tests that pin push() to one git call, so it was documented in the docstring and PR text | answered, deferred |
+| U08 lutris#7004 | CR-190b8b8f medium (27934942) | its subcase (explicit GE-Proton (Latest)) was fixed by an exemption at c0ec9261. The wider no-fallback behaviour, which the maintainer objected to, was the PR's stated intent and was disclosed as a behaviour change. An earlier finding on it (9a121d5e) was dropped as the fix's intent | answered, judged intended |
+| U07 lutris#7009 | CR-36f5e0e0 low (b6ff8db5) | acted on: the fix was narrowed to replace the delegate only when `launch_config_name` is falsy (bbf1da20, shift 2026-11-08 20:00). That falsy test is the condition the maintainer then flagged. **The row's `raised` credit is weak.** The finding predates the flawed condition, which was written in answer to it | acted on, the fix kept the flaw |
+| U14 GitPython#2362 | CR-ac8509d7 low (62f29f42) | no answer anywhere. Carried into 365930db's incremental review and dropped there: the re-check refuted the *cited line* ("base.py:1102 is the resolution itself") and never read the other sites the claim named (RootModule.update, Submodule.branch). The maintainer's fix is at those sites | no trace of an answer (lost to a re-check) |
+| U19 GitPython#2365 | CR-29a6fe27 medium (8e1c8e4d) | no answer in `answers.json` or the answers files. The next review (8f1b6bee) was a full review, not an incremental one, so nothing was carried, and its first pass did not raise it again. Only the prep sheet at the opened head (3e0fe160) carried it, as an expected reviewer question with a model-written scope argument ("a separate behaviour change") | no trace of an answer (not carried) |
+
+**Count:** answered and deferred 2 (U11, U27), answered and judged intended 1 (U08), acted on with the flaw kept 1
+(U07), no trace of an answer 2 (U14, U19). In 4 of 6 the lane (an agent, not johnr) weighed the finding and the
+maintainer then decided otherwise. Those are judgement calls between review and merge, not reviewer misses.
+
+**Gate-side mechanism (2 rows, both GitPython, so no lever).** Both no-answer rows show a kept finding *vanishing
+between two reviews of the same branch* without an answer: once refuted by a re-check that tested only the cited
+line, once because a full re-review does not carry earlier unanswered findings. A "kept findings stay open until
+answered across the branch's reviews" rule would have kept both on the report. That is 2 rows from 1 repo, below the
+≥ 3-row bar this list uses, so it is noted, not built.
+
+**Data fix.** `flaws_upstream_scored.tsv` U27's note said "again 4dee33d4 kept low". The store has CR-31fe0ece kept at
+26d6822a and c7e4f81b (the opened head) and dropped at 4dee33d4. The note is corrected; the `raised` score itself is
+unchanged.
