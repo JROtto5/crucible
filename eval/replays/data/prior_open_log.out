@@ -3,4 +3,5 @@ JROtto5__crucible	main	704fbb391c	incremental	prior=-	reopen=-	stored=null
 JROtto5__crucible	main	d5bf7ec2bb	incremental	prior=-	reopen=-	stored=null
 JROtto5__crucible	main	c250fda2b9	full	prior=d5bf7ec2bb	reopen=0	stored=null
 JROtto5__crucible	main	846086cc35	incremental	prior=-	reopen=-	stored=null
-done reviews since 2026-12-02T13:25: 5; full 2, incremental 3; reopened (replayed) 0; full rounds with a prior but no clone to replay (not counted) 0
+JROtto5__crucible	main	aae40859f8	incremental	prior=-	reopen=-	stored=null
+done reviews since 2026-12-02T13:25: 6; full 2, incremental 4; reopened (replayed) 0; full rounds not replayed (not counted) 0
