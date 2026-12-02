@@ -3613,6 +3613,10 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   window's new line. The rebased-branch case is tested end to end. The duplicate risk above is handled by the
   existing rule (a fresh finding `similar()` to a re-verified one is dropped, the earlier one wins). Cost: one
   verifier call each, store median $0.024 per verified finding, so ~$0.02-0.05 on a typical full re-review.
-- **What would show it was wrong:** reopened findings that the verifier keeps and the author then answers
-  "refuted" or "wontfix" far more often than fresh ones. Check in a week with `crucible stats` once `prior_open`
-  rows exist.
+- **Shipped rule vs this split:** `find_window` also needs the window to appear exactly once and to hold ≥ 2
+  non-blank lines; `classify` (the rule as registered) doesn't. Re-run under the shipped rule: 27 of 80 (one
+  own-repo row drops), upstream unchanged at 17 of 46 in 5 projects. Both bars still hold (self-review review148).
+- **What would show it was wrong:** reopened findings that the verifier keeps and the author then answers `refuted`
+  far more often than fresh ones (dispositions are fixed / deferred / refuted). `crucible stats` has no such split:
+  it needs a short join of review.json findings with `prior_open` against their answers.json disposition. Not
+  written yet; due once a week of full rounds has `prior_open` rows.

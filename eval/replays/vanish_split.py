@@ -150,8 +150,9 @@ def report(rows, verbose=False):
     print(f"  upstream projects with an untouched vanish: {len(projs)}: {', '.join(projs)}")
     if verbose:
         for r in rows:
+            path = (r["file"] or "").replace(os.path.expanduser("~"), "~")   # a draft label can be an absolute path
             print("   ", r["proj"], r["a"], r["b"], r["why"], r["code"], "ABS" if r["absence"] else "-", r["sev"],
-                  f"{r['file']}:{r['line']}", (r["title"] or "")[:90])
+                  f"{path}:{r['line']}", (r["title"] or "")[:90])
 
 
 if __name__ == "__main__":
