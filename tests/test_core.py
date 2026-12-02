@@ -11788,6 +11788,60 @@ class TestSiteCheck(unittest.TestCase):
         self.assertIn("not raised", so.getvalue())
 
 
+class TestTestgapProbe(unittest.TestCase):
+    """eval/replays/testgap_probe.py (stage B of the test-gap probe, pre-registered in eval/NOTES 2026-12-02): the
+    fixed prompt, picking the gate-A finding from any pool, the draft title, the ledger cap, score. No model call."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_testgap", os.path.join(d, "testgap_probe.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_prompt_pick_and_input(self):
+        m = self._mod()
+        self.assertEqual(len(m.GATE), 5)
+        for word in ("rustnet", "colyseus", "gitpython", "designer", "golden", "stun"):
+            self.assertNotIn(word, m.PROMPT.lower())
+        rv = {"findings": [{"title": "Other"}], "dropped": [{"title": "Skill is not registered in SkillGroupRegistry "
+                                                                      "and has no tests", "file": "S.md", "line": 1,
+                                                             "problem": "P"}]}
+        pool, f = m.pick(rv, m.GATE[1][4])
+        self.assertEqual(pool, "dropped")
+        self.assertEqual(m.pick(rv, r"^nothing"), (None, None))
+        text = m.build_input(f, "T", None, "DIFF")
+        self.assertTrue(text.startswith(m.PROMPT) and text.endswith("DIFF"))
+        self.assertIn("The flagged path: S.md:1\nReviewer's finding: Skill is not registered", text)
+        self.assertEqual(m.draft_title_body("x\n**Title:** fix(a): b\n\nbody")[0], "fix(a): b")
+        self.assertEqual(m.draft_title_body("# Heading\nbody")[0], "Heading")
+        self.assertEqual(m.draft_title_body("## Summary\nbody")[0], "")
+
+    def test_ask_stops_at_the_cap_and_score(self):
+        import contextlib, io
+        m = self._mod()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        out = os.path.join(d, "out.json")
+        with open(out, "w") as fh:
+            json.dump({"model": "x", "effort": "high", "spent_usd": m.TOTAL - m.PER_CALL + 0.01, "rows": {}}, fh)
+        with unittest.mock.patch.object(m, "OUT", out), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                m.ask(d, d)                               # refused before any input is read or call made
+        self.assertIn("cap", str(cm.exception))
+        fin = {"file": "a", "line": 1, "title": "t"}
+        data = {"spent_usd": 2.5, "rows": {
+            "U01": {"error": None, "cost_usd": 0.5, "finding": fin, "finding_pool": "findings", "claims": [
+                {"file": "a", "line": 2, "title": "capped prefix accepted", "body": "b"}]},
+            "U12": {"error": "timed out", "cost_usd": 1.0}, "U16": {"error": None, "cost_usd": 1.0, "finding": fin,
+                                                                   "finding_pool": "nits", "claims": []}}}
+        with contextlib.redirect_stdout(io.StringIO()) as so:
+            mean = m.score(data)
+        self.assertAlmostEqual(mean, 2.5 / 3)             # 3 calls made (the failed one counts), 2 rows absent
+        self.assertIn("capped prefix accepted", so.getvalue())
+        self.assertEqual(so.getvalue().count(": absent: not raised"), 2)
+        self.assertIn("ERROR timed out: not raised", so.getvalue())
+
+
 class TestReviewWork(unittest.TestCase):
     """eval/replays/review_work.py looks(): the reads/greps columns from a review's tool_trace. The first entry is the
     one recorded in the pest 1877ca5b review (2026-12-01): a sed read, a grep and a cat of the same call, then git log,
