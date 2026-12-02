@@ -12393,7 +12393,7 @@ class TestPriorOpen(unittest.TestCase):
 
 class TestPriorOpenLog(unittest.TestCase):
     """eval/replays/prior_open_log.py: a replay of CRUCIBLE_PRIOR_OPEN's pick must use the history as at run time."""
-    def test_runtime_prior_skips_later_and_unfinished(self):
+    def _mod(self):
         import importlib.util
         d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
         sys.path.insert(0, d)
@@ -12402,6 +12402,10 @@ class TestPriorOpenLog(unittest.TestCase):
             m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
         finally:
             sys.path.remove(d)
+        return m
+
+    def test_runtime_prior_skips_later_and_unfinished(self):
+        m = self._mod()
         recs = {"a": {"status": "done", "finished": "2026-12-02T10:00"},
                 "b": {"status": "failed", "finished": "2026-12-02T11:00"},
                 "c": {"status": "done", "started": "2026-12-02T12:00"},
@@ -12414,6 +12418,38 @@ class TestPriorOpenLog(unittest.TestCase):
         self.assertIsNone(m.runtime_prior(hist, "a", "2026-12-02T09:00", recs))
         # a prior listed earlier but finished after this round started was not there yet
         self.assertIsNone(m.runtime_prior(["a", "c"], "c", "2026-12-02T09:30", recs))
+
+    def test_rows_replays_and_counts_unreplayed_apart(self):
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as h:
+            repo = os.path.join(h, "repo")
+            os.makedirs(repo)
+            g = lambda *a: subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                          check=True, capture_output=True, text=True).stdout.strip()
+            g("init", "-q")
+            code = "".join(f"line{i}\n" for i in range(20))
+            open(os.path.join(repo, "f.py"), "w").write(code)
+            g("add", "f.py"); g("commit", "-qm", "a"); a = g("rev-parse", "HEAD")
+            open(os.path.join(repo, "f.py"), "w").write("new\n" + code)
+            g("commit", "-qam", "b"); b = g("rev-parse", "HEAD")
+            gone = "f" * 40
+            fnd = {"id": "1", "source": "review", "title": "wrong value", "file": "f.py", "line": 10}
+            recs = {a: {"status": "done", "started": "2026-12-02T10:00", "finished": "2026-12-02T10:05",
+                        "findings": [fnd]},
+                    b: {"status": "done", "started": "2026-12-02T11:00", "finished": "2026-12-02T11:05"},
+                    gone: {"status": "done", "started": "2026-12-02T09:00", "finished": "2026-12-02T09:05"}}
+            for p, hist in (("p", [a, b]), ("q", [gone, b]), ("r", [a, b])):
+                os.makedirs(os.path.join(h, "projects", p))
+                U.write_json(os.path.join(h, "projects", p, "branches.json"), {"x": hist})
+                for sha in hist:
+                    os.makedirs(os.path.join(h, "reviews", p, sha))
+                    U.write_json(os.path.join(h, "reviews", p, sha, "review.json"), recs[sha])
+            got = {r[0]: r for r in m.rows("2026-12-02T10:30", h, {"p": repo, "q": repo})}
+            self.assertEqual((got["p"][4], got["p"][5]), (a, 1))         # window moved one line, reopened
+            self.assertEqual((got["q"][5], got["q"][6]), (None, "prior not in clone"))
+            self.assertEqual((got["r"][5], got["r"][6]), (None, "no clone"))
+            self.assertIn("reopened (replayed) 1; full rounds not replayed (not counted) 2",
+                          m.summary(list(got.values()), "x"))
 
 
 class TestVanishSplit(unittest.TestCase):

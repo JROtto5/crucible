@@ -3640,3 +3640,6 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   that had not finished when the round started (not done then), and marks a prior whose commit is gone, which is
   what prior_open saw at run time (review152). The committed output is regenerated with each commit, so it also
   lists the later self-review rounds (all incremental so far); the full-round count above is unchanged by them.
+  A full round whose project has no clone, or whose prior commit is missing from the clone (an unpushed amend was
+  in the review's checkout but is in no clone), is printed as *not replayed* and counted apart, never as 0
+  (review153). Both full rounds here were replayed. `stored=null` agrees with a replayed 0 but can't confirm it.
