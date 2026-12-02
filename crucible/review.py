@@ -1494,6 +1494,15 @@ def dedupe(findings):
     return out
 
 
+def rescore(f, severity):
+    """Give a finding a fresh verdict's severity: an earlier round's caps are cleared first (they described the old
+    verdict), then the honesty cap is re-applied from the finding's own flags."""
+    f.pop("capped_from", None)
+    f.pop("non_blocking", None)
+    f["severity"] = severity
+    return apply_honesty(f)
+
+
 def apply_honesty(f):
     if not f.get("caused_by_this_change", True) or not f.get("reachable_in_real_use", True):
         if f["severity"] in BLOCKING or f["severity"] == "medium":
@@ -2982,8 +2991,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                             vb["disputed"] += 1
                         else:
                             vb["verified"] += 1
-                        f["severity"] = v["severity"]
-                        kept.append(apply_honesty(f))
+                        kept.append(rescore(f, v["severity"]))
                     else:
                         f["verification"]["status"] = "dropped"
                         drops.append((f, v))
@@ -3028,8 +3036,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                     elif v["keep"]:
                         f["verification"] = {"status": "verified", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": v.get("confidence"), "tiers": trail}
-                        f["severity"] = v["severity"]
-                        kept.append(apply_honesty(f))
+                        kept.append(rescore(f, v["severity"]))
                     elif v.get("confidence") == "low":
                         # the last tier's unsure "no" is a doubt, as the batch arm treats an uncited one (DRG-310: a
                         # real off-by-one in prose about another repo's code was dropped on "I could not check")
@@ -3037,11 +3044,11 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                         f["verification"] = {"status": "disputed", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": "low", "unsure": True,
                                              "tiers": trail}
-                        f["severity"] = v["severity"]
+                        rescore(f, v["severity"])
                         if f["severity"] in BLOCKING:
                             f["capped_from"], f["severity"] = f["severity"], "medium"
                             f["non_blocking"] = "the verifier doubted it but could not disprove it"
-                        kept.append(apply_honesty(f))
+                        kept.append(f)
                     else:
                         f["verification"] = {"status": "dropped", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": v.get("confidence"), "tiers": trail}

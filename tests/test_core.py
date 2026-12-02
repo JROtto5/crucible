@@ -3615,8 +3615,17 @@ class TestRunReviewUnsureNo(unittest.TestCase):
             self.assertEqual(by["src/a.js"]["verification"]["evidence"], "no at low")
             self.assertEqual(by["src/d.js"]["capped_from"], "important")     # a doubt never blocks the verdict
             self.assertEqual(V.verdict(r, {})[1], [])                       # nothing blocking
+            self.assertIn("- capped to medium: the verifier doubted it", V.report(r, {}))
             self.assertEqual(sorted(f["file"] for f in r["dropped"]), ["src/b.js", "src/c.js"])
             self.assertEqual(V.lens_findings(r, repo)["findings"], [])        # kept out of lens.json, as disputed nits are
+
+    def test_rescore_clears_an_earlier_rounds_cap(self):
+        # round 1 doubted it and capped it; round 2's verifier keeps it at important: no stale cap line
+        f = {"severity": "medium", "capped_from": "important", "non_blocking": "the verifier doubted it"}
+        self.assertEqual(V.rescore(f, "important"), {"severity": "important"})
+        # the honesty cap still comes back from the finding's own flags, and keeps the proposed severity
+        g = V.rescore({"severity": "medium", "caused_by_this_change": False}, "important")
+        self.assertEqual((g["severity"], g["capped_from"], g["non_blocking"]), ("low", "important", "not caused by this change"))
 
 
 class TestRunReviewAbsenceAnchor(unittest.TestCase):
