@@ -34,6 +34,14 @@ crucible (important, verified by running it): the first test removed every `<a .
 
 Outcome: the merged fr.po closes those links with `</a>`, and the test strips only well-formed links (one quote style, a closing `</a>`), so a broken one fails. The same round also flagged the msgmerge refresh bundled with the fix (medium). That was refuted, because the refresh was what the maintainer asked for. That round cost $19.45 for a 17k-line diff, which is why crucible now reads big catalog changes as an entry digest.
 
+## Lutris #7046: a fix that retried where its commit said it failed
+
+[lutris/lutris#7046](https://github.com/lutris/lutris/pull/7046) stops Lutris from saving an error page as the umu runtime archive. GitHub's CDN had answered with `618 jwt:expired` and an HTML body, and `raise_for_status()` only raises for 400–599, so the download looked fine.
+
+crucible (low, verified by reading the code and running a test): the new `HTTPError` carries status 618, and `_is_retryable_http_error` returns `status >= 500 or ...`, so a 618 is retried three times with a 2 s pause. The commit said the download fails. The retry was probably the right behaviour, but it came from an undocumented branch (the docstring said "5xx") and no test covered it.
+
+Outcome: the retry was kept on purpose. The merged commit message says a 618 "is retried like a server error, and the download fails if every attempt gets it", the docstring names "non-standard codes above that, like GitHub's 618", and `test_retry_on_non_standard_status` sits next to `test_retry_on_500` in `tests/util/_test_stall_detection.py`.
+
 ## three-mesh-bvh #959: a miss, and the check it produced
 
 [gkjohnson/three-mesh-bvh#959](https://github.com/gkjohnson/three-mesh-bvh/pull/959) was GREEN locally and then failed CI. The project's workflow tests three.js 0.159.0, 0.168.0 and latest; the local run only had 0.185.0 installed, and the new test called `getComponent`, which 0.159's `InterleavedBufferAttribute` doesn't have (36 failing cases).
