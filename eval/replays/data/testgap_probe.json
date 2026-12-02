@@ -1,0 +1,432 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "rows": {
+  "dotnet/android #0": {
+   "repo": "dotnet/android",
+   "head": "ac02d09a29b6492b0e1a01b48f5fcb3efa561a6c",
+   "finding_pool": "findings",
+   "finding": {
+    "file": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+    "line": 75,
+    "severity": "medium",
+    "title": "No tests for the new pre-trim task or its incremental/item-swap behaviour"
+   },
+   "cost_usd": 0.5635,
+   "error": null,
+   "tool_calls": 8,
+   "tool_trace": [
+    {
+     "kind": "testgap",
+     "model": "claude-opus-5-5",
+     "n_calls": 8,
+     "calls": [
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+       "lines": "60+35"
+      },
+      {
+       "tool": "Grep",
+       "arg": "ProcessAssemblyDesigner|LoadDesigner|designerAssembly|IsFrameworkAssembly|XA8000|LogCodedError|Initialize",
+       "path": "src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs",
+       "lines": "25+190"
+      },
+      {
+       "tool": "Grep",
+       "arg": "DesignerAssemblyName|protected .*Resolve|LogError|LinkContext Context|Initialize",
+       "path": "src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/LinkDesignerBase.cs"
+      },
+      {
+       "tool": "Grep",
+       "arg": "Resource.Designer.targets|TypeMap.LlvmIr.targets|NativeAOT.targets",
+       "path": "src/Xamarin.Android.Build.Tasks"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/LinkDesignerBase.cs",
+       "lines": "28+12"
+      },
+      {
+       "tool": "Grep",
+       "arg": "_ComputeAssembliesToPostprocessOnPublish|_AndroidComputeIlcCompileInputs|PrepareForILLink|_PreTrimming",
+       "path": "src/Xamarin.Android.Build.Tasks"
+      },
+      {
+       "tool": "Grep",
+       "arg": "public static bool IsFrameworkAssembly \\(ITaskItem",
+       "path": "src/Xamarin.Android.Build.Tasks/Utilities/MonoAndroidHelper.cs"
+      }
+     ],
+     "label": "dotnet/android #0"
+    }
+   ],
+   "path_correct": false,
+   "claims": [
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Microsoft.Android.Sdk/targets/Microsoft.Android.Sdk.TypeMap.LlvmIr.targets",
+     "line": 276,
+     "title": "Stale prelink copy of an old library version replaces the current one when the new version no longer needs rewriting",
+     "body": "When `ProcessAssemblyDesigner` returns false at PreTrimmingFixLegacyDesigner.cs:75, nothing is written. It returns false when there is no legacy designer (FixLegacyResourceDesignerStep.cs:71-73), when the designer was already processed (78-80), or when the designer assembly can't be resolved (87-89). In that case the task also doesn't delete an existing `$(IntermediateOutputPath)prelink/<name>.dll` from an earlier build. But `_PreTrimmingFixLegacyDesignerUpdateItems` doesn't use the task's `ModifiedAssemblies` output. It swaps any `.dll` in ResolvedFileToPublish whose filename has a file in `prelink/` (`Exists('$(IntermediateOutputPath)prelink/%(Filename)%(Extension)')`), and on later no-op builds it swaps those files back in.\n\nExample: build 1 references library `Foo` v1, which has a legacy `Resource` designer, so the task writes a rewritten `prelink/Foo.dll`. The user then moves to `Foo` v2, built with `AndroidUseDesignerAssembly=true`, so it has no legacy designer to rewrite. Because the input changed, `_PreTrimmingFixLegacyDesigner` runs again and `ProcessAssemblyDesigner(Foo v2)` returns false, so nothing is written. The old `prelink/Foo.dll` (the rewritten v1) is still on disk. The swap then removes the v2 ResolvedFileToPublish item and adds `prelink/Foo.dll`, so ILLink trims and the app ships the old v1 code. Other libraries and the app compiled against v2 then hit MissingMethodException or TypeLoadException at runtime, or simply run old behaviour. The same thing happens if a library's designer assembly can't be resolved on a later build.\n\nThe Exists-based swap also leaves a smaller gap. If someone deletes the `prelink/` folder but the `_PreTrimmingFixLegacyDesigner.stamp` file remains, the target counts as up to date and nothing is swapped. The un-rewritten libraries then reach ILLink still loading their own legacy `Resource` fields. Nothing updates those fields in designer-assembly mode, so they keep placeholder resource IDs. The core path is otherwise correct: `_AddResourceDesignerToPublishFiles` is imported earlier (Xamarin.Android.Common.targets:386 vs 2880), so the designer DLL is in `_PreTrimmingAssembly`. Its folder is therefore in the resolver's search paths, and `LoadDesigner` finds it."
+    },
+    {
+     "file": "src/Xamarin.Android.Build.Tasks/Tasks/PreTrimmingFixLegacyDesigner.cs",
+     "line": 75,
+     "title": "Normal case of the flagged call works as intended",
+     "body": "For a non-main, non-framework library with a legacy designer, `ProcessAssemblyDesigner` rewrites every `ldsfld` on its designer fields into a call to the matching `__Microsoft.Android.Resource.Designer` property getter. It then empties the library's designer class and points it at the designer assembly's `Resource` type. The task writes the result to `prelink/` with symbols when the input has them, and leaves the NuGet-cache original untouched.\n\nThe edge inputs are handled:\n- No designer, already processed, or designer not resolvable: returns false, nothing is written.\n- The designer DLL itself has no legacy designer attribute: returns false and is skipped.\n- A missing resource key: logs XA8000, and the task returns false through `Log.HasLoggedErrors`.\n- No assemblies to process: the target is skipped.\n\nThe only defect in this path is the stale-file case above, where a false result leaves an old rewritten copy that the swap still picks up."
+    }
+   ]
+  },
+  "ia-dev-environment #28": {
+   "repo": "edercnj/ia-dev-environment",
+   "head": "76a992582e9e73897987a43bd520bb581f0e7ce7",
+   "finding_pool": "dropped",
+   "finding": {
+    "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+    "line": 1,
+    "severity": "important",
+    "title": "Skill is not registered in SkillGroupRegistry and has no tests, so the claimed test run says nothing about it"
+   },
+   "cost_usd": 0.6937,
+   "error": null,
+   "tool_calls": 16,
+   "tool_trace": [
+    {
+     "kind": "testgap",
+     "model": "claude-opus-5-5",
+     "n_calls": 16,
+     "calls": [
+      {
+       "tool": "Grep",
+       "arg": "x-story-map|x-story-plan",
+       "path": "java/src/main/java"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/java/dev/iadev/application/assembler/SkillGroupRegistry.java"
+      },
+      {
+       "tool": "Grep",
+       "arg": "SKILL_GROUPS|SkillGroupRegistry\\.|skills/core|\"core\"",
+       "path": "java/src/main/java"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/java/dev/iadev/application/assembler/SkillsAssembler.java"
+      },
+      {
+       "tool": "Grep",
+       "arg": "replacePlaceholdersInDir|replacePlaceholders\\(",
+       "path": "java/src/main/java"
+      },
+      {
+       "tool": "Grep",
+       "arg": "PLACEHOLDER_PATTERN =|\"project_name\"|\"language\"",
+       "path": "java/src/main/java"
+      },
+      {
+       "tool": "Grep",
+       "arg": "ctx\\.put\\(\"language|Pattern.compile\\(",
+       "path": "java/src/main/java/dev/iadev"
+      },
+      {
+       "tool": "Grep",
+       "arg": "\\{\\{LANGUAGE\\}\\}",
+       "path": "java/src/main/resources/targets/claude/skills/core"
+      },
+      {
+       "tool": "Grep",
+       "arg": "ctx\\.put\\(\"",
+       "path": "java/src/main/java/dev/iadev/config/ContextBuilder.java"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd java/src/main/resources/targets/claude/skills/core/x-story-plan && grep -ohP '(?<!\\{)\\{(\\w+)\\}(?!\\})' -r . | sort | uniq -c"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/main/java/dev/iadev/config/ContextBuilder.java",
+       "lines": "68+102"
+      },
+      {
+       "tool": "Grep",
+       "arg": "extra|missing|walk\\(",
+       "path": "java/src/test/java"
+      },
+      {
+       "tool": "Read",
+       "arg": "java/src/test/java/dev/iadev/golden/GoldenFileTest.java",
+       "lines": "140+75"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd java/src/test && ls resources/golden | head -3; ls resources/golden | wc -l; find resources/golden -path '*x-story-plan*' | head; grep -n \"GOLDEN_ROOT\\|validateCompleteness(\\|Disabled\\|profiles()\" "
+      },
+      {
+       "tool": "Bash",
+       "arg": "find resources/golden/java-spring -path '*skills/x-story-map*'; sed -n 50,130p java/dev/iadev/golden/GoldenFileTest.java"
+      },
+      {
+       "tool": "Bash",
+       "arg": "cd java && (ls mvnw pom.xml 2>/dev/null; timeout 280 mvn -o -q test -Dtest='GoldenFileTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true 2>&1 | grep -E \"x-story-plan|Tests run|File count"
+      }
+     ],
+     "label": "ia-dev-environment #28"
+    }
+   ],
+   "path_correct": false,
+   "claims": [
+    {
+     "file": "java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md",
+     "line": 1,
+     "title": "Every GoldenFileTest profile now fails on the new skill's files",
+     "body": "The reviewer is wrong about how this skill gets generated. `SkillGroupRegistry` only feeds `GithubSkillsAssembler`, the `.github` target. The Claude target uses `SkillsAssembler.selectCoreSkills()` (SkillsAssembler.java:87-112), which lists every directory under `targets/claude/skills/core` and does not consult a registry. So this skill IS emitted: `copyCoreSkill` copies the whole directory to `.claude/skills/x-story-plan/` (SKILL.md, README.md and references/planning-guide.md) for every profile.\n\nThe template content itself is fine. `TemplateEngine.PLACEHOLDER_PATTERN` (`(?<!\\{)\\{(\\w+)\\}(?!\\})`) only matches single-brace tokens. None of the single-brace tokens in the skill ({date}, {count}, {type}, {status}, {STORY_CONTENT}, \u2026) match a `ContextBuilder` key, and unknown keys are left unchanged. `{{PROJECT_NAME}}` and `{{LANGUAGE}}` use double braces and are not touched, the same as existing core skills such as x-test-plan.\n\nThe defect is that these generated files have no golden counterparts. `find src/test/resources/golden -path '*x-story-plan*'` returns nothing, while x-story-map, for comparison, has goldens under `.claude/skills/`. `GoldenFileTest.profile_whenCalled_matchesGoldenFiles` runs the full `AssemblerPipeline` and then calls `validateCompleteness` (GoldenFileTest.java:173-189), which fails when any generated file is missing from the goldens.\n\nInput: any of the 17 bundled profiles (e.g. java-spring). Result: the test fails with `File count mismatch ... Extra files (generated, not in golden): .claude/skills/x-story-plan/README.md, .claude/skills/x-story-plan/SKILL.md, .claude/skills/x-story-plan/references/planning-guide.md`. This contradicts the PR's claim that all 5521 tests pass; that run must predate adding the directory or have excluded this test. Postponing the golden update to story-0028-0007 leaves main red until then. I could not run the test here (the command was blocked), so this conclusion comes from reading the code."
+    }
+   ]
+  },
+  "U01": {
+   "repo": "domcyrus/rustnet",
+   "head": "08086dfba969532abcaa1a97a2c95d9fe55426d6",
+   "finding_pool": "findings",
+   "finding": {
+    "file": "crates/rustnet-core/src/network/dpi/stun.rs",
+    "line": 122,
+    "severity": "low",
+    "title": "`attr_length > MAX_SOFTWARE_LEN` guard has no test"
+   },
+   "cost_usd": 0.1463,
+   "error": null,
+   "tool_calls": 1,
+   "tool_trace": [
+    {
+     "kind": "testgap",
+     "model": "claude-opus-5-5",
+     "n_calls": 1,
+     "calls": [
+      {
+       "tool": "Read",
+       "arg": "crates/rustnet-core/src/network/dpi/stun.rs",
+       "lines": "1+150"
+      }
+     ],
+     "label": "U01"
+    }
+   ],
+   "path_correct": true,
+   "claims": []
+  },
+  "U12": {
+   "repo": "colyseus/schema",
+   "head": "a66bea42a59598592f404b483dcff6380b3cb158",
+   "finding_pool": "findings",
+   "finding": {
+    "file": "test/ArraySchema.test.ts",
+    "line": 3222,
+    "severity": "low",
+    "title": "No StateView/@view coverage for the new sort fallback and restate paths"
+   },
+   "cost_usd": 0.7712,
+   "error": null,
+   "tool_calls": 18,
+   "tool_trace": [
+    {
+     "kind": "testgap",
+     "model": "claude-opus-5-5",
+     "n_calls": 18,
+     "calls": [
+      {
+       "tool": "Bash",
+       "arg": "grep -n \"clear(\\|\\$onEncodeEnd\\|discard\\|isFiltered\\|filteredChanges\\|\\$reindexChildren\\|_parentIndex\" src/types/custom/ArraySchema.ts | head -60; grep -rn \"view op and array reindex\" test | head"
+      },
+      {
+       "tool": "Grep",
+       "arg": "clear\\(|\\$onEncodeEnd|discard|isFiltered|\\$reindexChildren|_parentIndex|sortedThisTick",
+       "path": "src/types/custom/ArraySchema.ts"
+      },
+      {
+       "tool": "Grep",
+       "arg": "view op and array reindex|sort\\(",
+       "path": "test/StateView.test.ts"
+      },
+      {
+       "tool": "Read",
+       "arg": "test/StateView.test.ts",
+       "lines": "5440+300"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/types/custom/ArraySchema.ts",
+       "lines": "450+170"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/types/custom/ArraySchema.ts",
+       "lines": "640+110"
+      },
+      {
+       "tool": "Grep",
+       "arg": "has\\(\\)|hasFilteredFields|ARRAY_SNAPSHOT|_parentIndex|parentIndex",
+       "path": "src/encoder/StateView.ts"
+      },
+      {
+       "tool": "Bash",
+       "arg": "grep -n \"^\\s*has(\\|^\\s*change(\\|^\\s*discard(\\|^\\s*operation(\\|filteredChanges\\|isFiltered\" src/encoder/ChangeTree.ts | head -50"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/encoder/ChangeTree.ts",
+       "lines": "570+15"
+      },
+      {
+       "tool": "Bash",
+       "arg": "grep -n '\"test\"\\|mocha' package.json; ls .mocharc* 2>/dev/null; sed -n 1,30p test/StateView.test.ts | grep import"
+      },
+      {
+       "tool": "Bash",
+       "arg": "mkdir -p test/zz_scratch && cat > test/zz_scratch/sortview.test.ts <<'EOF'\nimport * as assert from \"assert\";\nimport { Schema, type, view, ArraySchema } from \"../../src\";\nimport { createClientWithView,"
+      },
+      {
+       "tool": "Write",
+       "arg": "{\"content\": \"import * as assert from \\\"assert\\\";\\nimport { Schema, type, view, ArraySchema } from \\\"../../src\\\";\\nimport { createClientWithView, encodeMultiple, getEncoder, encodeAllForView } from \\\"."
+      },
+      {
+       "tool": "Grep",
+       "arg": "\\$changeAt\\(|\\$deleteAt\\(|^    push\\(|^    unshift\\(",
+       "path": "src/types/custom/ArraySchema.ts"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/types/custom/ArraySchema.ts",
+       "lines": "36+75"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/encoder/StateView.ts",
+       "lines": "578+75"
+      },
+      {
+       "tool": "Grep",
+       "arg": "typeof (index|key|k) (===|!==) \"number\"|instanceof ChangeTree|OPERATION.DELETE\\)",
+       "path": "src/encoder"
+      },
+      {
+       "tool": "Grep",
+       "arg": "^\\s*remove\\(changeTree|^\\s*add\\(changeTree|refCount === 0|visible",
+       "path": "src/encoder/Root.ts"
+      },
+      {
+       "tool": "Read",
+       "arg": "src/encoder/Root.ts",
+       "lines": "174+70"
+      }
+     ],
+     "label": "U12"
+    }
+   ],
+   "path_correct": true,
+   "claims": []
+  },
+  "U16": {
+   "repo": "gitpython-developers/GitPython",
+   "head": "b557ac22281293131a2960fa93b1edbeb18f4406",
+   "finding_pool": "findings",
+   "finding": {
+    "file": "git/objects/submodule/base.py",
+    "line": 1102,
+    "severity": "low",
+    "title": "Detached-superproject fallback is not tested"
+   },
+   "cost_usd": 0.5057,
+   "error": null,
+   "tool_calls": 10,
+   "tool_trace": [
+    {
+     "kind": "testgap",
+     "model": "claude-opus-5-5",
+     "n_calls": 10,
+     "calls": [
+      {
+       "tool": "Read",
+       "arg": "git/objects/submodule/base.py",
+       "lines": "1060+70"
+      },
+      {
+       "tool": "Grep",
+       "arg": "def branch_path|def branch_name|def to_full_path|def is_detached|def find_first_remote_branch|def mkhead|_to_relative_path|branch_path =|k_head_default|def _config_parser_constrained",
+       "path": "git"
+      },
+      {
+       "tool": "Grep",
+       "arg": "def is_detached|def _get_reference|def to_full_path|def name\\b|def find_first_remote_branch|def mkhead|def _get_ref_info\\b",
+       "path": "git"
+      },
+      {
+       "tool": "Grep",
+       "arg": "def __init__|_check_ref_name_valid|check_path|def branch_name|def branch_path",
+       "path": "git"
+      },
+      {
+       "tool": "Grep",
+       "arg": "def refs\\(|def __getitem__|def __getattr__",
+       "path": "git"
+      },
+      {
+       "tool": "Read",
+       "arg": "git/objects/submodule/base.py",
+       "lines": "1126+40"
+      },
+      {
+       "tool": "Bash",
+       "arg": "sed -n 1,30p tests/fixtures/submodule-cases.sh | head -30; grep -n \"_fixture\" test/test_submodule.py | head -3"
+      },
+      {
+       "tool": "Bash",
+       "arg": "D=$(mktemp -d) && (cd $D && bash tests/fixtures/submodule-cases.sh branch-dot x >/dev/null 2>&1; git -C clone checkout -q --detach) && cat > $D/../probe_$$.py <<EOF\nimport sys, logging, git\nlogging.ba"
+      },
+      {
+       "tool": "Write",
+       "arg": "{\"content\": \"import logging\\nimport shutil\\nimport sys\\n\\nimport git\\n\\nlogging.basicConfig(level=logging.WARNING)\\nd = sys.argv[1]\\nfor reread in (False, True):\\n    p = git.Repo(d + \\\"/clone\\\")\\n   "
+      },
+      {
+       "tool": "Bash",
+       "arg": "R=.; D=$(mktemp -d); cd $D && bash $R/tests/fixtures/submodule-cases.sh branch-dot x >/dev/null 2>&1; git -C clone checkout -q --detach; cd $R; for b in cli gix; do echo \"== $b\"; GIT_PYTHON_BACKEND=$b"
+      }
+     ],
+     "label": "U16"
+    }
+   ],
+   "path_correct": true,
+   "claims": [
+    {
+     "file": "git/refs/symbolic.py",
+     "line": 508,
+     "title": "Guard short-circuits exactly when .reference would raise",
+     "body": "is_detached returns `_get_ref_info(self.repo, self.path)[1] is None`, and _get_reference (line 377) raises TypeError under that same condition. Because `and` short-circuits, a detached superproject never evaluates `self.repo.head.reference`, so the TypeError regression the reviewer describes cannot happen in the current code. During recursive updates self.repo is the nested module repo, and it goes through the same check."
+    },
+    {
+     "file": "git/objects/submodule/util.py",
+     "line": 65,
+     "title": "Detached fallback fails into the caught exception, before any write",
+     "body": "When the superproject is detached, branch_path stays 'refs/heads/.'. Head(mrepo, 'refs/heads/.') builds without error because Reference.__init__ only checks the prefix, and its .name is '.'. find_first_remote_branch tries remote.refs['.']; IterableList.__getitem__ turns the miss into IndexError, the helper skips that remote and then raises InvalidGitRepositoryError. update() catches that and logs 'Failed to checkout tracking branch refs/heads/.'. mkhead is never reached, so no local branch is created."
+    },
+    {
+     "file": "git/objects/submodule/base.py",
+     "line": 1132,
+     "title": "Outcome is identical to the old code",
+     "body": "After the warning, the clone's HEAD is still on the remote default branch with tracking already set, so to_latest_revision resolves to that branch's tip. The old code called find_first_remote_branch(remotes, '.') and failed into the same except, so behaviour is unchanged apart from the full ref path in the log message. This matches the PR description and git's refusal in this case."
+    },
+    {
+     "file": "git/objects/submodule/base.py",
+     "line": 1100,
+     "title": "Both '.' spellings and other edge inputs are handled",
+     "body": "to_full_path normalises the bare '.' (re-read after set_parent_commit) and 'refs/heads/.' to the same value, so both spellings reach the comparison. With an unborn superproject branch HEAD is still symbolic, so .reference.path is refs/heads/<name>. Any branch value other than '.' fails the comparison and gets the same name and path that self.branch_name/self.branch_path produced before. No defect found in the flagged path."
+    }
+   ]
+  }
+ },
+ "spent_usd": 2.6804
+}

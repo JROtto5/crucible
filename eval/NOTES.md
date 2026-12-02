@@ -3470,3 +3470,35 @@ outcome. If the path is correct, say so."
 - **Outcomes.** B1 and B2 met → build `CRUCIBLE_TESTGAP_PROBE=1` (≤ 2 probes per review, after verification, its
   claims verified like any finding), with tests and self-review, then a TRAIN subset arm (reached PRs + the 3 clean
   ones) with bars registered first. B1 < 3 → written off in one line here. B2 alone fails → no knob, cost on record.
+
+### 2026-12-02 · test-gap probe, run: 1 of 5 flaws raised, bar B1 NOT met; $2.68, $0.54 per call, B2 met; written off
+
+**Gate A ($0, the registered rule):** TRAIN 2 (dotnet/android #0: kept `No tests for the new pre-trim task…` at l.75
+in r8train; ia-dev-environment #28: dropped `Skill is not registered in SkillGroupRegistry and has no tests…` in
+rf-s1), upstream 3 (U01, U12, U16). 5 flaws, 5 repos: met. Calls per review if built: 0.29 kept test-gap findings per
+stored upstream review (435 reviews, 105 with ≥ 1, max 4; 0.63 counting drops).
+
+**Stage B.** `eval/replays/testgap_probe.py ask` (9b2ea6f, committed before any call), 5 calls, 0 failed, no checkout
+left dirty. TRAIN rows on site_check's checkouts. Upstream rows on the exact reviewed commits, bundled from the lane's
+work clones on blaze-3 (two of the three were amended before they were pushed, so GitHub doesn't have them). Answers are in
+`eval/replays/data/testgap_probe.json`.
+
+| flaw | path_correct | claims | tool calls | $ | by hand |
+|---|---|---|---|---|---|
+| dotnet/android #0 | false | 2 | 8 | 0.56 | not raised: traces "designer can't be resolved → returns false, nothing written" and lists it as a handled edge |
+| ia-dev-environment #28 | false | 1 | 16 | 0.69 | **raised**: "Every GoldenFileTest profile now fails on the new skill's files" |
+| U01 rustnet | true | 0 | 1 | 0.15 | not raised (one tool call) |
+| U12 colyseus/schema | true | 0 | 18 | 0.77 | not raised |
+| U16 GitPython | true | 4 | 10 | 0.51 | not raised: traces the detached fallback to a warning and no raise, then calls it correct because it "matches the old code" |
+
+**Bars.** B1: **1 of 5 raised, bar ≥ 3: NOT met.** B2: $2.68 / 5 = **$0.54 per call ≤ $1.00: met.** As registered,
+the probe is written off: no knob, no arm.
+
+**What the misses say (a characterisation, not a lever).** In 2 of the 4 misses (dotnet #0, U16) the probe *traced the
+flawed behaviour correctly* and judged it acceptable. Its yardstick was the old code or "handled gracefully", where
+the flaw is measured against what the change is for: the library must be rewritten, and Git refuses the detached case.
+Those two are not attention misses: the reviewer reached the line and described the behaviour. They are oracle misses,
+where "is this outcome wrong?" needs a statement of intended behaviour the call didn't weigh (a gitmodules/Git
+parity spec, the task's purpose). U01 got one tool call, so it was barely looked at. A next lever would have to supply
+or ask for the oracle ("what should this input produce, by the spec or the PR's promise, and does it?"). It is noted
+here as a candidate only; no gate, and none is built against these 5 flaws, which this read has now seen.
