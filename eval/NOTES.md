@@ -3327,11 +3327,12 @@ $0 reach replay and a gate set first.
 [docs/research/2026-12-attention-misses.md](../docs/research/2026-12-attention-misses.md) asks what outside work says
 about the three never-raised flaws where every run sits at the line and writes the same other claim (nestjs-yalc #0,
 dotnet/android #0, obot #0; 2026-12-01 "round variance, read"). Four sources: satisfaction-of-search checklist trials
-in radiology (a checklist did not remove the miss in experts), SWR-Bench self-aggregation (k = 10 more than doubles
+in radiology (mixed: one trial removed the effect at an accuracy cost, a 2016 study did not reduce it), SWR-Bench self-aggregation (k = 10 more than doubles
 recall, but only because runs disagree; ours agree), framing via PR metadata (arXiv 2603.18740; checked on the three
 stored TRAIN PR bodies: none describes the flawed behaviour, so a description-blind pass reaches 0 of 3), and
 fragile localisation under semantic-preserving changes (arXiv 2504.04372; a comment-stripped view could move dotnet
-only). On paper: at most 1 of 6 for any new idea, so none gets a gate (a lever that can't reach the misses gets
+only). On paper: at most 1 of the 3 checked for any new idea; the other 3 (entebus, AO, mississippi) are reach or
+budget misses these presentation-only ideas don't address, argued, not checked one by one. So none gets a gate (a lever that can't reach the misses gets
 this line, not a run). With the companion file's peer-majority, co-change and test-gap ideas at 1-2 of 6 each, the
 six-flaw target is exhausted as a design target: the next lever should be chosen against a fresh miss list (the next
 paid run's TRAIN misses with tool traces, or a shared known-miss label list), not fit to these six again.

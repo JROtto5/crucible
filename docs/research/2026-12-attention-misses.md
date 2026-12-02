@@ -12,19 +12,20 @@ bodies were read from the stored `pr.json` inputs on blaze-3 (r8train); no held-
 Grades as in the papers file: **A** controlled or peer-reviewed, **B** preprint or vendor with numbers, **C** design
 description.
 
-## 1. Satisfaction of search (radiology): a checklist does not remove it in experts
+## 1. Satisfaction of search (radiology): checklist evidence is mixed
 
 **What it is.** Finding one abnormality makes a second one on the same image less likely to be reported (Berbaum and
 colleagues, a long programme on chest, abdominal and fracture imaging). **Countermeasure evidence.** A checklist trial
 (Acad Radiol 13(3):296-304, 2006, "Can a checklist reduce SOS errors?") removed the SOS effect but lowered overall
-accuracy against verbalised search (ROC AUC 0.68 vs 0.75). A vocalised-checklist study (2016) neither reduced nor
+accuracy against verbalised search (ROC AUC 0.68 vs 0.75; reader population not verified here). A vocalised-checklist study (2016) neither reduced nor
 eliminated the SOS effect; its authors keep the checklist for organising the report, not for preventing the miss. A
 medical-student study found more second abnormalities with a checklist (50.1% vs 41.9%), in novices only. **A** for
 the effect in human readers; mixed for checklists. Exact author lists of the two trials were not verified here.
 
 **For us.** The analogy is loose (a model, not an eye), but the outcome matches ours: recall-first's "count two flaws
 at one line as two" (stage 1, 9a0065e) is a checklist line, and it did not move these flaws. The radiology evidence
-says to expect that. An attention fix is unlikely to be one more instruction.
+is consistent with that (one trial removed the effect at an accuracy cost, one did not reduce it). An attention fix
+is unlikely to be one more instruction.
 
 ## 2. Self-aggregation (SWR-Bench): k runs help only where runs differ
 
@@ -70,10 +71,14 @@ different changed file) or obot (the convention lives in an untouched file). Rea
 |---|---|---|---|---|---|
 | checklist / "two flaws per line" (measured as recall-first) | no | no | no | no | no (measured) |
 | k self-aggregated samples (measured as round variance) | no | no | no | no | no (measured, 2 of 8) |
-| description-blind pass | no | no | no | not checked | no |
-| varied view (comments stripped / site first) | no | possible | no | not checked | no |
+| description-blind pass | no | no | no | unlikely (argued) | no: 0 of 3 checked |
+| varied view (comments stripped / site first) | no | possible | no | unlikely (argued) | no: at most 1 of 3 checked |
 
-No idea here reaches 3 of the 6 on paper, so none gets a gate or a run (FOCUS 11-30 b: a lever that can't reach the
+"Unlikely (argued)": the other three (entebus #32, AO [4,17], mississippi #20) were not checked one by one. They are
+reach or budget misses in the companion file (readers in an untouched directory, an absent path, a file the budget
+never read), and both ideas only change how code already in the prompt is shown. That is an argument, not a
+measurement: seat-s1 did sit at entebus's line with another claim once. On the three checked, no idea reaches more
+than 1, so none reaches 3 of the 6 without at least two of the unchecked flaws, and none gets a gate or a run (FOCUS 11-30 b: a lever that can't reach the
 misses gets a NOTES line, not a run). What the outside work adds is an explanation: these three are anchoring misses
 where the runs agree, the case that both the radiology checklist trials and SWR-Bench's aggregation leave open. The
 untested ideas from the companion file (peer majority, co-change, test-gap) reach at most 1-2 of 6 each on paper.
