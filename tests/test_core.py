@@ -11824,6 +11824,24 @@ class TestReviewWork(unittest.TestCase):
         self.assertIn("upstream: n=10, median wall 60 s (p90 300 s), median $0.00", out.getvalue())
         self.assertIn("self: no reviews in the window.", out.getvalue())
 
+    def test_summary_prints_max_below_ten(self):
+        import contextlib, io
+        with tempfile.TemporaryDirectory() as root:
+            for i, wall in enumerate([60] * 8 + [900]):                   # 9 reviews: nearest-rank p90 is the max
+                sha = f"{i:040d}"
+                os.makedirs(os.path.join(root, "o__crucible", sha))
+                with open(os.path.join(root, "o__crucible", sha, "review.json"), "w") as f:
+                    json.dump({"status": "done", "sha": sha, "started": "2026-12-01T12:00:00+00:00",
+                               "finished": f"2026-12-01T12:{wall // 60:02d}:{wall % 60:02d}+00:00"}, f)
+            with _mock.patch.dict(os.environ, {"CRUCIBLE_REVIEWS": root}):
+                m = self._mod()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["review_work.py", "2026-12-01", "2026-12-01"])
+        line = next(ln for ln in out.getvalue().splitlines() if ln.startswith("self: n="))
+        self.assertIn("median wall 60 s (max 900 s)", line)
+        self.assertNotIn("p90", line)
+
 
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
