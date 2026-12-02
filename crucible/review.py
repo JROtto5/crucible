@@ -1494,15 +1494,6 @@ def dedupe(findings):
     return out
 
 
-def rescore(f, severity):
-    """Give a finding a fresh verdict's severity: an earlier round's caps are cleared first (they described the old
-    verdict), then the honesty cap is re-applied from the finding's own flags."""
-    f.pop("capped_from", None)
-    f.pop("non_blocking", None)
-    f["severity"] = severity
-    return apply_honesty(f)
-
-
 def apply_honesty(f):
     if not f.get("caused_by_this_change", True) or not f.get("reachable_in_real_use", True):
         if f["severity"] in BLOCKING or f["severity"] == "medium":
@@ -2309,7 +2300,11 @@ def later_touched(dropped, ranges, files_changed=()):
 
 
 def new_code(f):
-    """The finding re-verified because its code (or anchor) changed: failed attempts on the old code don't count."""
+    """The finding re-verified because its code (or anchor) changed: failed attempts on the old code don't count, and
+    an earlier round's doubt cap is undone, so the verifier sees the severity it capped and no arm keeps a stale cap."""
+    v = f.get("verification") or {}
+    if v.get("unsure") and "capped_from" in f:
+        f = {k: x for k, x in f.items() if k not in ("capped_from", "non_blocking")} | {"severity": f["capped_from"]}
     if not verify_failed(f):
         return f
     return dict(f, verification=dict(f["verification"], attempts=0))
@@ -2991,7 +2986,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                             vb["disputed"] += 1
                         else:
                             vb["verified"] += 1
-                        kept.append(rescore(f, v["severity"]))
+                        f["severity"] = v["severity"]
+                        kept.append(apply_honesty(f))
                     else:
                         f["verification"]["status"] = "dropped"
                         drops.append((f, v))
@@ -3036,7 +3032,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                     elif v["keep"]:
                         f["verification"] = {"status": "verified", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": v.get("confidence"), "tiers": trail}
-                        kept.append(rescore(f, v["severity"]))
+                        f["severity"] = v["severity"]
+                        kept.append(apply_honesty(f))
                     elif v.get("confidence") == "low":
                         # the last tier's unsure "no" is a doubt, as the batch arm treats an uncited one (DRG-310: a
                         # real off-by-one in prose about another repo's code was dropped on "I could not check")
@@ -3044,7 +3041,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                         f["verification"] = {"status": "disputed", "method": v["method"], "actions": v["actions"],
                                              "evidence": v["evidence"], "confidence": "low", "unsure": True,
                                              "tiers": trail}
-                        rescore(f, v["severity"])
+                        f["severity"] = v["severity"]
+                        apply_honesty(f)               # first: its cap to low wins, and keeps the proposed severity
                         if f["severity"] in BLOCKING:
                             f["capped_from"], f["severity"] = f["severity"], "medium"
                             f["non_blocking"] = "the verifier doubted it but could not disprove it"

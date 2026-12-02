@@ -3584,48 +3584,69 @@ class TestRunReviewUnsureNo(unittest.TestCase):
             g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
             w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
             g("init", "-q", "-b", "main")
-            for n in "abcd":
+            for n in "abcde":
                 w(f"src/{n}.js", f"export const {n} = 1;\n")
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
-            for n in "abcd":
+            for n in "abcde":
                 w(f"src/{n}.js", f"export const {n} = 1;\nexport function f{n}() {{ return 2; }}\n")
             g("commit", "-qam", "add fns")
-            conf = {"src/a.js": "low", "src/b.js": "medium", "src/c.js": "high", "src/d.js": "low"}
-            sev = {"src/d.js": "important"}           # an unsure no that kept the proposed severity
+            conf = {"src/a.js": "low", "src/b.js": "medium", "src/c.js": "high", "src/d.js": "low", "src/e.js": "low"}
+            sev = {"src/d.js": "important", "src/e.js": "important"}     # unsure noes that kept the proposed severity
+            keep, prompts, review_round = {}, {}, [1]
 
             def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
-                    return {"summary": "s", "findings": [
+                    return {"summary": "s", "findings": [] if review_round[0] > 1 else [
                         {"severity": "important", "file": p, "line": 2, "title": f"claim on {p}", "problem": "p",
-                         "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
+                         "caused_by_this_change": p != "src/e.js", "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
                         for p in conf if p in prompt]}, 0
                 p = re.search(r"\(at (src/\w\.js):", prompt).group(1)
-                return {"keep": False, "severity": sev.get(p, "low"), "confidence": conf[p], "method": "read",
+                prompts[p] = prompt
+                return {"keep": keep.get(p, False), "severity": sev.get(p, "low"), "confidence": conf[p], "method": "read",
                         "actions": "a", "evidence": f"no at {conf[p]}"}, 0
+
+            def review():
+                return U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
+                                                             log=lambda *_: None), "review.json"))
 
             with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
                     mock.patch.object(V, "claude", fake), mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c"),
                                                            "CRUCIBLE_VERIFY_CHEAP": "none", "CRUCIBLE_VERIFY_MODEL": "strong"}):
-                r = U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
-                                                          log=lambda *_: None), "review.json"))
-            self.assertEqual(r["status"], "done", r.get("reason"))
-            by = {f["file"]: f for f in r["findings"]}
-            self.assertEqual({p: (f["severity"], f["verification"]["status"]) for p, f in by.items()},
-                             {"src/a.js": ("low", "disputed"), "src/d.js": ("medium", "disputed")})
-            self.assertEqual(by["src/a.js"]["verification"]["evidence"], "no at low")
-            self.assertEqual(by["src/d.js"]["capped_from"], "important")     # a doubt never blocks the verdict
-            self.assertEqual(V.verdict(r, {})[1], [])                       # nothing blocking
-            self.assertIn("- capped to medium: the verifier doubted it", V.report(r, {}))
-            self.assertEqual(sorted(f["file"] for f in r["dropped"]), ["src/b.js", "src/c.js"])
-            self.assertEqual(V.lens_findings(r, repo)["findings"], [])        # kept out of lens.json, as disputed nits are
+                r = review()
+                self.assertEqual(r["status"], "done", r.get("reason"))
+                by = {f["file"]: f for f in r["findings"]}
+                self.assertEqual({p: (f["severity"], f["verification"]["status"]) for p, f in by.items()},
+                                 {"src/a.js": ("low", "disputed"), "src/d.js": ("medium", "disputed"),
+                                  "src/e.js": ("low", "disputed")})
+                self.assertEqual(by["src/a.js"]["verification"]["evidence"], "no at low")
+                self.assertEqual(by["src/d.js"]["capped_from"], "important")     # a doubt never blocks the verdict
+                # the honesty cap goes first and wins: its reason, and the proposed severity, are what the report shows
+                self.assertEqual((by["src/e.js"]["capped_from"], by["src/e.js"]["non_blocking"]),
+                                 ("important", "not caused by this change"))
+                self.assertEqual(V.verdict(r, {})[1], [])                       # nothing blocking
+                self.assertIn("- capped to medium: the verifier doubted it", V.report(r, {}))
+                self.assertEqual(sorted(f["file"] for f in r["dropped"]), ["src/b.js", "src/c.js"])
+                self.assertEqual(V.lens_findings(r, repo)["findings"], [])    # kept out of lens.json, as disputed nits are
+                # round 2 touches d.js: it is re-verified at the severity the doubt capped, and a sure keep leaves no cap
+                w("src/d.js", "export const d = 1;\nexport function fd() { return 3; }\n")
+                g("commit", "-qam", "touch d")
+                review_round[0], conf["src/d.js"], keep["src/d.js"] = 2, "high", True
+                prompts.clear()
+                r2 = review()
+            self.assertEqual(r2["status"], "done", r2.get("reason"))
+            self.assertIn("proposed severity important", prompts["src/d.js"])
+            d2 = next(f for f in r2["findings"] if f["file"] == "src/d.js")
+            self.assertEqual((d2["severity"], d2["verification"]["status"]), ("important", "verified"))
+            self.assertNotIn("capped_from", d2)
+            self.assertNotIn("non_blocking", d2)
 
-    def test_rescore_clears_an_earlier_rounds_cap(self):
-        # round 1 doubted it and capped it; round 2's verifier keeps it at important: no stale cap line
-        f = {"severity": "medium", "capped_from": "important", "non_blocking": "the verifier doubted it"}
-        self.assertEqual(V.rescore(f, "important"), {"severity": "important"})
-        # the honesty cap still comes back from the finding's own flags, and keeps the proposed severity
-        g = V.rescore({"severity": "medium", "caused_by_this_change": False}, "important")
-        self.assertEqual((g["severity"], g["capped_from"], g["non_blocking"]), ("low", "important", "not caused by this change"))
+    def test_new_code_undoes_only_a_doubt_cap(self):
+        doubted = {"severity": "medium", "capped_from": "important", "non_blocking": "the verifier doubted it",
+                   "verification": {"status": "disputed", "unsure": True}}
+        self.assertEqual(V.new_code(doubted), {"severity": "important", "verification": doubted["verification"]})
+        honest = {"severity": "low", "capped_from": "important", "non_blocking": "not caused by this change",
+                  "verification": {"status": "verified"}}
+        self.assertEqual(V.new_code(honest), honest)
 
 
 class TestRunReviewAbsenceAnchor(unittest.TestCase):
