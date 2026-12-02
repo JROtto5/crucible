@@ -12452,5 +12452,23 @@ class TestVanishSplit(unittest.TestCase):
         self.assertNotIn(home + "/", buf.getvalue())
         self.assertIn("~/d/PR_DRAFT.md:1", buf.getvalue())
 
+    def test_shipped_rule_and_blob_from_a_clone(self):
+        m = self._mod()
+        old = "a\nb\nc\nd\ne\nf\ng"
+        twice = old + "\n" + old
+        self.assertEqual(m.classify(old, twice, 4), "untouched")              # registered: any match
+        self.assertEqual(m.classify(old, twice, 4, shipped=True), "touched")  # shipped: twice is ambiguous
+        self.assertEqual(m.classify(old, "z\n" + old, 4, shipped=True), "untouched")
+        with tempfile.TemporaryDirectory() as d:
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                       GIT_COMMITTER_EMAIL="t@t", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", d, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            g("init", "-q"); open(os.path.join(d, "f.py"), "w").write("a\n"); g("add", "f.py"); g("commit", "-qm", "c")
+            sha = g("rev-parse", "HEAD")
+            m.CLONES["p__q"] = d
+            m._cache.clear()
+            self.assertEqual(m.blob("p__q", sha, "f.py"), "a\n")
+            self.assertIsNone(m.blob("p__q", sha, "gone.py"))                       # the commit is there, the file isn't
+
 if __name__ == "__main__":
     unittest.main()
