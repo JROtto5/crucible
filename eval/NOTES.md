@@ -3404,10 +3404,11 @@ Every row's PR had a crucible review before the catch, so the GREEN gate was nev
   one pattern. **The verifier confirmed the defect and dropped it only because it predates the change** (U20: "the
   claim holds … not a regression introduced by this range"; U23, U26 were self-declared `not caused by this change` and
   were confirmed by reading). The maintainer had all three fixed inside the PR anyway.
-- **Never reached (19 near/file).** 11 of the 13 `file` rows sit on the two GitPython PRs where the maintainer's
-  agent wrote one failing regression per defect against real `git` behaviour (detached HEAD, symbolic aliases, config
-  overrides, colon parsing, reader timeouts, one-shot options). Those are Git-parity edge cases found by running code.
-  Read-only review reached none of them. crucible's upstream reviews run `no_exec`, and in U08, U23 and U26 the
+- **Never reached (19 near/file).** 8 of the 13 `file` rows sit on three GitPython PRs (#2362, #2364, #2365), where
+  the maintainer's agent wrote one failing regression per defect against real `git` behaviour (symbolic aliases,
+  config overrides, a path-typed branch, checkout skips, reader errors and timeouts, `@{push}` on Gix). Those are
+  Git-parity edge cases found by running code. Read-only review raised none of those 8 (3 other GitPython rows, U13, U16
+  and U29, are `near`). The other 5 `file` rows (rustnet, three-mesh-bvh ×2, lutris, supavisor) are not that shape. crucible's upstream reviews run `no_exec`, and in U08, U23 and U26 the
   verifier says that its probe attempts were denied.
 
 **Lever this list suggests, with its $0 reach on paper:** a verdict that confirms the defect but refutes only
