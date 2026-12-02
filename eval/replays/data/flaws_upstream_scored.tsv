@@ -1,0 +1,33 @@
+# Scores for flaws_upstream.tsv under the rule pre-registered in eval/NOTES (2026-12-02 "upstream miss list, rule").
+# One hand read, after the labels were committed (7715691). Reviews: ~/.crucible/reviews of the PR's repo, matched by
+# draft path, changed files and time (review `started` is naive local ET, converted to UTC), started before the catch.
+# Columns: id, score, review sha8 @ UTC start, the crucible finding title (kept/dropped, severity), note.
+U01	near	08086dfb@11-25T19:08Z	kept low (dropped in the last pre-submit review dcddb385): `attr_length > MAX_SOFTWARE_LEN` guard has no test (stun.rs:122)	same guard, test-gap claim
+U02	file	08086dfb@11-25T19:08Z	-	the :122 test-gap finding notes the cut test's attr_length > 128 but not the RFC bound
+U03	file	092a1522@11-18T02:10Z	-	a dropped medium in GenerateMeshBVHWorker.js:173 says the non-indexed copy branch is untested, not that it is broken
+U04	dropped	5768380b,065e4411,1342a3d9,7291129a@11-05	dropped important x4: Public ndcToCameraRay signature change breaks existing WGSL callers	verifier: in-repo callers updated, an 'unstable API' note elsewhere, a patch-release precedent (also NOTES ~l.2505)
+U05	file	7291129a@11-05T14:00Z	-	-
+U06	file	38eac967@11-27T12:39Z	-	findings on get_platform() and a missing test, none on caching a timeout
+U07	raised	b6ff8db5@11-09T01:08Z	kept low: Launch config name from the command line is now ignored for the post-install launch	dropped in the last pre-submit review bbf1da20
+U08	raised	27934942@11-04T22:08Z	kept medium: Games explicitly set to GE-Proton (Latest) are now blocked when the runner-wide default version is missing	the general 'dead end when the Wine build is missing' (9a121d5e) was dropped as the fix's intent
+U09	near	af8bcfbe@11-07T06:31Z	kept low: Read-then-delete can drop secrets a client just stored (secret_checker.ex:171)	same race window, the opposite direction
+U10	file	af8bcfbe@11-07T06:31Z	-	-
+U11	raised	99b78f83@11-04T17:04Z	kept medium: Re-state re-sends every child's full state and fires onRemove/onAdd for all, including cases that worked on master	also 3763f0a8 kept medium; the PR went out with it
+U12	near	a66bea42@11-04T18:15Z	kept low: No StateView/@view coverage for the new sort fallback and restate paths	test-gap on the same element
+U13	near	6794b7ee@11-23T21:59Z	kept low: Bare `branch` key (no `=`) now raises TypeError on re-read	same element, another consequence
+U14	raised	62f29f42@11-23T10:16Z	kept low: `branch = .` is only resolved on a fresh clone; RootModule.update and Submodule.branch still treat it as a branch literally named "."	-
+U15	file	-	-	-
+U16	near	b557ac22@11-23T09:22Z	kept low: Detached-superproject fallback is not tested	test-gap on the same branch
+U17	file	-	-	-
+U18	file	-	-	-
+U19	raised	8e1c8e4d@11-25T11:08Z	kept medium: Accessors ignore the superproject-config branch override that update() honours	not in the next review 8f1b6bee; the PR went out with it
+U20	dropped	8e1c8e4d@11-25T11:08Z	dropped medium: `to_latest_revision=True` with a detached superproject raises after the new remote is created and fetched	verifier: claim holds (leftover __new_origin__), dropped as pre-existing
+U21	file	-	-	-
+U22	file	-	-	-
+U23	dropped	f805f9f0@11-25T07:46Z	dropped low: Push sources of the form `:/<text>` are still dropped	self-declared pre-existing; verifier: 'the drop is real but not caused by this range'
+U24	file	-	-	-
+U25	file	-	-	-
+U26	dropped	c7e4f81b@11-25T03:23Z	dropped low: Revisions written with a full ref prefix (`refs/heads/main~1`, `refs/tags/v1^{}`) are still treated as refs	self-declared pre-existing; verifier: holds by reading, not caused by this change
+U27	raised	57a81fb1@11-25T02:30Z	kept low: `local_hash` re-resolves the revision after the push, so it can name the wrong object	again 4dee33d4 kept low ('Fallback still resolves revision sources after the push')
+U28	file	-	-	-
+U29	near	26d6822a@11-25T03:13Z	kept important, then dropped x3: Pre-push rev_parse runs a git command before push, which likely breaks the command-guard push tests under cli	same pre-push lookup, another consequence
