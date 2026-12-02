@@ -3625,3 +3625,12 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   far more often than fresh ones (dispositions are fixed / deferred / refuted). `crucible stats` has no such split:
   it needs a short join of review.json findings with `prior_open` against their answers.json disposition. Not
   written yet; due once a week of full rounds has `prior_open` rows.
+- **First record, 2026-12-02 17:2x ET ($0, store read).** Reviews finished since a1eaa38 (13:25 ET), desktop store
+  (blaze-3's store has none in the window): 3, all crucible's own self-review rounds, all built at a1eaa38 or later.
+  Full rounds: **1** (a1eaa38 itself). Incremental: 2 (704fbb3, d5bf7ec), where the knob does not apply. In the one
+  full round, `prior_open` picked b60fe76 (the newest finished earlier review on the branch, as at run time). Its
+  only finding was answered and is an absence finding, so **reopened 0**, kept 0, dropped 0, and no `prior_open`
+  key was written (it is written only when something is reopened). n = 0 reopened findings: nothing to judge yet,
+  and the falsifier above stays open. Replay caveat: `prior_open` (like `previous_review`) takes the newest *other*
+  reviewed commit in branches.json, so replaying a1eaa38 today picks the later d5bf7ec (0 findings). A replay must
+  rebuild the history as it was at run time, as this one did.
