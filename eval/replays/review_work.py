@@ -1,9 +1,9 @@
 """review_work.py [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
 model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
 work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
-override) with status "done" and both stamps; each group's summary gives the median wall time and its p90 (nearest
-rank, an observed value; with fewer than 10 reviews it is the slowest one and is printed as "max") beside it; stamps are naive local time (review.py: dt.datetime.now()) and are
-converted to UTC here, as in walltime_days.py.
+override) with status "done" and both stamps; each group's summary gives the median wall time and its p90
+beside it (nearest rank, an observed value; with fewer than 10 reviews that is the slowest one, printed as "max").
+Stamps are naive local time (review.py: dt.datetime.now()) and are converted to UTC here, as in walltime_days.py.
 
 Work columns come from tokens_by_kind (one entry per call kind: review, verify, verify_cheap, ...):
   calls   = real model calls summed over kinds (a cache hit is not one: it is counted in `cached` only, as
