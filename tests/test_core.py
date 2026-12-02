@@ -3571,7 +3571,8 @@ class TestRunReviewTranscribed(unittest.TestCase):
 
 class TestRunReviewUnsureNo(unittest.TestCase):
     """DRG-310: the last tier's "no" at low confidence ("I could not check: the code is in another repo") is a doubt.
-    The finding is kept as disputed at the verifier's severity; a medium or high "no" still drops it."""
+    The finding is kept as disputed at the verifier's severity, capped below blocking and left out of lens.json; a
+    medium or high "no" still drops it."""
 
     def test_low_confidence_no_is_kept_disputed(self):
         from unittest import mock
@@ -3583,13 +3584,14 @@ class TestRunReviewUnsureNo(unittest.TestCase):
             g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
             w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
             g("init", "-q", "-b", "main")
-            for n in "abc":
+            for n in "abcd":
                 w(f"src/{n}.js", f"export const {n} = 1;\n")
             g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
-            for n in "abc":
+            for n in "abcd":
                 w(f"src/{n}.js", f"export const {n} = 1;\nexport function f{n}() {{ return 2; }}\n")
             g("commit", "-qam", "add fns")
-            conf = {"src/a.js": "low", "src/b.js": "medium", "src/c.js": "high"}
+            conf = {"src/a.js": "low", "src/b.js": "medium", "src/c.js": "high", "src/d.js": "low"}
+            sev = {"src/d.js": "important"}           # an unsure no that kept the proposed severity
 
             def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
                 if "findings" in schema["properties"]:
@@ -3598,7 +3600,7 @@ class TestRunReviewUnsureNo(unittest.TestCase):
                          "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "x"}
                         for p in conf if p in prompt]}, 0
                 p = re.search(r"\(at (src/\w\.js):", prompt).group(1)
-                return {"keep": False, "severity": "low", "confidence": conf[p], "method": "read",
+                return {"keep": False, "severity": sev.get(p, "low"), "confidence": conf[p], "method": "read",
                         "actions": "a", "evidence": f"no at {conf[p]}"}, 0
 
             with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
@@ -3607,10 +3609,14 @@ class TestRunReviewUnsureNo(unittest.TestCase):
                 r = U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
                                                           log=lambda *_: None), "review.json"))
             self.assertEqual(r["status"], "done", r.get("reason"))
-            self.assertEqual([(f["file"], f["severity"], f["verification"]["status"]) for f in r["findings"]],
-                             [("src/a.js", "low", "disputed")])
-            self.assertEqual(r["findings"][0]["verification"]["evidence"], "no at low")
+            by = {f["file"]: f for f in r["findings"]}
+            self.assertEqual({p: (f["severity"], f["verification"]["status"]) for p, f in by.items()},
+                             {"src/a.js": ("low", "disputed"), "src/d.js": ("medium", "disputed")})
+            self.assertEqual(by["src/a.js"]["verification"]["evidence"], "no at low")
+            self.assertEqual(by["src/d.js"]["capped_from"], "important")     # a doubt never blocks the verdict
+            self.assertEqual(V.verdict(r, {})[1], [])                       # nothing blocking
             self.assertEqual(sorted(f["file"] for f in r["dropped"]), ["src/b.js", "src/c.js"])
+            self.assertEqual(V.lens_findings(r, repo)["findings"], [])        # kept out of lens.json, as disputed nits are
 
 
 class TestRunReviewAbsenceAnchor(unittest.TestCase):

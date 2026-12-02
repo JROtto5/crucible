@@ -2503,7 +2503,7 @@ def _in_repo_path(path, repo):
 def lens_findings(record, repo, nits=False, tracked=None):
     """-> lens.json: the review's code findings (and its verified nits when `nits`), each with a stable id, file:line
     and a one-line wrong_if. Left out: PR-description and readiness items, house-style findings, the debug-statement
-    scanner, findings the verifier dropped, and anything anchored outside the repo (a temp or draft path)."""
+    scanner, findings the verifier dropped or doubted at low confidence, and anything anchored outside the repo (a temp or draft path)."""
     def keep(f):
         title = (f.get("title") or "").strip()
         return (_in_repo_path(f.get("file"), repo) and (tracked is None or f.get("file") in tracked)
@@ -2516,7 +2516,9 @@ def lens_findings(record, repo, nits=False, tracked=None):
                 "file": f["file"], "line": f.get("line"), "title": f.get("title"),
                 "problem": f.get("problem"), "wrong_if": " ".join((f.get("wrong_if") or "").split())[:300],
                 "fix": f.get("fix"), "verification": v.get("status"), "also_at": f.get("also_at") or []}
-    out = [row(f, "finding") for f in record.get("findings") or [] if keep(f)]
+    # an unsure "no" stays out, as a disputed nit does: lens.json is read by other reviewers' authors
+    out = [row(f, "finding") for f in record.get("findings") or []
+           if keep(f) and not (f.get("verification") or {}).get("unsure")]
     if nits:
         out += [row(f, "nit") for f in record.get("nits") or []
                 if (f.get("verification") or {}).get("status") != "disputed"
@@ -3031,9 +3033,14 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                     elif v.get("confidence") == "low":
                         # the last tier's unsure "no" is a doubt, as the batch arm treats an uncited one (DRG-310: a
                         # real off-by-one in prose about another repo's code was dropped on "I could not check")
+                        # capped below blocking, as a doubted nit is kept low: a doubt never changes the verdict
                         f["verification"] = {"status": "disputed", "method": v["method"], "actions": v["actions"],
-                                             "evidence": v["evidence"], "confidence": "low", "tiers": trail}
+                                             "evidence": v["evidence"], "confidence": "low", "unsure": True,
+                                             "tiers": trail}
                         f["severity"] = v["severity"]
+                        if f["severity"] in BLOCKING:
+                            f["capped_from"], f["severity"] = f["severity"], "medium"
+                            f["non_blocking"] = "the verifier doubted it but could not disprove it"
                         kept.append(apply_honesty(f))
                     else:
                         f["verification"] = {"status": "dropped", "method": v["method"], "actions": v["actions"],
@@ -3363,7 +3370,7 @@ def report(rev, ans, waivers=None):
         if f.get("also_at"):
             L.append(f"- also at (verified): {', '.join(f'`{x}`' for x in f['also_at'])}")
         if f.get("non_blocking"):
-            L.append(f"- capped to low: {f['non_blocking']} (was {f.get('capped_from', f['severity'])})")
+            L.append(f"- capped to {f['severity']}: {f['non_blocking']} (was {f.get('capped_from', f['severity'])})")
         if vf:
             L.append(f"- verification: **{vf.get('status')}**" + (f" by {vf['method']}" if vf.get("method") else "")
                      + transcribed_note(vf)

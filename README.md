@@ -191,7 +191,7 @@ The cases above are the **build** split: crucible's prompts and verifier have be
     runs;
   - `file` and `line`: always a file tracked in the repo, never a temp or draft path;
   - `severity`, `title`, `problem`, `fix`, and `wrong_if` (one line: the observation that would refute it);
-  - `verification`: verified; unverified when the verifier couldn't settle it; or disputed when its "no" was only a doubt (low confidence, or no citation under `CRUCIBLE_VERIFY_BATCH`). Dropped findings never appear.
+  - `verification`: verified; unverified when the verifier couldn't settle it; or disputed when the batch arm's "no" cited nothing (`CRUCIBLE_VERIFY_BATCH`). Dropped findings, and findings the verifier doubted at low confidence, never appear.
   
   `--nits` adds the verified nit tier as rows with `"tier": "nit"`.
 - **Small tier, on by default with `--lens`:** a change under 200 changed lines is reviewed on a budget capped at $1,
