@@ -38,7 +38,7 @@ Outcome: the merged fr.po closes those links with `</a>`, and the test strips on
 
 [lutris/lutris#7046](https://github.com/lutris/lutris/pull/7046) stops Lutris from saving an error page as the umu runtime archive. GitHub's CDN had answered with `618 jwt:expired` and an HTML body, and `raise_for_status()` only raises for 400–599, so the download looked fine.
 
-crucible (low, verified by reading the code and running a test): the new `HTTPError` carries status 618, and `_is_retryable_http_error` returns `status >= 500 or ...`, so a 618 is retried three times with a 2 s pause. The commit said the download fails. The retry was probably the right behaviour, but it came from an undocumented branch (the docstring said "5xx") and no test covered it.
+crucible (low, verified by reading the code and running a test): the new `HTTPError` carries status 618, and `_is_retryable_http_error` returns `status >= 500 or ...`, so a 618 is tried three times in all, 2 s apart, while the commit said the download fails. The retry was probably the right behaviour, but it came from an undocumented branch (the docstring said "5xx") and no test covered it.
 
 Outcome: the retry was kept on purpose. The merged commit message says a 618 "is retried like a server error, and the download fails if every attempt gets it", the docstring names "non-standard codes above that, like GitHub's 618", and `test_retry_on_non_standard_status` sits next to `test_retry_on_500` in `tests/util/_test_stall_detection.py`.
 
