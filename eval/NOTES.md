@@ -3347,3 +3347,33 @@ were credited by r8base and first missed later: hm-cupano #0 and dotnet/android 
 fb540f5, nearly the same code), mississippi #16,19 and katana #21,22,26,31 in seat-s1 (11-30). Those 4 are among the
 come-and-go flaws (2026-11-30 entries); one later miss per flaw can't separate a change's effect from run variance.
 Read only; no gate, no lever.
+
+### 2026-12-02 · upstream miss list, rule (pre-registered; labels committed before any review.json is opened, $0)
+
+The six never-raised TRAIN flaws are exhausted as a design target (entry above). This is the fresh miss list that entry
+asks for. It is built from our own upstream work, not from a benchmark: **defects that maintainers caught on PRs we
+opened after crucible had reviewed them.** It is unsealed, its golden comes from real maintainers, and it is the
+setting crucible is for (pre-submission review of an upstream PR).
+
+**Source.** Every PR JROtto5 opened in a repo that has a crucible review record (`~/.crucible/reviews`, 27 upstream
+repos): 74 PRs (`gh pr list --author`). Their non-bot, non-author inline comments, review bodies, conversation comments,
+and commits pushed by someone else (126 items). Work-organisation repos are excluded by that filter.
+
+**Row rule.** A row is a defect a maintainer (or the maintainer's own agent, in a commit they pushed) stated in **the
+PR's own change**: a wrong result, crash or lost data; a case the change's own promise covers but skips; a break for
+existing callers; a test or fixture that asserts something false; or a race. Excluded: style, naming, readability,
+scope ("outside this PR"), design preference, performance-only, requests for evidence, and follow-ups on behaviour the
+PR did not touch. A commit counts only when its message states the defect (a bare "review" does not). `unsure` = the
+maintainer hedged, or the defect may predate our change. Result: **29 rows** on 12 PRs in 6 repos
+(`eval/replays/data/flaws_upstream.tsv`), 21 sure, 8 unsure. 17 of the 29 sit on 4 GitPython PRs, where the
+maintainer's agent pushed one fix commit per defect, each with a regression test that failed before it. So the list is
+GitPython-heavy, and its recall reads must be given with and without GitPython.
+
+**How each row is scored (fixed now, applied next).** Take every stored crucible review of the PR's code that started
+before the maintainer's comment or commit (matched by sha to the PR's commits, or by `gh api commits/<sha>/pulls`). By
+hand, one read per row: `raised` (a kept finding names the same faulty element with the same consequence), `dropped`
+(the same, only among dropped findings or nits), `near` (a finding within ±3 lines of the row's site, or in its named
+function, with another claim), `file` (findings in the file, none at the site), `none`, and `unreviewed` (no crucible
+review of that PR's code before the catch). **Bars:** none: this is a read, not a lever. Its use: the next lever's
+$0 reach gate is counted on the not-`raised` rows of this list (≥ 3 distinct rows reached), alongside TRAIN, and the
+count of `unreviewed` rows says how often the GREEN gate itself was skipped.
