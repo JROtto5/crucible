@@ -6,7 +6,7 @@ round, the prior as prior_open chose it *at run time*: walking the branch's bran
 this sha, the first review that is done and finished before this round started (a review that finished later was not
 done then; prior_open today would take it, so a replay must cut it). Then the count reopen_prior would reopen from
 that prior, read from the local clone (vanish_split.CLONES). A round is *not replayed* (reopen=-, counted apart, never
-as 0) when its project has no clone or the prior's commit is missing from the clone: an amend never pushed is in no
+as 0) when its project has no clone or the prior's or the round's commit is missing from the clone: an amend never pushed is in no
 clone but was in the checkout the review ran in, so prior_open may have reopened its findings.
 The stored `prior_open` key is written only when something was reopened: null agrees with a replayed 0 but can't
 confirm it; a non-null value checks the replay. Reviews: ~/.crucible (CRUCIBLE_HOME to override)."""
@@ -37,6 +37,10 @@ def blob(repo, sha, path):
     return p.stdout if p.returncode == 0 else None
 
 
+def in_clone(repo, sha):
+    return subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True).returncode == 0
+
+
 def rows(since, store=S, clones=CLONES):
     """[(project, branch, sha, mode, prior, n, note, stored)]: n None when not replayed (note says why)."""
     out = []
@@ -58,9 +62,10 @@ def rows(since, store=S, clones=CLONES):
                     n = 0                       # nothing to reopen from
                 elif not repo:
                     note = "no clone"
-                elif subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{prev}^{{commit}}"],
-                                    capture_output=True).returncode:
+                elif not in_clone(repo, prev):
                     note = "prior not in clone"
+                elif not in_clone(repo, sha):
+                    note = "round not in clone"     # every new blob None would read as a replayed 0
                 else:
                     answered = set(load(os.path.join(rd, prev, "answers.json")) or {})
                     n = len(reopen_prior(recs[prev].get("findings") or [], answered, prev,

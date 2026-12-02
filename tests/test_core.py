@@ -12438,13 +12438,23 @@ class TestPriorOpenLog(unittest.TestCase):
                         "findings": [fnd]},
                     b: {"status": "done", "started": "2026-12-02T11:00", "finished": "2026-12-02T11:05"},
                     gone: {"status": "done", "started": "2026-12-02T09:00", "finished": "2026-12-02T09:05"}}
-            for p, hist in (("p", [a, b]), ("q", [gone, b]), ("r", [a, b])):
+            recs["c" * 40] = {"status": "done", "started": "2026-12-02T12:00", "finished": "2026-12-02T12:05"}
+            recs["d" * 40] = {"status": "done", "started": "2026-12-02T13:00", "finished": "2026-12-02T13:05",
+                              "incremental": {"from": "c" * 40}}
+            for p, hist in (("p", [a, b]), ("q", [gone, b]), ("r", [a, b]), ("s", [b]), ("t", [a, "c" * 40]),
+                            ("u", ["c" * 40, "d" * 40])):
                 os.makedirs(os.path.join(h, "projects", p))
                 U.write_json(os.path.join(h, "projects", p, "branches.json"), {"x": hist})
                 for sha in hist:
                     os.makedirs(os.path.join(h, "reviews", p, sha))
                     U.write_json(os.path.join(h, "reviews", p, sha, "review.json"), recs[sha])
-            got = {r[0]: r for r in m.rows("2026-12-02T10:30", h, {"p": repo, "q": repo})}
+            clones = {k: repo for k in "pqstu"}
+            got = {r[0] + r[2][:1]: r for r in m.rows("2026-12-02T10:30", h, clones)}
+            self.assertEqual(sorted(got), ["p" + b[0], "q" + b[0], "r" + b[0], "s" + b[0], "tc", "uc", "ud"])
+            self.assertEqual((got["s" + b[0]][5], got["s" + b[0]][6]), (0, ""))          # first round: no prior
+            self.assertEqual((got["tc"][5], got["tc"][6]), (None, "round not in clone"))
+            self.assertEqual((got["ud"][3], got["ud"][5]), ("incremental", None))
+            got = {k[0]: v for k, v in got.items() if k[0] in "pqr"}
             self.assertEqual((got["p"][4], got["p"][5]), (a, 1))         # window moved one line, reopened
             self.assertEqual((got["q"][5], got["q"][6]), (None, "prior not in clone"))
             self.assertEqual((got["r"][5], got["r"][6]), (None, "no clone"))
