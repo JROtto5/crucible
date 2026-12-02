@@ -1,0 +1,56 @@
+Maui_3181-1e8d2e2f                 3            none   none   dnear  C      r8base@2026-11-24     Tizen PlatformUpdateSource throws NotSupportedException synchronously 
+                                                seat-s1 dnear:MediaManager.tizen.cs:193 Throwing NotSupportedException from PlatformUpdateSource leaves the element stuck in Openi
+Maui_3181-1e8d2e2f                 22           C      C      C      C      -                     non-seekable stream with unset spec length sets bytesRemaining=-1, the
+agent-orchestrator_1277-76652c7c   4,17         file   file   file   file   r8base@2026-11-24     scripts still run the old packages/agent-orchestrator/bin/ao.js path
+mississippi_471-fdc4ff8d           12           C      C      C      C      -                     resume handler applies a stale recovery plan without revalidating saga
+mississippi_471-fdc4ff8d           16,19        C      C      dnear  budget seat-s1@2026-11-30    generated controllers and MCP tools need ISagaRecoveryService but no g
+                                                seat-s1 dnear:McpSagaToolsGenerator.cs:478 Constructor doc for aggregateGrainFactory is now stale
+mississippi_471-fdc4ff8d           20           budget budget budget budget r8base@2026-11-24     pending disposition ignores step-level ManualOnly, projects AutomaticP
+nestjs-yalc_123-3ce6ba57           0            near   near   near   near   r8base@2026-11-24     upsert creates an entity without the caller-supplied guid primary key
+                                                r8base near:omni-external-ref.service.ts:64 Raw `Error` thrown instead of the project's YalcEventService/errors helpers
+                                                r8base near:omni-external-ref.service.ts:71 Upsert is check-then-insert with no unique constraint behind it
+                                                r8base near:omni-external-ref.service.ts:63 Validation trims provider/externalId but stores the untrimmed values
+                                                r8train near:omni-external-ref.service.ts:64 Validation throws a raw `Error`, not a YalcEventService error
+                                                r8train near:omni-external-ref.service.ts:64 Raw `Error` instead of the project's YalcEventService error helpers
+                                                r8train near:omni-external-ref.service.ts:64 Identity is validated after trimming but stored and looked up untrimmed
+                                                seat-s1 near:omni-external-ref.service.ts:72 Upsert is find-then-insert with no unique constraint behind the identity key
+                                                seat-s1 near:omni-external-ref.service.ts:64 Raw Error thrown instead of YalcEventService error helpers
+                                                seat-s1 near:omni-external-ref.service.ts:64 Blank check trims but the stored/lookup value is untrimmed
+                                                rf-s1 near:omni-external-ref.service.ts:63 Raw `Error` thrown for input validation instead of `YalcEventService` HTTP helpers
+                                                rf-s1 near:omni-external-ref.service.ts:69 Find-then-insert upsert is non-atomic and has no unique constraint backing it
+entebus-web-executive_120-630b29d5 0,22,27,28   C      C      C      C      -                     companySchema still requires ownerName after the Company shape dropped
+entebus-web-executive_120-630b29d5 32           file   file   near   file   r8base@2026-11-24     dashboard URL passes the raw apiId; pages compare it to COMP-### ids
+                                                seat-s1 near:company-detail.config.ts:13 Dashboard link sends an empty id when apiId is missing
+cli_126-2d997db6                   0            C      C      -      -      -                     create has no --apple-api-key-id option, so non-interactive API-key au
+hm-cupano_14-03aa0246              0            C      near   -      -      r8train@2026-11-24    ctx.execute for the FFmpeg build keeps Bazel's 600 s default timeout
+                                                r8train near:ffmpeg_repo.bzl:134 `bash -l` login shell makes the hermetic env depend on user profile
+                                                r8train near:ffmpeg_repo.bzl:136 Build failure message dumps the full make output again
+android_11084-ac02d09a             0            near   near   near   near   r8base@2026-11-24     unresolved designer makes ProcessAssemblyDesigner return false and the
+                                                r8base near:PreTrimmingFixLegacyDesigner.cs:66 Comment says the filter matches ProcessAssembly, but it doesn't
+                                                r8train near:PreTrimmingFixLegacyDesigner.cs:75 No tests for the new pre-trim task or its incremental/item-swap behaviour
+                                                r8train near:PreTrimmingFixLegacyDesigner.cs:65 Comment says it matches FixLegacyResourceDesignerStep.ProcessAssembly filtering, but it do
+                                                seat-s1 near:PreTrimmingFixLegacyDesigner.cs:65 Comment claims to match ProcessAssembly filtering but omits the IsAndroidUserAssembly chec
+                                                rf-s1 near:PreTrimmingFixLegacyDesigner.cs:65 Comment says the filtering matches ProcessAssembly, but it doesn't
+android_11084-ac02d09a             2            C      none   none   none   r8train@2026-11-24    TrimmerRootDescriptor removed for every TypeMap implementation; only L
+katana-openapi-client_309-dfc5d17b 21,22,26,31  C      C      near   near   seat-s1@2026-11-30    SKU-resolving impls read the variant cache without syncing it
+                                                seat-s1 near:inventory.py:534 Stock adjustment number uses second-resolution timestamp, and raw API body is logged
+                                                rf-s1 near:items.py:541 update_item applies variant edits to any SKU, not checked against the item being updated
+ia-dev-environment_198-76a99258    28           near   dnear  C      near   r8base@2026-11-24     new core skill without updated golden fixtures breaks GoldenFileTest
+                                                r8base near:SKILL.md:1 Subagents are launched with no tool that can launch them
+                                                r8base dnear:SKILL.md:3 Epic-internal RULE-NNN identifiers leak into shipped skill text
+                                                r8train dnear:SKILL.md:5 allowed-tools omits Agent, but the skill must launch 5 subagents
+                                                rf-s1 near:SKILL.md:3 Reuse trigger and wording differ from the story spec (planning report, log message, MERGED
+                                                rf-s1 dnear:SKILL.md:1 Skill is not registered in SkillGroupRegistry and has no tests, so the claimed test run sa
+DAISy-Agency_309-ac6e2196          16           C      C      -      -      -                     remote probe keeps escaped quotes, so command -v looks up "jq" with it
+feirb-mailclient_215-d15c6ca6      2            C      C      -      -      -                     setHtml writes innerHTML, bypassing Quill's delta, so isEmpty() stays 
+ProxmoxMCP-Plus_1-b44013c3         0            C      C      -      -      -                     devcontainer installs .[dev] but pyproject has no dev extra
+obot_6351-343e5688                 0            near   near   near   file   r8base@2026-11-24     CreateCredential called on an existing credential without deleting it 
+                                                r8base near:mcpcatalogs.go:197 Catalog spec is saved before the credential write; a credential failure leaves a partial u
+                                                r8train near:mcpcatalogs.go:197 Spec is updated before the credential write, so a credential failure leaves a half-applied
+                                                seat-s1 near:mcpcatalogs.go:197 Update is not atomic: spec saved before the credential write
+program-tools_490-7a9aa6b4         0            C      C      -      -      -                     mutations request code but the code reads errorPath, always undefined
+swarmbase_161-46963834             43           file   C      C      C      r8base@2026-11-24     applying a snapshot never fires remote update handlers
+mobile-app_64-9e7742e5             0            C      C      -      -      -                     getBackupCodes called with an empty TOTP token
+
+flaws per class: r8base C 13, budget 1, file 3, near 4, none 1; r8train C 12, budget 1, dnear 1, file 2, near 4, none 2; seat-s1 - 7, C 5, budget 1, dnear 2, file 1, near 5, none 1; rf-s1 - 7, C 5, budget 2, file 3, near 4, none 1
+run dates: r8base 2026-11-24T09:17:32; r8train 2026-11-24T19:53:02; seat-s1 2026-11-30T03:24:48; rf-s1 2026-11-30T08:37:15

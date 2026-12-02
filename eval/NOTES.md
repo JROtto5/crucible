@@ -3336,3 +3336,14 @@ budget misses these presentation-only ideas don't address, argued, not checked o
 this line, not a run). With the companion file's peer-majority, co-change and test-gap ideas at 1-2 of 6 each, the
 six-flaw target is exhausted as a design target: the next lever should be chosen against a fresh miss list (the next
 paid run's TRAIN misses with tool traces, or a shared known-miss label list), not fit to these six again.
+
+### 2026-12-02 · `first_missed` per TRAIN flaw (COMMITMENTS:758, BLAZE's known-miss label ask; $0)
+
+`eval/replays/flaws_reach.py` now prints `first_missed` per flaw: the earliest stored run, by run date (the earliest
+`started` in its review.json files), whose cell is neither C nor `-`. On r8base r8train seat-s1 rf-s1 (output:
+`eval/replays/data/flaws_reach.out`): 9 of 22 flaws never missed; 9 first missed in r8base (11-24), the oldest
+stored TRAIN run, so for those the column is a floor set by our records, not when crucible started missing them; 4
+were credited by r8base and first missed later: hm-cupano #0 and dotnet/android #2 in r8train (same day, 8a5d035 vs
+fb540f5, nearly the same code), mississippi #16,19 and katana #21,22,26,31 in seat-s1 (11-30). Those 4 are among the
+come-and-go flaws (2026-11-30 entries); one later miss per flaw can't separate a change's effect from run variance.
+Read only; no gate, no lever.
