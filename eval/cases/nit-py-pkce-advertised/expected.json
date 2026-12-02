@@ -3,8 +3,9 @@
  "message": "authsrv: support PKCE (S256) and advertise it in the server metadata",
  "issues": [
   {"name": "advertised-not-enforced", "file": "authsrv/server.py", "lines": [17, 18, 33, 34],
-   "also": [{"file": "authsrv/discovery.py", "lines": [14]}],
-   "keywords": ["optional", "omit", "without a challenge", "without code_challenge", "no challenge", "downgrade",
-                "not required", "not enforced", "skipped", "bypass", "advertis"]}
+   "also": [{"file": "authsrv/discovery.py", "lines": [13]}],
+   "keywords": ["pkce is optional", "pkce optional", "pkce is not required", "pkce is not enforced",
+                "without a challenge", "without a code_challenge", "without code_challenge", "no code_challenge",
+                "challenge is optional", "pkce downgrade", "downgrade"]}
  ]
 }
