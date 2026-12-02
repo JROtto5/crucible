@@ -12391,6 +12391,29 @@ class TestPriorOpen(unittest.TestCase):
                         os.environ[k] = v
 
 
+class TestPriorOpenLog(unittest.TestCase):
+    """eval/replays/prior_open_log.py: a replay of CRUCIBLE_PRIOR_OPEN's pick must use the history as at run time."""
+    def test_runtime_prior_skips_later_and_unfinished(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        sys.path.insert(0, d)
+        try:
+            spec = importlib.util.spec_from_file_location("rb_polog", os.path.join(d, "prior_open_log.py"))
+            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        finally:
+            sys.path.remove(d)
+        recs = {"a": {"status": "done", "finished": "2026-12-02T10:00"},
+                "b": {"status": "failed", "finished": "2026-12-02T11:00"},
+                "c": {"status": "done", "started": "2026-12-02T12:00"},
+                "d": {"status": "done", "finished": "2026-12-02T13:00"}}
+        hist = ["a", "b", "c", "d"]
+        # c's round: d is newer (after c in history), b failed, so a; prior_open today would take d
+        self.assertEqual(m.runtime_prior(hist, "c", "2026-12-02T12:00", recs), "a")
+        self.assertIsNone(m.runtime_prior(hist, "a", "2026-12-02T09:00", recs))
+        # a prior listed earlier but finished after this round started was not there yet
+        self.assertIsNone(m.runtime_prior(["a", "c"], "c", "2026-12-02T09:30", recs))
+
+
 class TestVanishSplit(unittest.TestCase):
     """eval/replays/vanish_split.py: the pre-registered split of findings that vanish into a full re-review."""
     def _mod(self):
