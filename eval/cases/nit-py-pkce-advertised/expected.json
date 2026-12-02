@@ -1,0 +1,10 @@
+{
+ "kind": "nit",
+ "message": "authsrv: support PKCE (S256) and advertise it in the server metadata",
+ "issues": [
+  {"name": "advertised-not-enforced", "file": "authsrv/server.py", "lines": [17, 18, 33, 34],
+   "also": [{"file": "authsrv/discovery.py", "lines": [14]}],
+   "keywords": ["optional", "omit", "without a challenge", "without code_challenge", "no challenge", "downgrade",
+                "not required", "not enforced", "skipped", "bypass", "advertis"]}
+ ]
+}
