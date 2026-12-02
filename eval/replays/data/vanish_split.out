@@ -103,10 +103,10 @@ vanished into a full review: 180 (135 upstream)
     flightlessmango__MangoHud eabf5180 efc4d8eb other untouched - low src/overlay.cpp:734 Logger dot gets less vertical room in a single-row compact HUD
     flightlessmango__MangoHud eabf5180 efc4d8eb other touched - low src/overlay.cpp:728 Comment is denser than the file's style
     flightlessmango__MangoHud efc4d8eb 8e51962d other touched - low src/overlay.cpp:729 Fixed 2px descender allowance does not scale with font_scale, so descenders/outline can be
-    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low /home/johnr/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 PR description gives no underlying motivation
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low ~/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 PR description gives no underlying motivation
     gitpython-developers__GitPython b557ac22 62f29f42 base unknown ABS low git/objects/submodule/base.py:1100 Normalization also fixes re-read `branch = <name>` (ValueError before), but this is not te
     gitpython-developers__GitPython b557ac22 62f29f42 base unknown ABS low git/objects/submodule/base.py:1102 Detached-superproject fallback is not tested
-    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low /home/johnr/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 Motivation sentence assumes context the reader doesn't have
+    gitpython-developers__GitPython b557ac22 62f29f42 base unknown - low ~/dev/oss-grind/work/next/gitpython-branchdot.PR_DRAFT.md:1 Motivation sentence assumes context the reader doesn't have
     gitpython-developers__GitPython 62f29f42 365930db base unknown - low git/objects/submodule/base.py:1102 `branch = .` is only resolved on a fresh clone; RootModule.update and Submodule.branch sti
     gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/base.py:1844 Commit 8e1c8e4d has no body and no `Agent-Model` trailer
     gitpython-developers__GitPython 8e1c8e4d 8f1b6bee base unknown - medium git/objects/submodule/root.py:315 Commit 8e1c8e4d has no body, which AGENTS.md forbids

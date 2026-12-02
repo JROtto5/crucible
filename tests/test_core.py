@@ -12429,5 +12429,28 @@ class TestVanishSplit(unittest.TestCase):
             # a->b (full): 1 kept by title, 2 refuted at b, 3 answered, 4 vanished; b->c is incremental: not counted
             self.assertEqual([x[3]["id"] for x in m.vanished(h)], ["4"])
 
+    def test_split_reads_both_blobs_and_report_hides_home(self):
+        import contextlib, io
+        m = self._mod()
+        a, b = {"sha": "a" * 40, "base": "1"}, {"sha": "b" * 40, "base": "2"}
+        old, new = "x\ny\nz\n", "w\nx\ny\nz\n"
+        blobs = {("a" * 40, "f.py"): old, ("b" * 40, "f.py"): new, ("a" * 40, "g.py"): old, ("b" * 40, "g.py"): None,
+                 ("a" * 40, "h.py"): m.MISSING, ("b" * 40, "h.py"): new}
+        home = os.path.expanduser("~")
+        rows = [("p__q", a, b, {"file": "f.py", "line": 2, "title": "t", "severity": "low"}),
+                ("p__q", a, b, {"file": "g.py", "line": 2, "title": "No test for g"}),
+                ("p__q", a, b, {"file": "h.py", "line": 2, "title": "t"}),
+                ("JROtto5__x", a, b, {"file": home + "/d/PR_DRAFT.md", "line": 1, "title": "t"})]
+        out = m.split(rows, read=lambda proj, sha, path: blobs.get((sha, path)))
+        self.assertEqual([(r["code"], r["absence"], r["why"]) for r in out],
+                         [("untouched", False, "base"), ("gone", True, "base"), ("unknown", False, "base"),
+                          ("unknown", False, "base")])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            m.report(out, verbose=True)
+        self.assertIn("untouched 1/1 = 100%", buf.getvalue())
+        self.assertNotIn(home + "/", buf.getvalue())
+        self.assertIn("~/d/PR_DRAFT.md:1", buf.getvalue())
+
 if __name__ == "__main__":
     unittest.main()
