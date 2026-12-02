@@ -12282,5 +12282,152 @@ class TestSliceTrain(unittest.TestCase):
             self.assertEqual(out.count(" absent"), len(m.GATE) + len(m.FLAKY))
             self.assertIn("gate: 0 of 6", out)
 
+
+class TestPriorOpen(unittest.TestCase):
+    """A full round re-verifies the previous round's unanswered findings whose cited lines are still in the file
+    (eval/NOTES 2026-12-02, "vanished on a full re-review")."""
+
+    def test_find_window(self):
+        old = "a\nb\nc\nd\ne\nf\n"
+        self.assertEqual(V.find_window(old, "x\ny\n" + old, 3), 5)            # moved down by two lines
+        self.assertEqual(V.find_window(old, "x\n  a\n\tb\nc\n d\ne\n", 3), 4)  # re-indented: still the same lines
+        self.assertEqual(V.find_window(old, "a\nb\nC\nd\ne\n", 3), None)     # the cited line changed
+        self.assertEqual(V.find_window(old, "a\nb\nc\nd\nZ\n", 3), None)     # a line in the window changed
+        self.assertEqual(V.find_window(old, old + old, 3), None)                  # twice: ambiguous
+        self.assertEqual(V.find_window(old, old, 1), 1)                           # file edge: a shorter window
+        self.assertEqual(V.find_window("}\n\n\n", "}\n\n\n", 1), None)      # one non-blank line matches anywhere
+        self.assertEqual(V.find_window(old, old, 0), None)
+        self.assertEqual(V.find_window(old, old, 99), None)
+
+    def test_reopen_prior(self):
+        old = {"a.py": "def f(x):\n    y = x + 1\n    return y\n", "t.py": "def test():\n    assert f(1) == 2\n"}
+        new = {"a.py": "import os\n\ndef f(x):\n    y = x + 1\n    return y\n", "t.py": "def test():\n    assert f(1) == 3\n"}
+        fs = [{"id": "CR-1", "source": "review", "file": "a.py", "line": 2, "title": "Off by one in f", "severity": "low"},
+              {"id": "CR-2", "source": "review", "file": "a.py", "line": 2, "title": "f rounds wrong", "severity": "low"},
+              {"id": "CR-3", "source": "review", "file": "t.py", "line": 2, "title": "Wrong expected value"},
+              {"id": "CR-4", "source": "review", "file": "a.py", "line": 2, "title": "No test for the overflow case"},
+              {"id": "CR-5", "source": "style", "file": "a.py", "line": 2, "title": "Line too long"},
+              {"id": "CR-6", "source": "review", "file": "PR_DRAFT.md", "line": 1, "title": "Body overstates"},
+              {"id": "CR-7", "source": "review", "file": "a.py", "line": 2, "title": "Doubted", "severity": "low",
+               "non_blocking": V.DOUBT_CAP, "capped_from": "medium",
+               "verification": {"status": "disputed"}}]
+        out = V.reopen_prior(fs, {"CR-2"}, "c" * 40, lambda p: old.get(p, ""), lambda p: new.get(p, ""))
+        # CR-2 answered, CR-3's line changed, CR-4 an absence finding, CR-5 not a model finding, CR-6 not in git
+        self.assertEqual([f["id"] for f in out], ["CR-1", "CR-7"])
+        self.assertEqual({(f["line"], f["reverified_from"], f["prior_open"]) for f in out}, {(4, "c" * 10, True)})
+        self.assertEqual(out[1]["severity"], "medium")                 # an earlier round's doubt cap is undone (new_code)
+        self.assertNotIn("non_blocking", out[1])
+
+    def test_full_round_after_a_rebase_reverifies_the_unanswered_finding(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo, home = os.path.join(d, "r"), os.path.join(d, "home")
+            os.makedirs(os.path.join(repo, "src"))
+            env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+                       GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+            g = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True, env=env).stdout.decode().strip()
+            w = lambda p, t: open(os.path.join(repo, p), "w").write(t)
+            g("init", "-q", "-b", "main"); w("src/a.js", "export const a = 1;\n"); w("src/b.js", "export const b = 1;\n")
+            g("add", "-A"); g("commit", "-qm", "base"); g("checkout", "-qb", "x")
+            w("src/b.js", "export const b = 1;\nexport function g() { return 2; }\n")
+            g("commit", "-qam", "add g")
+            raise_it = [True]
+            verified = []
+
+            def fake(prompt, model, schema, cwd, budget=None, tools=None, effort="high", timeout=1500, kind="other", label=None):
+                if "findings" in schema["properties"]:
+                    found = [{"severity": "medium", "file": "src/b.js", "line": 2, "title": "g returns a constant",
+                              "problem": "callers expect the input back", "caused_by_this_change": True,
+                              "reachable_in_real_use": True, "wrong_if": "callers want 2", "fix": "return x"}] \
+                        if raise_it[0] and "export function g" in prompt else []
+                    return {"summary": "s", "findings": found}, 0.01
+                verified.append(prompt)
+                return {"keep": True, "severity": "medium", "method": "read", "actions": "read", "evidence": "seen",
+                        "confidence": "high"}, 0.001
+
+            olds = (V.HOME, U.HOME, V.claude, os.environ.get("CRUCIBLE_CACHE"), os.environ.get("CRUCIBLE_PRIOR_OPEN"))
+            V.HOME = U.HOME = home
+            os.environ["CRUCIBLE_CACHE"] = os.path.join(home, "cache")
+            os.environ.pop("CRUCIBLE_PRIOR_OPEN", None)
+            V.claude = fake
+            run = lambda **kw: U.read_json(os.path.join(V.run_review(repo, "main", offline=True, skip_checks=True,
+                                                                     no_tiers=True, log=lambda *_: None, **kw), "review.json"))
+            try:
+                r1 = run()
+                self.assertEqual([f["title"] for f in r1["findings"]], ["g returns a constant"])
+                # main moves on (a.js) and the branch is rebased: a new merge-base, so the next round is a full one,
+                # and this time the pass doesn't raise the finding again
+                g("checkout", "-q", "main"); w("src/a.js", "export const a = 2;\n"); g("commit", "-qam", "main moves")
+                g("checkout", "-q", "x"); g("rebase", "-q", "main")
+                raise_it[0] = False
+                verified.clear()
+                r2 = run()
+                self.assertEqual(r2["status"], "done", r2.get("reason"))
+                self.assertNotIn("incremental", r2)
+                self.assertEqual(r2.get("prior_open"), {"from": r1["sha"], "reverified": 1})
+                kept = [f for f in r2["findings"] if f["title"] == "g returns a constant"]
+                self.assertEqual(len(kept), 1)
+                self.assertEqual((kept[0]["line"], kept[0]["prior_open"], kept[0]["reverified_from"]), (2, True, r1["sha"][:10]))
+                self.assertEqual(kept[0]["verification"]["status"], "verified")
+                self.assertEqual(len(verified), 1)                    # verified again at HEAD, not carried
+                self.assertIn(f"1 unanswered finding(s) from `{r1['sha'][:10]}` re-verified", V.report(r2, {}))
+                # the kill switch: a --full re-run of the same commit with it off starts from nothing again
+                os.environ["CRUCIBLE_PRIOR_OPEN"] = "0"
+                r3 = run(full=True, force=True)
+                self.assertNotIn("prior_open", r3)
+                self.assertEqual(r3["findings"], [])
+                # an answered finding isn't reopened
+                os.environ.pop("CRUCIBLE_PRIOR_OPEN")
+                U.write_json(os.path.join(home, "reviews", "r", r1["sha"], "answers.json"),
+                             {r1["findings"][0]["id"]: {"disposition": "deferred", "note": "later"}})
+                U.write_json(os.path.join(home, "projects", "r", "branches.json"), {"x": [r1["sha"]]})
+                r4 = run(full=True, force=True)
+                self.assertNotIn("prior_open", r4)
+            finally:
+                V.HOME, U.HOME, V.claude = olds[0], olds[1], olds[2]
+                for k, v in (("CRUCIBLE_CACHE", olds[3]), ("CRUCIBLE_PRIOR_OPEN", olds[4])):
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+
+class TestVanishSplit(unittest.TestCase):
+    """eval/replays/vanish_split.py: the pre-registered split of findings that vanish into a full re-review."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_vanish", os.path.join(d, "vanish_split.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_classify_and_why(self):
+        m = self._mod()
+        old = "a\nb\nc\nd\ne\n"
+        self.assertEqual(m.classify(old, "z\n  a\nb\nc\nd\ne\n", 3), "untouched")
+        self.assertEqual(m.classify(old, "a\nb\nX\nd\ne\n", 3), "touched")
+        self.assertEqual(m.classify(old, None, 3), "gone")
+        self.assertEqual((m.classify(None, old, 3), m.classify(old, old, None)), ("unknown", "unknown"))
+        self.assertEqual(m.why_full({"base": "1"}, {"base": "2"}), "base")
+        self.assertEqual(m.why_full({"base": "1", "coverage": {"complete": False}}, {"base": "1"}), "incomplete")
+        self.assertEqual(m.why_full({"base": "1", "coverage": {"complete": True}, "budget_exhausted": True}, {"base": "1"}),
+                         "incomplete")
+        self.assertEqual(m.why_full({"base": "1", "coverage": {"complete": True}}, {"base": "1"}), "other")
+
+    def test_vanished_selects_full_rounds_only(self):
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as h:
+            for sub in ("projects/p", "reviews/p/a", "reviews/p/b", "reviews/p/c"):
+                os.makedirs(os.path.join(h, sub))
+            U.write_json(os.path.join(h, "projects", "p", "branches.json"), {"x": ["a", "b", "c"]})
+            f = lambda i, t: {"id": i, "title": t, "file": "f.py", "line": 1}
+            recs = {"a": {"status": "done", "findings": [f("1", "one"), f("2", "two"), f("3", "three"), f("4", "four")]},
+                    "b": {"status": "done", "findings": [f("1x", "one")], "dropped": [f("2", "x")]},
+                    "c": {"status": "done", "incremental": {"from": "b"}, "findings": []}}
+            for k, r in recs.items():
+                U.write_json(os.path.join(h, "reviews", "p", k, "review.json"), r)
+            U.write_json(os.path.join(h, "reviews", "p", "b", "answers.json"), {"3": {"disposition": "fixed"}})
+            # a->b (full): 1 kept by title, 2 refuted at b, 3 answered, 4 vanished; b->c is incremental: not counted
+            self.assertEqual([x[3]["id"] for x in m.vanished(h)], ["4"])
+
 if __name__ == "__main__":
     unittest.main()

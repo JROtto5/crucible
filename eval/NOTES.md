@@ -3592,3 +3592,27 @@ the incremental round does with `split_prev`). Rule and bar, fixed here before t
   `unknown`) non-absence vanishes; (2) they come from ≥ 3 upstream projects (JROtto5__* left out). Below either: a
   "why not" line here, no build. Cost of the lever if built: one re-verify per carried finding per full re-review,
   priced from the store's verify cost per finding.
+
+**Result** (`eval/replays/vanish_split.py`, output `eval/replays/data/vanish_split.out`, store as of 2026-12-02
+18:3xZ). 180 vanished into a full review (135 upstream). B ran full for `base` 69 and `other` 111 (no `incomplete`).
+Same inputs on nearly every `other` pair, so those were explicit `--full` runs. The lane uses `--full` as the last
+check before staging a PR (QUEUE: "review6 (--full)"), so this is the round that decides GREEN. 36 have absence titles.
+Of the 144 non-absence: touched 52, **untouched 28**, unknown 64 (31 on the PR draft, 33 code findings on commits
+that were amended locally and never pushed: no clone or GitHub repo has them).
+
+- **Bar (1):** untouched 28 of 80 classifiable = **35%** (≥ 1/3: met). Upstream alone 17 of 46 = 37%.
+- **Bar (2):** untouched upstream in **5 projects** (umu-launcher, schema, MangoHud, lutris, supabase-js): met.
+- Severity of the 28: 25 low, 3 medium. Why B ran full: `other` 20, `base` 8.
+- **Bounds, stated because the margin is thin.** If all 33 unreadable code findings were touched, (1) falls to
+  28/113 = 25%. And 8 of the 17 upstream untouched have a kept B finding in the same file within 10 lines, which may
+  be the same claim reworded (one schema sort() finding demonstrably is). Not near anything: 9 upstream, 3 projects
+  (umu, schema, lutris), 1 medium ("Catching the error leaves the parent with a queued change it can't encode").
+  The registered bar is met as written; the stricter, post-hoc count would not have met (1).
+- **Built** as registered: `CRUCIBLE_PRIOR_OPEN` (on by default, `=0` off). A full round verifies again the previous
+  round's unanswered, non-absence model findings whose 5-line window appears once and unchanged at HEAD, at the
+  window's new line. The rebased-branch case is tested end to end. The duplicate risk above is handled by the
+  existing rule (a fresh finding `similar()` to a re-verified one is dropped, the earlier one wins). Cost: one
+  verifier call each, store median $0.024 per verified finding, so ~$0.02-0.05 on a typical full re-review.
+- **What would show it was wrong:** reopened findings that the verifier keeps and the author then answers
+  "refuted" or "wontfix" far more often than fresh ones. Check in a week with `crucible stats` once `prior_open`
+  rows exist.

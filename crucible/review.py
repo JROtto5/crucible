@@ -2278,6 +2278,72 @@ def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None, draft_
     return carried, touched
 
 
+# A full round (--full, a rebase onto a new base, an incomplete or budget-cut earlier round) starts from nothing, so
+# the previous round's unanswered kept findings vanished unless this round's pass happened to raise them again. The
+# lane runs --full as the last check before a PR goes out, which is where that hurts. eval/NOTES 2026-12-02
+# ("vanished on a full re-review"): of 80 such vanished findings whose code could be read, 28 (35%) had the cited
+# lines unchanged at the next round, so they had not been fixed; upstream it was 17 of 46, in 5 projects. They're
+# verified again here at HEAD (one verifier call each, ~$0.02 median), never carried with the old verdict.
+# CRUCIBLE_PRIOR_OPEN=0 turns this off.
+PRIOR_WIN = 2
+
+
+def prior_open_on():
+    return os.environ.get("CRUCIBLE_PRIOR_OPEN", "1") != "0"
+
+
+def find_window(old, new, line, win=PRIOR_WIN):
+    """Where `old`'s line `line` (1-based) sits in `new`, found by the lines around it: the 2*win+1 lines (fewer at a
+    file edge) must appear exactly once in `new`, contiguous, each compared stripped (a re-indent still matches).
+    None when they don't appear, appear more than once, or hold fewer than 2 non-blank lines (a lone `}` matches
+    anywhere)."""
+    o = [s.strip() for s in old.split("\n")]
+    if not 1 <= line <= len(o):
+        return None
+    lo, hi = max(0, line - 1 - win), min(len(o), line + win)
+    w = o[lo:hi]
+    if sum(1 for s in w if s) < 2:
+        return None
+    n = [s.strip() for s in new.split("\n")]
+    hits = [i for i in range(len(n) - len(w) + 1) if n[i:i + len(w)] == w]
+    return hits[0] + (line - 1 - lo) + 1 if len(hits) == 1 else None
+
+
+def reopen_prior(findings, answered, prev, old_blob, new_blob):
+    """The previous round's model findings to verify again in a full round: unanswered, not about something missing
+    (an absence finding's fix lands elsewhere, so its unchanged line says nothing; not measured either), and with
+    the cited lines still in the file at HEAD (find_window), moved to where they are now."""
+    out = []
+    for f in findings:
+        if f.get("source") != "review" or f.get("id") in answered or absence_anchor(f) is not None:
+            continue
+        if not isinstance(f.get("line"), int) or not f.get("file"):
+            continue
+        old, new = old_blob(f["file"]), new_blob(f["file"])
+        at = find_window(old, new, f["line"]) if old and new else None
+        if at is not None:
+            out.append(dict(new_code(f), line=at, reverified_from=prev[:10], prior_open=True))
+    return out
+
+
+def prior_open(repo, project, sha):
+    """(prev, findings) for a full round: the newest finished review of an earlier commit on this branch, and its
+    findings reopen_prior keeps. (None, []) when there's none or its commit is gone (an amend that was collected)."""
+    for prev in reversed(branch_history(repo, project, sha)):
+        if prev == sha:
+            continue
+        d = os.path.join(HOME, "reviews", project, prev)
+        rev = read_json(os.path.join(d, "review.json"))
+        if not rev or rev.get("status") != "done":
+            continue
+        if subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{prev}^{{commit}}"], capture_output=True).returncode:
+            return None, []
+        answered = set(read_json(os.path.join(d, "answers.json"), {}) or {})
+        return prev, reopen_prior(rev.get("findings") or [], answered, prev,
+                                  lambda p: git_blob(repo, prev, p), lambda p: git_blob(repo, sha, p))
+    return None, []
+
+
 def later_touched(dropped, ranges, files_changed=()):
     """A re-review's record of the previous round's verifier drops: per model finding it dropped, whether the change
     since that round touched its cited line (within the carry's ±3 lines, diff.region_touched), or its file when no
@@ -2714,6 +2780,13 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         else:
             digested = catalog.digest_files(files, lambda p: git_blob(repo, base, p), lambda p: git_blob(repo, sha, p))
             chunks, uncovered = diff_mod.chunk(files)
+            pprev, reverify = prior_open(repo, project, sha) if prior_open_on() else (None, [])
+            for f in reverify:
+                f["stage"] = stage_of(f)
+            if reverify:
+                record["prior_open"] = {"from": pprev, "reverified": len(reverify)}
+                log(f"  full review: {len(reverify)} unanswered finding(s) from {pprev[:10]} whose cited lines are "
+                    "still there, verified again (CRUCIBLE_PRIOR_OPEN=0 to skip)")
         if digested:
             log(f"  catalogs shown as a digest of their entries, not a diff: {', '.join(digested)} "
                 f"(CRUCIBLE_CATALOG_DIGEST=0 for the raw diff)")
@@ -3354,7 +3427,10 @@ def report(rev, ans, waivers=None):
          + (" · BUDGET EXHAUSTED" if rev.get("budget_exhausted") else ""),
          *([f"- incremental since `{rev['incremental']['from'][:10]}`: {len(rev['incremental']['files'])} file(s) re-reviewed, "
             f"{rev['incremental']['carried']} finding(s) carried, {rev['incremental']['reverified']} re-verified"]
-           if rev.get("incremental") else []), "",
+           if rev.get("incremental") else []),
+         *([f"- full review: {rev['prior_open']['reverified']} unanswered finding(s) from "
+            f"`{rev['prior_open']['from'][:10]}` re-verified (cited lines unchanged)"] if rev.get("prior_open") else []),
+         "",
          "## Project checks", ""]
     res = rev["checks"].get("results", [])
     L += [f"- {'✅' if c['status'] == 'pass' else '⏭️' if c['status'] == 'skipped' else '❌'} `{c['cmd']}`: {c['status']}"
