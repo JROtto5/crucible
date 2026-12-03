@@ -3667,6 +3667,10 @@ gives 1581 / 293 / 46 / 74.
   those, the verifier also names another failed test (wrong cited line, falsification test, reachability). The 3
   false matches are "the claim is really about…", "reachability is real" on a style nit, and a conditional
   ("even if the gap is real, the change didn't cause it").
+- **All three gates (2026-12-03):** deduped, word-bounded, and no "even if" earlier in the match's own sentence:
+  42 entries, **25 unique** on the cut store (same on the whole store). The script prints it as "not after
+  even-if". This is the rate to quote, and the one BLAZE agreed to run on its own drops (exchange 12-03). It leaves
+  "reachability is real" on a style nit in, so the hand read (24 true) stays the better bar input.
 
 **For the lever's noise bar** (≤ 0.2 added notes per upstream review): the deduped 24 / 27 is the better input. The
 lever stays unbuilt until a non-GitPython row joins the three (rule above, unchanged).

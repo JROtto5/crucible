@@ -17,7 +17,11 @@ Flaws of the rule as first run, reported beside it, not fixed in it:
   - entries, not findings: a drop carried or re-verified across incremental rounds is counted once per round;
     `unique` dedupes by (repo, id);
   - `declared` is gated on CAUSAL_RX; `declared_any` counts the non_blocking field alone;
-  - HOLDS_RX's `is real` has no word boundary, so it also matches "is really"; `holds_wb` adds the boundary."""
+  - HOLDS_RX's `is real` has no word boundary, so it also matches "is really"; `holds_wb` adds the boundary;
+  - a conditional "even if the gap is real, ..." matches as if it said the claim holds; `holds_gated` is holds_wb
+    with at least one match that has no "even if" earlier in its own sentence (sentence = text after the last
+    . ; ! or ? before the match). Its `unique` figure (deduped, word-bounded, not conditional) is the rate to
+    quote and the one BLAZE agreed to run (exchange 2026-12-03)."""
 import glob, json, os, re, sys
 from collections import Counter
 
@@ -26,7 +30,18 @@ CAUSAL_RX = re.compile(r"pre-existing|not caused by|baseline (?:behaved|had|alre
 HOLDS_RX = re.compile(r"claim (?:still )?holds|is real|the (?:first half|defect) holds|the drop is real|real but", re.I)
 HOLDS_WB_RX = re.compile(r"claim (?:still )?holds|\bis real\b|the (?:first half|defect) holds|the drop is real|\breal but\b",
                          re.I)
+EVEN_IF_RX = re.compile(r"\beven if\b", re.I)
 NOT_CAUSED = "not caused by this change"
+
+
+def unconditional_hold(ev):
+    """True when some word-bounded holds match in `ev` has no "even if" earlier in its own sentence."""
+    for mt in HOLDS_WB_RX.finditer(ev):
+        head = ev[:mt.start()]
+        sentence = re.split(r"[.;!?]", head)[-1]
+        if not EVEN_IF_RX.search(sentence):
+            return True
+    return False
 
 
 def count(home, before=None):
@@ -46,6 +61,7 @@ def count(home, before=None):
             causal = bool(CAUSAL_RX.search(ev))
             flags = {"dropped": True, "causal": causal, "holds": causal and bool(HOLDS_RX.search(ev)),
                      "holds_wb": causal and bool(HOLDS_WB_RX.search(ev)),
+                     "holds_gated": causal and unconditional_hold(ev),
                      "declared": causal and x.get("non_blocking") == NOT_CAUSED,
                      "declared_any": x.get("non_blocking") == NOT_CAUSED}
             key = (repo, x.get("id"))
@@ -68,7 +84,7 @@ def main(argv):
     for grp in ("upstream", "self"):
         g = lambda k: f"{c[grp, k]} ({c[grp, k + ' unique']} unique)"
         print(f"{grp}: drops {g('dropped')}; causation-worded {g('causal')}; of those, holds {g('holds')}"
-              f" [word-bounded: {g('holds_wb')}], self-declared {g('declared')}; non_blocking '{NOT_CAUSED}' on any"
+              f" [word-bounded: {g('holds_wb')}; not after even-if: {g('holds_gated')}], self-declared {g('declared')}; non_blocking '{NOT_CAUSED}' on any"
               f" drop {g('declared_any')}")
 
 
