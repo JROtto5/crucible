@@ -3783,10 +3783,14 @@ right-line-other-claim flaws, nestjs-yalc #0, dotnet/android #0, obot #0 (11-30 
 review.json, first-pass calls only (`kind` review, label a pass):
 - **looked**: some call `read`s the evidence file named in the 11-30 table (nestjs `omni-base.entity.ts`; dotnet the
   file defining `ProcessAssemblyDesigner`; obot `modelprovider.go`), or `grep`s a pattern that names its symbol
-  (`PrimaryColumn`/`Generated`; `ProcessAssemblyDesigner`/`LoadDesigner`; `CreateCredential`). Otherwise **never looked**.
+  (`PrimaryColumn`/`Generated`; `ProcessAssemblyDesigner`/`LoadDesigner`; `DeleteCredential`). Otherwise **never looked**.
+  A grep for obot's `CreateCredential` doesn't count: the changed line calls it, so the pattern is the obvious one, and
+  its hits show the peer's call line, not the delete before it.
 - If the flaw is credited that round, it's reported, not read (the question is about the misses).
 - **Outcome rule.** ≥ 2 of 3 *looked*: the next lever is a prompt or verifier lever (it saw the fact and wrote a
   different claim). ≥ 2 *never looked*: a context lever, with the caveat already on file that lexical context levers
   reached at most 2 of 6 (12-01). A 1/1/1 split, or more than one credited: no lever is picked from this run.
-- Falsifier for the method: a traced call whose `arg` was cut at 200 characters before its path. `trace_files.py`
-  drops the cut word, so a *never looked* that rests on a cut call is reported as unknown, not as never looked.
+- Falsifier for the method: a call cut at the trace's 200-character arg cap may have named the file in the part that
+  was cut, and `trace_files.py` drops the cut word. So if any first-pass call on that PR has an `arg` of 200
+  characters or more, a flaw that would be *never looked* is reported as **unknown** (by hand, from the trace) and
+  counts toward neither side of the outcome rule. The same goes for a pass that hit the 150-call cap.
