@@ -12495,6 +12495,23 @@ class TestHoldsNotCaused(unittest.TestCase):
             self.assertEqual((up("declared"), up("declared_any"), up("declared_any unique")), (3, 4, 3))
             self.assertEqual((c["self", "dropped"], c["self", "causal"]), (1, 1))
             self.assertEqual(m.count(h)["upstream", "dropped"], 5)
+            # no "even if" in these records, so the third gate keeps what the word-bounded one keeps
+            self.assertEqual((up("holds_gated"), up("holds_gated unique")), (2, 1))
+
+    def test_even_if_gate_is_per_sentence_and_per_match(self):
+        m = self._mod()
+        self.assertFalse(m.unconditional_hold("Even if the gap is real, the change didn't cause it."))
+        self.assertTrue(m.unconditional_hold("Even if unused. The claim holds, but it predates the range."))
+        # a later unconditional match in the same text still counts
+        self.assertTrue(m.unconditional_hold("Even if this is real, x; the defect holds and is pre-existing."))
+        self.assertFalse(m.unconditional_hold("The claim is really about line 9."))
+        d = lambda i, ev: {"id": i, "verification": {"evidence": ev}}
+        with tempfile.TemporaryDirectory() as h:
+            os.makedirs(os.path.join(h, "reviews", "o__r", "a"))
+            U.write_json(os.path.join(h, "reviews", "o__r", "a", "review.json"), {"repo": "o__r", "dropped": [
+                d("1", "Even if the gap is real, it is pre-existing."), d("2", "The claim holds; pre-existing.")]})
+            c = m.count(h)
+            self.assertEqual((c["upstream", "holds_wb"], c["upstream", "holds_gated"]), (2, 1))
 
 
 class TestVanishSplit(unittest.TestCase):
