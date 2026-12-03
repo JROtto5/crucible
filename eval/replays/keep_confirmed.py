@@ -21,13 +21,18 @@ CONFIRM_RX = re.compile(HOLDS_WB + "|" + MECH, re.I)
 EVEN_IF_RX = re.compile(r"\beven if\b", re.I)
 
 
-def confirmed(ev):
-    """True when some CONFIRM_RX match in `ev` has no "even if" earlier in its own sentence."""
+def first_confirming(ev):
+    """The first CONFIRM_RX match in `ev` with no "even if" earlier in its own sentence, or None."""
     for mt in CONFIRM_RX.finditer(ev or ""):
         sentence = re.split(r"[.;!?](?:\s|$)", ev[:mt.start()])[-1]   # util.py or 1.5 doesn't end a sentence
         if not EVEN_IF_RX.search(sentence):
-            return True
-    return False
+            return mt
+    return None
+
+
+def confirmed(ev):
+    """True when some CONFIRM_RX match in `ev` passes the even-if gate."""
+    return first_confirming(ev) is not None
 
 
 def reason(x):
@@ -35,7 +40,7 @@ def reason(x):
     if x.get("non_blocking"):
         return str(x["non_blocking"])
     ev = (x.get("verification") or {}).get("evidence") or ""
-    mt = CONFIRM_RX.search(ev)
+    mt = first_confirming(ev)
     return re.sub(r"\s+", " ", ev[mt.start() if mt else 0:])[:160]
 
 
