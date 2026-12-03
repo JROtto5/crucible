@@ -83,18 +83,44 @@ def ref_exists(repo, ref):
                           capture_output=True).returncode == 0
 
 
-def remote_slug(repo, remote):
+def _local_remote(repo, url):
+    """The directory a local-path remote points at (`/src/x`, `../x`, `file:///src/x`), or None for a network URL.
+    Git's rule: no `://` and no `host:` before the first `/` means a path."""
+    if url.startswith("file://"):
+        path = url[len("file://"):]
+    elif "://" in url or re.match(r"[^/]+:", url):
+        return None
+    else:
+        path = url
+    return os.path.normpath(os.path.join(repo, os.path.expanduser(path)))
+
+
+def remote_slug(repo, remote, _seen=()):
     url = git(repo, "remote", "get-url", remote, check=False)
+    local = _local_remote(repo, url) if url else None
+    if local is not None:
+        # a copy cloned from a local checkout: the project is whatever that checkout is for. Its last two path parts
+        # are not an owner/name: "/home/me/dev/card" read as "dev/card" filed reviews under a project that doesn't
+        # exist and sent that name to GitHub (2026-11-18, ~/.crucible/reviews/dev__upstream-card)
+        if os.path.isdir(local) and os.path.realpath(local) not in _seen:
+            slug = upstream_slug(local, _seen + (os.path.realpath(repo),))
+            if slug:
+                return slug
+        m = re.search(r"github\.com/([^/]+/[^/]+?)(?:\.git)?/?$", url)   # a GOPATH-style .../github.com/owner/name
+        return m.group(1) if m else None
     m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url) or re.search(r"[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
     return m.group(1) if m else None
 
 
-def upstream_slug(repo):
-    """owner/name of the project the change is FOR (upstream remote wins over origin)."""
+def upstream_slug(repo, _seen=()):
+    """owner/name of the project the change is FOR (upstream remote wins over origin). A remote that is a local path
+    is followed to that checkout's own remotes; None when nothing names a project."""
     remotes = git(repo, "remote", check=False).split()
     for r in ("upstream", "origin"):
-        if r in remotes and remote_slug(repo, r):
-            return remote_slug(repo, r)
+        if r in remotes:
+            slug = remote_slug(repo, r, _seen)
+            if slug:
+                return slug
     return None
 
 
