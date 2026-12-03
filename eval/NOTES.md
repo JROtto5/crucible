@@ -3782,14 +3782,21 @@ right-line-other-claim flaws, nestjs-yalc #0, dotnet/android #0, obot #0 (11-30 
 (`--nits`, budget 5, `RB_CONFIG_KEEP_REVIEW=1`), one round, ceiling $10. Per flaw, `trace_files.py` on that PR's
 review.json, first-pass calls only (`kind` review, label a pass):
 - **looked**: some call `read`s the evidence file named in the 11-30 table (nestjs `omni-base.entity.ts`; dotnet the
-  file defining `ProcessAssemblyDesigner`; obot `modelprovider.go`), or `grep`s a pattern that names its symbol
-  (`PrimaryColumn`/`Generated`; `ProcessAssemblyDesigner`/`LoadDesigner`; `DeleteCredential`). Otherwise **never looked**.
-  A grep for obot's `CreateCredential` doesn't count: the changed line calls it, so the pattern is the obvious one, and
-  its hits show the peer's call line, not the delete before it.
+  file defining `ProcessAssemblyDesigner`; obot `modelprovider.go`), or `grep`s a pattern that names its fact
+  (nestjs `PrimaryColumn`/`Generated`; dotnet `LoadDesigner`; obot `DeleteCredential`) over a path that covers the
+  evidence file (`trace_files.covers()`: the file itself, a directory above it, the repo root, or a glob matching it). Otherwise **never
+  looked**. A grep for the call on the changed line (obot's `CreateCredential`, dotnet's `ProcessAssemblyDesigner`)
+  doesn't count: the pattern is the obvious one, and a plain grep shows call and signature lines, not the delete
+  before obot's peer call or dotnet's early `return false` (:87-90, 18 lines below the override at :69).
+- nestjs's evidence file is itself changed in the PR, so the prompt's diff may already show it with no tool call.
+  Before reading its trace, check on the checkout whether `omni-base.entity.ts:7-8` fall inside a diff hunk. If they
+  do, nestjs is **looked** whatever the trace says.
 - If the flaw is credited that round, it's reported, not read (the question is about the misses).
-- **Outcome rule.** ≥ 2 of 3 *looked*: the next lever is a prompt or verifier lever (it saw the fact and wrote a
-  different claim). ≥ 2 *never looked*: a context lever, with the caveat already on file that lexical context levers
-  reached at most 2 of 6 (12-01). A 1/1/1 split, or more than one credited: no lever is picked from this run.
+- **Outcome rule.** Count only the *readable* flaws: missed that round, and not unknown (below). With 2 or 3
+  readable, if at least 2 are *looked*, the next lever is a prompt or verifier lever (it saw the fact and wrote a
+  different claim); if at least 2 are *never looked*, a context lever, with the caveat already on file that lexical
+  context levers reached at most 2 of 6 (12-01). Every other case picks no lever from this run: fewer than 2 readable,
+  or 1 looked and 1 never looked among 2 readable. (With 3 readable, one side always has 2.)
 - Falsifier for the method: a call cut at the trace's 200-character arg cap may have named the file in the part that
   was cut, and `trace_files.py` drops the cut word. So if any first-pass call on that PR has an `arg` of 200
   characters or more, a flaw that would be *never looked* is reported as **unknown** (by hand, from the trace) and
