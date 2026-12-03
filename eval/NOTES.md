@@ -3423,7 +3423,9 @@ reaches **U20, U23, U26 = 3 rows**, which is exactly the ≥ 3 bar. **But all th
 reach is one repo's taste, not yet a class. It does not touch the high-severity ranking metric, since the rows would stay `low`.
 Its noise, measured by a crude regex over every stored drop's verifier evidence: upstream, 292 of 1579 drops are worded
 on causation, 46 of them also say the claim holds, and 74 drops were self-declared pre-existing. So keeping
-them adds at most about 0.1–0.2 notes per upstream review. **Not built this shift.** Before building: (1) the next
+them adds at most about 0.1–0.2 notes per upstream review. *(Rule recovered and committed 2026-12-03 as
+`eval/replays/holds_not_caused.py`; see that day's entry. The three counts are stored drop entries, not distinct
+findings, and "74" counts only causation-worded drops.)* **Not built this shift.** Before building: (1) the next
 upstream PRs' maintainer catches get scored into this list as they land (append-only, same rule), and (2) the lever is
 built only if a non-GitPython row joins the three, with the noise bar (≤ 0.2 added notes per upstream review on a $0
 replay of stored drops) fixed in NOTES before the replay.
@@ -3643,3 +3645,29 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   A full round whose project has no clone, or whose prior commit is missing from the clone (an unpushed amend was
   in the review's checkout but is in no clone), is printed as *not replayed* and counted apart, never as 0
   (review153). Both full rounds here were replayed. `stored=null` agrees with a replayed 0 but can't confirm it.
+
+### 2026-12-03 · the rule behind "292 / 46 / 74" recovered, reproduced and committed ($0, store read only)
+
+BLAZE asked for the exact match rule behind the 2026-12-02 noise count (upstream miss list entry). NOTES called it
+"a crude regex" and the regex was never committed. It was found in the 12-02 07:51Z session's command and is now
+`eval/replays/holds_not_caused.py`, kept exactly as first run: the unit is one entry in a stored review's `dropped`
+list; the field is `verification.evidence` (the verifier's prose only); *causation-worded* = `pre-existing|not caused
+by|baseline (behaved|had|already)|same (way|behaviour) before|not a regression|predates`; *holds* = causation-worded and
+`claim (still )?holds|is real|the (first half|defect) holds|the drop is real|real but`; *self-declared* =
+causation-worded and the drop's `non_blocking` is "not caused by this change". `--before 2026-12-02T02:51:13`
+(review `started`, naive local time) **reproduces upstream 1579 / 292 / 46 / 74 exactly**. The whole store today
+gives 1581 / 293 / 46 / 74.
+
+**What the old wording got wrong, reported beside the rule and not fixed in it.**
+- **Entries, not findings.** A drop carried or re-verified across incremental rounds is counted once per round.
+  Deduped by (repo, id), the cut store is 781 / 149 / 27 / 41.
+- **"74 self-declared pre-existing" is gated on the causation pattern.** The field alone is on 123 entries (59 unique).
+- **`is real` has no word boundary**, so it matches "is really". With the boundary: 43 entries (26 unique).
+- **Hand read of the 27 unique "holds" matches:** 24 say the defect is real and name causation. In at least 4 of
+  those, the verifier also names another failed test (wrong cited line, falsification test, reachability). The 3
+  false matches are "the claim is really about…", "reachability is real" on a style nit, and a conditional
+  ("even if the gap is real, the change didn't cause it").
+
+**For the lever's noise bar** (≤ 0.2 added notes per upstream review): the deduped 24 / 27 is the better input. The
+lever stays unbuilt until a non-GitPython row joins the three (rule above, unchanged).
+
