@@ -3753,3 +3753,40 @@ so it can't move the ranking metric. As an upstream feature it supersedes the 12
 non-GitPython row that lever waited for, though the reason here is "callers updated", not causation). It is worth
 building only with the structured field, and only if johnr wants more upstream low notes (~0.2 per review, ~60% true).
 Outside work on why the verifier slides to the old code as its yardstick: `docs/research/2026-12-oracle-misses.md`.
+
+### 2026-12-03 · `crucible-rb:r10`: a main-branch image whose runs carry `stage` and `tool_trace`, checked; the 3-PR trace read pre-registered ($0.004)
+
+**Gap.** Every lever since 11-30 ends "read through `tool_trace` on the next paid run". No image can produce one:
+r9seat/r9rf/r9mn predate both `tool_trace` (38a36d4) and the `stage` field (3bfbaeb), and r8c is older still. A paid
+run started from any of them would come back with neither, so it couldn't split "never looked" from "looked and
+dismissed".
+**Built** on blaze-3: `crucible-rb:r10` (image cf3144b19a93, `~/rb-work/img10`), r9mn's `agent.sh`, `to_findings.py`,
+`claude` 2.1.319 and Dockerfile, with its knob line removed, and a git archive of main a71451b in `src` (`REF`).
+**Checked**, each with what would have shown it wrong:
+- The installed `crucible/*.py` hash the same as a71451b's tracked ones (one sha256 over the sorted per-file sums:
+  7cc20b2e458d876e on both sides).
+- Inside the image: no `CRUCIBLE_*` variable is set. `tool_trace_on()` True, `recall_first()` False, `seats()` 1,
+  `verify_batch_on()` False, mentions unset, `prior_open_on()` True. prior_open has nothing to reopen in a fresh
+  `CRUCIBLE_HOME`, so it's a no-op in the bench. So r10 is the R8 baseline harness plus the record fields; no arm
+  knob is on.
+- **The harness's pinned CLI emits what the trace parser reads.** `tool_trace` was checked on Claude Code 2.1.325;
+  the image ships 2.1.319. One `util.claude()` call on the desktop with that exact binary first on PATH (sha256
+  prefix dabafec82ca1319f, the same on both machines; Haiku, Read tool, a JSON schema, $0.004) returned the structured
+  result and a trace `[{"tool": "Read", "arg": "m.py"}]`. A mismatch would have failed every tool call in the run,
+  not just dropped the trace.
+- `agent.sh` copies review.json beside findings.json under `RB_CONFIG_KEEP_REVIEW=1`, so the trace and stages
+  survive the run.
+
+**Pre-registered read for the 3-PR trace run** (main session's call; lanes don't run ReviewBench). PRs: the 3
+right-line-other-claim flaws, nestjs-yalc #0, dotnet/android #0, obot #0 (11-30 table). Image r10, R8's harness
+(`--nits`, budget 5, `RB_CONFIG_KEEP_REVIEW=1`), one round, ceiling $10. Per flaw, `trace_files.py` on that PR's
+review.json, first-pass calls only (`kind` review, label a pass):
+- **looked**: some call `read`s the evidence file named in the 11-30 table (nestjs `omni-base.entity.ts`; dotnet the
+  file defining `ProcessAssemblyDesigner`; obot `modelprovider.go`), or `grep`s a pattern that names its symbol
+  (`PrimaryColumn`/`Generated`; `ProcessAssemblyDesigner`/`LoadDesigner`; `CreateCredential`). Otherwise **never looked**.
+- If the flaw is credited that round, it's reported, not read (the question is about the misses).
+- **Outcome rule.** ≥ 2 of 3 *looked*: the next lever is a prompt or verifier lever (it saw the fact and wrote a
+  different claim). ≥ 2 *never looked*: a context lever, with the caveat already on file that lexical context levers
+  reached at most 2 of 6 (12-01). A 1/1/1 split, or more than one credited: no lever is picked from this run.
+- Falsifier for the method: a traced call whose `arg` was cut at 200 characters before its path. `trace_files.py`
+  drops the cut word, so a *never looked* that rests on a cut call is reported as unknown, not as never looked.
