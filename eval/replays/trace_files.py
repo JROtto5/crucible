@@ -422,14 +422,40 @@ def files_looked(trace):
     return {p: sorted(v) for p, v in seen.items()}
 
 
+def entry_head(c):
+    """One tool_trace entry -> its header line: kind, label, call count, and why its calls may not be all of them
+    (`truncated`: more than the TRACE_MAX_CALLS kept; `timed_out`: cut short)."""
+    flags = [f for f in ("truncated", "timed_out") if c.get(f)]
+    return (f"-- {c.get('kind')} n_calls={c.get('n_calls')}" + (" " + " ".join(f.upper() for f in flags) if flags else "")
+            + (f" | {str(c.get('label'))[:100]}" if c.get("label") else ""))
+
+
 def main(argv):
-    for f in argv:
+    """trace_files.py [--kind K] [--wide] review.json ...: per tool_trace entry, a header (entry_head), then each call
+    with the files it looked at. --kind keeps only entries of that kind (`review` = the first-pass calls; verify,
+    seat2, ... are other kinds). --wide prints whole args, not the first 70 characters. A call whose arg reached the
+    trace's ARG_CAP is marked CUT: its last word was cut and dropped, so a path there is not seen."""
+    kind, wide, files = None, False, []
+    it = iter(argv)
+    for a in it:
+        if a == "--kind":
+            kind = next(it, None)
+        elif a == "--wide":
+            wide = True
+        else:
+            files.append(a)
+    for f in files:
         d = json.load(open(f))
         print(f"== {f}")
         for c in d.get("tool_trace") or []:
+            if kind and c.get("kind") != kind:
+                continue
+            print(entry_head(c))
             for e in c.get("calls") or []:
                 hits = looked_at(e)
-                print(f"  {e.get('tool'):5} {str(e.get('arg'))[:70]!r}")
+                arg = str(e.get("arg"))
+                cut = " CUT" if len(arg) >= ARG_CAP else ""
+                print(f"  {e.get('tool'):5} {(arg if wide else arg[:70])!r}{cut}")
                 for h in hits:
                     print(f"        {h['how']:4} {h['path']}" + (f" [{h['lines']}]" if h.get("lines") else ""))
 

@@ -3779,10 +3779,14 @@ dismissed".
 
 **Pre-registered read for the 3-PR trace run** (main session's call; lanes don't run ReviewBench). PRs: the 3
 right-line-other-claim flaws, nestjs-yalc #0, dotnet/android #0, obot #0 (11-30 table). Image r10, R8's harness
-(`--nits`, budget 5, `RB_CONFIG_KEEP_REVIEW=1`), one round, ceiling $10. Per flaw, `trace_files.py` on that PR's
-review.json, first-pass calls only (`kind` review, label a pass):
-- **looked**: some call `read`s the evidence file named in the 11-30 table (nestjs `omni-base.entity.ts`; dotnet the
-  file defining `ProcessAssemblyDesigner`; obot `modelprovider.go`), or `grep`s a pattern that names its fact
+(`--nits`, budget 5, `RB_CONFIG_KEEP_REVIEW=1`), one round, ceiling $10. Per flaw, read that PR's review.json with
+`eval/replays/trace_files.py --kind review --wide` (first-pass entries only; verify, seat2 and sweep calls are other
+kinds and don't count; whole args; a header per entry with `TRUNCATED`/`TIMED_OUT`, and `CUT` on an arg at the cap):
+- **looked**: some call `read`s the evidence file named in the 11-30 table, over lines that include the fact's
+  (nestjs `examples/omnikernel-module/src/base/omni-base.entity.ts` :7-8; dotnet
+  `src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs` :87-90; obot
+  `pkg/api/handlers/modelprovider.go` :294-302). A read with no line range (a whole-file Read or `cat`) counts; one whose
+  range misses the fact's lines doesn't. Or it `grep`s a pattern that names its fact
   (nestjs `PrimaryColumn`/`Generated`; dotnet `LoadDesigner`; obot `DeleteCredential`) over a path that covers the
   evidence file (`trace_files.covers()`: the file itself, a directory above it, the repo root, or a glob matching it). Otherwise **never
   looked**. A grep for the call on the changed line (obot's `CreateCredential`, dotnet's `ProcessAssemblyDesigner`)
@@ -3798,6 +3802,7 @@ review.json, first-pass calls only (`kind` review, label a pass):
   context levers reached at most 2 of 6 (12-01). Every other case picks no lever from this run: fewer than 2 readable,
   or 1 looked and 1 never looked among 2 readable. (With 3 readable, one side always has 2.)
 - Falsifier for the method: a call cut at the trace's 200-character arg cap may have named the file in the part that
-  was cut, and `trace_files.py` drops the cut word. So if any first-pass call on that PR has an `arg` of 200
-  characters or more, a flaw that would be *never looked* is reported as **unknown** (by hand, from the trace) and
-  counts toward neither side of the outcome rule. The same goes for a pass that hit the 150-call cap.
+  was cut, and `trace_files.py` drops the cut word. So if any first-pass call on that PR is marked `CUT`, a flaw that
+  would be *never looked* is reported as **unknown** and counts toward neither side of the outcome rule. The same
+  goes for a first-pass entry marked `TRUNCATED` (past the 150-call cap) or `TIMED_OUT`. `--kind`, `--wide` and the
+  marks were added for this read (self-review review162), with a test.
