@@ -5,4 +5,23 @@ JROtto5__crucible	main	c250fda2b9	full	prior=d5bf7ec2bb	reopen=0	stored=null
 JROtto5__crucible	main	846086cc35	incremental	prior=-	reopen=-	stored=null
 JROtto5__crucible	main	aae40859f8	incremental	prior=-	reopen=-	stored=null
 JROtto5__crucible	main	9c1d6e25c3	incremental	prior=-	reopen=-	stored=null
-done reviews since 2026-12-02T13:25: 7; full 2, incremental 5; reopened (replayed) 0; full rounds not replayed (not counted) 0
+JROtto5__crucible	main	59d27289e8	full	prior=9c1d6e25c3	reopen=0	stored=null
+JROtto5__crucible	main	56f58f3310	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	2051f177ac	full	prior=56f58f3310	reopen=0	stored=null
+JROtto5__crucible	main	1c1db04001	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	0ff0871bca	full	prior=1c1db04001	reopen=0	stored=null
+JROtto5__crucible	main	a71451b4c3	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	1d32ece826	full	prior=a71451b4c3	reopen=0	stored=null
+JROtto5__crucible	main	2411ea5330	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	1bf5ae2e12	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	01b49161d4	incremental	prior=-	reopen=-	stored=null
+JROtto5__crucible	main	3f871444c9	full	prior=01b49161d4	reopen=0	stored=null
+JROtto5__crucible	main	f4894a3366	full	prior=3f871444c9	reopen=0	stored=null
+JROtto5__crucible	main	cc29af93ee	incremental	prior=-	reopen=-	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	eb0221db0f	full	prior=-	reopen=0	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	012c0082f4	incremental	prior=-	reopen=-	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	965169d723	incremental	prior=-	reopen=-	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	fbbb601945	incremental	prior=-	reopen=-	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	8b985648b6	full	prior=fbbb601945	reopen=0	stored=null
+gkjohnson__three-gpu-pathtracer	webgpu/wavefront-spawn-first	6324728da3	incremental	prior=-	reopen=-	stored=null
+done reviews since 2026-12-02T13:25: 26; full 10, incremental 16; reopened (replayed) 0; full rounds not replayed (not counted) 0
