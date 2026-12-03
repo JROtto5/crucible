@@ -3646,9 +3646,10 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   in the review's checkout but is in no clone), is printed as *not replayed* and counted apart, never as 0
   (review153). Both full rounds here were replayed. `stored=null` agrees with a replayed 0 but can't confirm it.
 - **Second record, 2026-12-03 13:3x ET ($0, same command, output regenerated).** 26 done reviews since a1eaa38: 10
-  full rounds, 16 incremental. 9 full rounds are crucible's own self-review; 8 had a prior, all replayed, **reopened
-  0**. The 10th, and the first upstream round with a prior, is three-gpu-pathtracer 8b985648 (branch
-  `webgpu/wavefront-spawn-first`, prior fbbb6019). On the first run of the script it printed *not replayed (no clone)*.
+  full rounds, 16 incremental. 8 full rounds are crucible's own self-review, all with a prior, all replayed, **reopened
+  0**. 2 are three-gpu-pathtracer's (branch `webgpu/wavefront-spawn-first`): eb0221db had no prior, so nothing to
+  reopen. 8b985648 (prior fbbb6019) is the first upstream round with a prior. On the first run of the script it
+  printed *not replayed (no clone)*.
   Those branches are git worktrees of one repo, so `vanish_split.CLONES` now names its object store (`pathtracer-aniso`).
   Replayed, it reopens **0**. Its round log has no "verified again" line, and its review.json has no `prior_open` key,
   which agrees. So n = 0 reopened findings over 9 replayed full rounds with a prior, 1 of them upstream. The falsifier
