@@ -3675,3 +3675,44 @@ gives 1581 / 293 / 46 / 74.
 **For the lever's noise bar** (≤ 0.2 added notes per upstream review): the deduped 24 / 27 is the better input. The
 lever stays unbuilt until a non-GitPython row joins the three (rule above, unchanged).
 
+
+### 2026-12-03 · confirmed-mechanism drops: a $0 reach replay pre-registered (rule and bars before the script exists)
+
+**Where the idea came from (post hoc, said up front).** The test-gap probe's misses (12-02) were *oracle* misses: the
+call traced the flawed behaviour and accepted it against the old code or "handled gracefully". Outside work says that
+is the expected failure: LLM-written test oracles mostly encode the *actual* behaviour, not the intended one
+(Konstantinou, Degiovanni, Papadakis, arXiv 2410.21136; notes in `docs/research/2026-12-oracle-misses.md`). Our
+verifier has the same yardstick choice when it drops a claim whose mechanism it has confirmed. Before writing this I
+had seen U20/U23/U26's drops (pre-existing, GitPython; upstream list), U04's drop summary (callers updated, an
+unstable-API note) and, today, seat-s1's drop of TRAIN Maui #3 (`Throwing NotSupportedException from
+PlatformUpdateSource leaves the element stuck in Opening`, "Mechanism is accurate but does not survive the
+falsification test": unsupported platform, throw intended). So G1 below can pass partly by construction; G2 and G3
+are the bars that can still fail, and a paid subset arm would be the real test.
+
+**Lever (not built).** A dropped finding whose verifier evidence confirms the mechanism is kept as a non-blocking
+`low` ("confirmed; dropped because …") instead of being dropped, whatever the drop reason (pre-existing, intended,
+unsupported, unreachable). It generalises the 12-02 pre-existing lever, which waits for a non-GitPython row.
+
+**Rule, fixed here.** Unit: one entry of a review's `dropped` list (findings only; `nits_dropped` not read), deduped by
+(repo, id) upstream and by (PR, id) on TRAIN. Field: `verification.evidence`. *Confirmed* = `holds_not_caused.py`'s
+word-bounded holds pattern, or `\bmechanism (?:is )?(?:accurate|correct|real|confirmed)\b|\bmechanism holds\b|
+\b(?:claim|defect) is (?:accurate|confirmed)\b` (case-insensitive), with at least one match that has no "even if"
+earlier in its own sentence (the same gate as `unconditional_hold`). No causation clause: any drop reason counts.
+Stores: upstream = `~/.crucible/reviews` minus JROtto5__crucible; TRAIN = ReviewBench runs r8base, r8train, seat-s1,
+rf-s1 (blaze-3, `drops_train.py`'s TRAIN-only refusal of sealed keys).
+
+**Reach.** A missed flaw is reached when a *confirmed* drop names its claim (same faulty element and consequence, by
+hand, the upstream list's `raised` rule): upstream rows scored `dropped`/`near`/`file`/`none`, from a review started
+before the catch; TRAIN flaws (`flaws_train.tsv`) in a run whose `flaws_reach.out` cell is not `C`.
+
+**Bars.**
+- **G1:** ≥ 3 distinct missed flaws reached, from ≥ 2 repos.
+- **G2:** ≥ 1 of them is a TRAIN flaw (a golden high item), or the lever can't move the ranking metric.
+- **G3 (noise):** unique confirmed drops per review ≤ 0.5 in each store (upstream per stored review, TRAIN per
+  PR-run). Each one would be a kept low that the verifier itself thought should go.
+- Printed, not barred: the drop reasons (`non_blocking` field, else the first falsification clause) of the confirmed
+  drops, and a hand read of 20 of them (true / false), drawn by the script's fixed order.
+
+**Outcomes.** G1–G3 met: build `CRUCIBLE_KEEP_CONFIRMED=1` with tests and self-review, then a TRAIN subset arm (the
+reached PRs + the 3 clean ones, ≤ 13 PRs) with bars registered first. G1 met but not G2: upstream-only note, no arm,
+written here. G3 fails: written off here with the rate.
