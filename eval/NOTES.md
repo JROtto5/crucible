@@ -3812,3 +3812,45 @@ kinds and don't count; whole args; a header per entry with `TRUNCATED`/`TIMED_OU
   unknown. `--kind`, `--wide` and the
   marks were added for this read (self-review review162), with a test; the missing-kind and `NO ENTRY`
   checks after review163/164, with no 5th round (cap).
+
+### 2026-12-03 · Fable 5.2 as the reviewer, on the 13 stage-1 TRAIN PRs: bars pre-registered (before the image or any call)
+
+**Why this lever (FOCUS 12-03, "a different/stronger model for the first pass only").** Six levers have failed their
+gates on T, the 8 TRAIN high flaws neither r8 round credits (12-01 "round variance, read"). Every one of them changed
+the brief, the context or the number of looks. None changed the reader. **$0 check: none of the 13 PRs was ever reviewed
+by Fable.** r8train's `review_model` is Opus on 11 and Sonnet on 2 (katana, ia-dev-environment: an Opus author was
+detected), and seat-s1/rf-s1 are Opus and Sonnet too. So no stored run can say whether a stronger reader writes a
+different claim at nestjs/dotnet/obot's lines, and the
+COST RULE's "≤ 13 PRs when no $0 test can show the effect" applies (FOCUS 12-03). The 11-09/11-10 eval entries are not
+evidence either way: 20 small single-bug cases, recall at the ceiling for every arm.
+
+**Arm (one knob).** Image `crucible-rb:r10fb` = `crucible-rb:r10` (main a71451b, no arm knob, carries `stage` and
+`tool_trace`) plus `ENV CRUCIBLE_REVIEW_MODEL=claude-fable-5-2 CRUCIBLE_VERIFY_MODEL=claude-sonnet-5-5`. The review
+model drives every review-kind call: the first pass and, when the budget lets them run, the bug and nit sweeps.
+The verifier is pinned to r8train's verifier on 11 of the 13. Without the pin, `pick_models` would move it to Opus
+for all 13. On katana and ia-dev, r8train verified with Opus, so they differ from r8train in the verifier too; their
+cells are read with that caveat. Same harness as R8/stage 1 (`rb-run-set.sh`, `--nits`, `RB_CONFIG_BUDGET=5`,
+`RB_CONFIG_KEEP_REVIEW=1`, Claude Code 2.1.319, one round, the Sonnet 5 judge), `SET=train60 PRS="7 8 13 25 29 86 90 92
+151 192 2 5 19"`, run `fb-s1`, account #18 (44% weekly at the start). Budget stays $5: this tests the shippable
+setting, not an unbounded model. Fable's dearer passes may push files into `coverage.missing`; those are printed as
+`budget` and still count as not reached.
+**Checked first ($0.08):** the pinned 2.1.319 binary runs `claude-fable-5-2` through `util.claude()` with the Opus
+fallback off and returns the structured result. A refused Fable call in the run falls back to Opus
+(`model_fallbacks` in review.json). Such a PR is not a Fable sample: it reaches nothing and loses what r8train
+credited there.
+
+**Bars, read by `eval/replays/arm_reach.py fb-s1` (committed with this entry; placebo on stored runs reproduces rf-s1
+1 of 8 / 2 lost, seat-s1 1 / 2, r8base 0 / 1 and their costs):**
+- **G** the arm reaches **≥ 3 of the 8 T flaws** (rounds_reach's reach rule: a covering candidate that joins to a kept
+  finding or nit of the arm's review.json).
+- **L** of the 6 flaws r8train credits on the 13, the arm loses **≤ 2** (seat-s1 and rf-s1 each lost 2).
+- **P** high-view micro precision over the 13 **≥ 90%** (stage1.HIGH_P_MIN).
+- **C** mean `cost_usd` over the 13 **≤ $4.05** (the amended stage-1 cap). A PR with no review.json is charged $5.
+
+**What each outcome leads to.** All four pass → a wider TRAIN arm (the other 47 TRAIN PRs, ≈ $200), registered
+here before it runs. Held-out stays sealed until that passes. G passes but C or L fails → one cheaper or narrower
+Fable arm (Fable for the first pass only, the sweeps on Opus), with bars registered first. G fails → the reader is
+not the bottleneck for these flaws at a $5 budget. It is written off in one line, with the near titles printed beside
+the 4 runs' titles at the same lines. As a bonus read (no bar), nestjs/dotnet/obot's first-pass `tool_trace` is read
+by the 12-03 r10 rule ("looked" vs "never looked") and labelled as a Fable trace, not the r10 baseline read.
+Spend ceiling: the $5 budget per PR caps the review side at ≈ $65; the judge is extra (stage 1's ran ≈ $5–10).
