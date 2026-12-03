@@ -12184,6 +12184,37 @@ class TestTraceFiles(unittest.TestCase):
                                                     {"tool": "Read", "arg": "a.py"}]}]), {"a.py": ["grep", "read"]})
 
 
+    def test_main_kind_filter_and_cut_marks(self):
+        import contextlib, io
+        m = self._mod()
+        cut = "grep -rn foo " + "x" * (m.ARG_CAP - 13)
+        self.assertEqual(len(cut), m.ARG_CAP)
+        d = {"tool_trace": [
+            {"kind": "review", "model": "o", "n_calls": 200, "truncated": True, "label": "pass 1: a.go",
+             "calls": [{"tool": "Read", "arg": "a.go"}, {"tool": "Bash", "arg": cut}]},
+            {"kind": "verify", "model": "o", "n_calls": 1, "timed_out": True,
+             "calls": [{"tool": "Read", "arg": "b.go"}]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            f = os.path.join(tmp, "review.json")
+            with open(f, "w") as fh:
+                json.dump(d, fh)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["--kind", "review", f])
+            text = out.getvalue()
+            self.assertIn("-- review n_calls=200 TRUNCATED | pass 1: a.go", text)
+            self.assertIn("read a.go", text)
+            self.assertNotIn("b.go", text)                  # the verify entry is filtered out
+            self.assertEqual(text.count(" CUT"), 1)          # only the arg at the cap
+            self.assertNotIn("x" * 80, text)                 # 70-char preview by default
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["--wide", f])
+            text = out.getvalue()
+            self.assertIn("x" * 80, text)
+            self.assertIn("-- verify n_calls=1 TIMED_OUT", text)
+
+
 class TestSliceTrain(unittest.TestCase):
     """eval/replays/slice_train.py (lever 1, pre-registered b366890): which names count as calls and definitions, and
     what one PR's slice attaches."""
