@@ -62,7 +62,7 @@ def main(argv):
     if argv[1:2] == ["--before"] and len(argv) == 3:
         before = argv[2]
     elif len(argv) != 1:
-        sys.exit(__doc__.split("\n")[0])
+        sys.exit("usage: holds_not_caused.py [--before YYYY-MM-DDTHH:MM:SS]")
     c = count(os.environ.get("CRUCIBLE_HOME", os.path.expanduser("~/.crucible")), before)
     print(f"store: reviews started <= {before or 'any time'} (naive local time)")
     for grp in ("upstream", "self"):
