@@ -12462,6 +12462,41 @@ class TestPriorOpenLog(unittest.TestCase):
                           m.summary(list(got.values()), "x"))
 
 
+class TestHoldsNotCaused(unittest.TestCase):
+    """eval/replays/holds_not_caused.py: the rule behind NOTES' 292 / 46 / 74, kept as first run, flaws beside it."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_holds", os.path.join(d, "holds_not_caused.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_counts_entries_unique_ids_gate_and_cut(self):
+        m = self._mod()
+        nc = "not caused by this change"
+        d = lambda i, ev, nb=None: {"id": i, "non_blocking": nb, "verification": {"evidence": ev}}
+        recs = {("o__r", "a"): {"started": "2026-12-01T10:00:00", "dropped": [
+                    d("1", "The claim holds, but it predates the range.", nc),
+                    d("2", "The claim is really about line 9. Not caused by this change.", nc),
+                    d("3", "Wrong line.", nc)]},
+                ("o__r", "b"): {"started": "2026-12-01T11:00:00", "dropped": [d("1", "Claim holds; pre-existing.", nc)]},
+                ("o__r", "c"): {"started": "2026-12-03T00:00:00", "dropped": [d("9", "pre-existing")]},
+                ("JROtto5__crucible", "s"): {"started": "2026-12-01T10:00:00", "dropped": [d("1", "not a regression")]}}
+        with tempfile.TemporaryDirectory() as h:
+            for (proj, sha), r in recs.items():
+                os.makedirs(os.path.join(h, "reviews", proj, sha))
+                U.write_json(os.path.join(h, "reviews", proj, sha, "review.json"), dict(r, repo=proj))
+            c = m.count(h, before="2026-12-02T00:00:00")
+            up = lambda k: c["upstream", k]
+            self.assertEqual((up("dropped"), up("dropped unique"), up("causal"), up("causal unique")), (4, 3, 3, 2))
+            # "is really" matches the registered rule, not the word-bounded one
+            self.assertEqual((up("holds"), up("holds unique"), up("holds_wb"), up("holds_wb unique")), (3, 2, 2, 1))
+            # declared is gated on the causal pattern; declared_any is the field alone
+            self.assertEqual((up("declared"), up("declared_any"), up("declared_any unique")), (3, 4, 3))
+            self.assertEqual((c["self", "dropped"], c["self", "causal"]), (1, 1))
+            self.assertEqual(m.count(h)["upstream", "dropped"], 5)
+
+
 class TestVanishSplit(unittest.TestCase):
     """eval/replays/vanish_split.py: the pre-registered split of findings that vanish into a full re-review."""
     def _mod(self):
