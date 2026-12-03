@@ -461,8 +461,13 @@ def budget_forecast(n_passes, model, limit, hold=0.0, nits=False):
     if rate <= 0 or need <= avail:
         return None
     covers = max(1, min(n_passes - 1, int(avail // rate)))
+    # the nit hold is 15% of the budget up to its cap, so it grows with the budget suggested: step up in $0.50 until
+    # what the passes get at that budget covers them
+    suggest = -(-need * 2 // 1) / 2
+    while suggest - (nits_reserve_usd(suggest) if hold else 0.0) < need:
+        suggest += 0.5
     return {"passes": n_passes, "rate_usd": rate, "rate_from": source, "passes_usd": need, "limit_usd": limit,
-            "hold_usd": round(hold, 2), "covers": covers, "suggest_budget": round(-(-(need + hold) * 2 // 1) / 2, 1)}
+            "hold_usd": round(hold, 2), "covers": covers, "suggest_budget": round(suggest, 1)}
 
 
 def forecast_line(fc):
@@ -2856,10 +2861,6 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         full_texts = since_texts(files, digested)
         pass_hold = nits_reserve_usd(budget.limit) if nits else 0.0
         pass_budget = HeldBudget(budget, pass_hold) if pass_hold else budget
-        fc = budget_forecast(len(chunks), review_model, budget.limit, pass_hold, bool(nits))
-        if fc:
-            record["budget_forecast"] = fc
-            log(forecast_line(fc))
         sweep_chunks, sweep_notes = [], []             # the reviewed passes, for the nit sweep's second look
         recall = recall_first()
         schema = FINDINGS_NITS_SCHEMA if nits else FINDINGS_SCHEMA
@@ -2869,8 +2870,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             log("  recall-first reporting (CRUCIBLE_RECALL_FIRST=1): no findings cap in the prompt, the description "
                 "checked as a spec"
                 + ("" if draft_text.strip() else "; no description to check"))
-        def run_pass(i, ch, pbudget):
-            """One review pass -> (ch, docs, out | None, cost, status). Runs in a worker thread for passes 2..n."""
+        def prep_pass(a):
+            """(i, ch) -> (prompt, cache key, docs) for one review pass, built before any pass runs so the budget
+            forecast can leave out passes the cache answers. Runs in a worker thread."""
+            i, ch = a
             since = since_note(prev_sha, record["incremental"]["amended"], ch, full_texts, base) if prev_sha else ""
             docs = docs_note(repo, sha, dfiles if prev_sha else files, ch, files) if nits else ""
             if nits:
@@ -2886,7 +2889,11 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                        docs, recall, draft_text)
             if lens:
                 prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
-            key = hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32]
+            return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], docs
+
+        def run_pass(i, ch, pbudget):
+            """One review pass -> (ch, docs, out | None, cost, status). Runs in a worker thread for passes 2..n."""
+            prompt, key, docs = preps[i - 1]
             hit = None if fresh else cache_hit(key, budget, "review")
             if hit:
                 if isinstance(pbudget, ShareBudget):
@@ -2910,6 +2917,14 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         # the first pass always runs alone on the whole budget, so a small one still reviews something; the rest run
         # pass_jobs() at a time, each call capped by a reserved share of what is left (ShareBudget), so the calls in
         # flight can't overspend the budget or the nit hold; too little left for a useful share runs them serially
+        with cf.ThreadPoolExecutor(max_workers=pass_jobs()) as ex:     # the notes grep the checkout: in parallel
+            preps = list(ex.map(prep_pass, enumerate(chunks, 1)))
+        # a cache hit costs nothing (a --force re-run of the same commit), so only the passes that will call count
+        fc = budget_forecast(sum(fresh or cache_get(k) is None for _, k, _ in preps), review_model, budget.limit,
+                             pass_hold, bool(nits))
+        if fc:
+            record["budget_forecast"] = fc
+            log(forecast_line(fc))
         results = [run_pass(1, chunks[0], budget)] if chunks else []
         jobs = pass_jobs(pass_budget.remaining())
         if len(chunks) > 1 and jobs > 1:

@@ -8633,6 +8633,23 @@ class TestNitTier(unittest.TestCase):
         r, _ = self._run([], nits=None, budget=1.0, review_cost=0.30, passes=5)
         self.assertEqual([c["status"] for c in r["coverage"]["chunks"]].count("reviewed"), 4)
 
+    def test_budget_forecast_leaves_out_cached_passes(self):
+        """review166: a --force re-run whose passes all hit the cache makes no review call, so it must not warn."""
+        from unittest import mock
+        real_fc, real_get, seen = V.budget_forecast, V.cache_get, []
+
+        def fc(n, *a, **kw):
+            seen.append(n)
+            return real_fc(n, *a, **kw)
+        # every pass looks cached when the forecast counts; the passes themselves then miss as usual
+        with mock.patch.object(V, "budget_forecast", fc), \
+                mock.patch.object(V, "cache_get", lambda k: {} if not seen else real_get(k)):
+            r, _ = self._run([self._f("a nit", 2)], budget=1.0, review_cost=0.30, passes=5)
+        self.assertEqual(seen, [0])
+        self.assertNotIn("budget_forecast", r)
+        r, _ = self._run([self._f("a nit", 2)], budget=1.0, review_cost=0.30, passes=5, env={"CRUCIBLE_PASS_USD_EST": ""})
+        self.assertEqual(r["budget_forecast"]["passes"], 5)       # the same review uncached does warn
+
     def test_budget_forecast_before_the_passes(self):
         """The 11-18 Pickrate review (86 files, --budget 6) learned only at the end that 14 files went unreviewed."""
         from unittest import mock
@@ -8646,6 +8663,15 @@ class TestNitTier(unittest.TestCase):
             self.assertIn("less $0.75 held for nits: expect about 7 to run", line)
             self.assertIn("--budget 15.5 would cover", line)
             self.assertEqual(V.budget_forecast(24, "claude-opus-5-5", 5.0)["rate_from"], "p75 opus pass")
+            # a small budget's hold grows with the suggestion: at $5.00 the hold is $0.75 and 16 x $0.30 = $4.80
+            # doesn't fit in the $4.25 left (review166), so the suggestion steps up to where it does
+            fc = V.budget_forecast(16, "claude-sonnet-5-5", 1.0, V.nits_reserve_usd(1.0), nits=True)
+            self.assertEqual(fc["suggest_budget"], 6.0)         # at $5.50 the $0.75 hold leaves $4.75
+            self.assertGreaterEqual(6.0 - V.nits_reserve_usd(6.0), fc["passes_usd"])
+            for n, lim in ((5, 1.0), (7, 2.0), (12, 3.0), (30, 6.0)):     # the suggestion always covers, with nits
+                fc = V.budget_forecast(n, "claude-opus-5-5", lim, V.nits_reserve_usd(lim), nits=True)
+                self.assertGreaterEqual(fc["suggest_budget"] - V.nits_reserve_usd(fc["suggest_budget"]), fc["passes_usd"])
+            self.assertEqual(V.budget_forecast(5, "claude-opus-5-5", 1.0)["suggest_budget"], 3.0)   # no hold: 5 x $0.54
             self.assertIsNone(V.budget_forecast(24, "claude-opus-5-5", None))      # no limit: nothing to say
             self.assertIsNone(V.budget_forecast(1, "claude-opus-5-5", 0.1))        # one pass always runs
             self.assertIsNone(V.budget_forecast(5, "claude-sonnet-5-5", 1.2))      # 5 x $0.22 fits
