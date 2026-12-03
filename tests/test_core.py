@@ -12217,6 +12217,13 @@ class TestTraceFiles(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 m.main(["--kind", "reveiw", f])             # a typo or an untraced pass must say so, not print nothing
             self.assertIn("NO ENTRY of kind 'reveiw' (kinds present: review, verify)", out.getvalue())
+            for untraced in ({}, {"tool_trace": []}):        # an old image or tracing off: no trace at all
+                with open(f, "w") as fh:
+                    json.dump(untraced, fh)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    m.main(["--kind", "review", f])
+                self.assertIn("NO ENTRY of kind 'review' (kinds present: none, no tool_trace)", out.getvalue())
             for bad in (["--kind"], ["--kind", "--wide", f], ["--kind", f]):    # a missing kind must not print all
                 with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
                     m.main(bad)
