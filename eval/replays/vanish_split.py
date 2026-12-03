@@ -29,7 +29,9 @@ CLONES = {"JROtto5__crucible": f"{D}/crucible", "JROtto5__upstream-card": f"{D}/
           "lutris__lutris": f"{D}/oss-grind/work/lutris", "flightlessmango__MangoHud": f"{D}/oss-grind/work/mangohud",
           "Open-Wine-Components__umu-launcher": f"{D}/oss-grind/work/umu", "mrdoob__three.js": f"{D}/oss-grind/work/three.js",
           "supabase__supabase-js": f"{D}/oss-grind/work/supabase-js",
-          "Heroic-Games-Launcher__HeroicGamesLauncher": f"{D}/oss-grind/work/heroic"}
+          "Heroic-Games-Launcher__HeroicGamesLauncher": f"{D}/oss-grind/work/heroic",
+          # the pathtracer branches are worktrees of one repo; its object store is pathtracer-aniso's
+          "gkjohnson__three-gpu-pathtracer": f"{D}/oss-grind/work/next/pathtracer-aniso"}
 WIN = 2
 
 
