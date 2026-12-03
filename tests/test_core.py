@@ -12213,6 +12213,10 @@ class TestTraceFiles(unittest.TestCase):
             text = out.getvalue()
             self.assertIn("x" * 80, text)
             self.assertIn("-- verify n_calls=1 TIMED_OUT", text)
+            for bad in (["--kind"], ["--kind", "--wide", f], ["--kind", f]):    # a missing kind must not print all
+                with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
+                    m.main(bad)
+                self.assertIn("usage", str(cm.exception.code))
 
 
 class TestSliceTrain(unittest.TestCase):

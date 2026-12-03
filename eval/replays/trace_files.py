@@ -440,6 +440,8 @@ def main(argv):
     for a in it:
         if a == "--kind":
             kind = next(it, None)
+            if not kind or kind.startswith("--") or kind.endswith(".json"):
+                sys.exit("usage: trace_files.py [--kind K] [--wide] review.json ...  (--kind needs a kind, e.g. review)")
         elif a == "--wide":
             wide = True
         else:

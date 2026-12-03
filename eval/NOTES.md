@@ -3786,7 +3786,10 @@ kinds and don't count; whole args; a header per entry with `TRUNCATED`/`TIMED_OU
   (nestjs `examples/omnikernel-module/src/base/omni-base.entity.ts` :7-8; dotnet
   `src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs` :87-90; obot
   `pkg/api/handlers/modelprovider.go` :294-302). A read with no line range (a whole-file Read or `cat`) counts; one whose
-  range misses the fact's lines doesn't. Or it `grep`s a pattern that names its fact
+  range misses the fact's lines doesn't. `trace_files.py` gives a range only for Read's offset/limit and `sed -n`;
+  a `head`, `tail` or `awk` read prints with none, like `cat`. Those count only when the whole arg shows the shown
+  lines include the fact's: `head -N` with N at or past the fact's last line; `tail` and `awk` by hand from the arg,
+  and unknown if the arg can't settle it. Or it `grep`s a pattern that names its fact
   (nestjs `PrimaryColumn`/`Generated`; dotnet `LoadDesigner`; obot `DeleteCredential`) over a path that covers the
   evidence file (`trace_files.covers()`: the file itself, a directory above it, the repo root, or a glob matching it). Otherwise **never
   looked**. A grep for the call on the changed line (obot's `CreateCredential`, dotnet's `ProcessAssemblyDesigner`)
