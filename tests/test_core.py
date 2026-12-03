@@ -266,6 +266,37 @@ class TestBaseAndDirty(unittest.TestCase):
         sh(c, "git", "remote", "remove", "upstream")
         self.assertEqual(U.default_base(c), "origin/main")
 
+    def test_slug_follows_a_local_path_remote(self):
+        # a review copy cloned from a local checkout: its origin is a path, and the path's last two parts are not an
+        # owner/name (2026-11-18: /home/johnr/dev/upstream-card was filed as project "dev/upstream-card")
+        up = make_repo({"a.txt": "1\n"})
+        work = tempfile.mkdtemp(prefix="crucible-clone-")
+        sh(work, "git", "clone", "-q", up, "c")
+        c = os.path.join(work, "c")
+        self.assertIsNone(U.upstream_slug(c))       # the source has no remote: nothing names a project
+        self.assertEqual(U.project_key(c), "c")
+        sh(up, "git", "remote", "add", "origin", "git@github.com:own/proj.git")
+        self.assertEqual(U.upstream_slug(c), "own/proj")
+        self.assertEqual(U.project_key(c), "own__proj")
+        sh(c, "git", "remote", "set-url", "origin", "file://" + up)
+        self.assertEqual(U.upstream_slug(c), "own/proj")
+        sh(c, "git", "remote", "set-url", "origin", os.path.relpath(up, c))
+        self.assertEqual(U.upstream_slug(c), "own/proj")
+        # a path that isn't on this machine (a copy synced from another host) names nothing, not "dev/proj"
+        sh(c, "git", "remote", "set-url", "origin", "/nowhere/dev/proj")
+        self.assertIsNone(U.upstream_slug(c))
+        sh(c, "git", "remote", "set-url", "origin", "/nowhere/go/src/github.com/own/proj")
+        self.assertEqual(U.upstream_slug(c), "own/proj")
+        # two checkouts that point at each other: stop, don't recurse forever
+        sh(up, "git", "remote", "set-url", "origin", c)
+        sh(c, "git", "remote", "set-url", "origin", up)
+        self.assertIsNone(U.upstream_slug(c))
+        # network URLs keep their old reading, GitHub or not
+        for url, slug in (("https://github.com/own/proj.git", "own/proj"), ("ssh://git@gitlab.com/grp/proj", "grp/proj"),
+                          ("git@gitlab.com:grp/proj.git", "grp/proj")):
+            sh(c, "git", "remote", "set-url", "origin", url)
+            self.assertEqual(U.upstream_slug(c), slug, url)
+
     def test_default_base_stale_origin_head(self):
         # origin/HEAD left on a feature branch deleted upstream (still fetched, never pruned): verify asks the remote
         up = make_repo({"a.txt": "1\n"})
