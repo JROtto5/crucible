@@ -12505,6 +12505,8 @@ class TestHoldsNotCaused(unittest.TestCase):
         # a later unconditional match in the same text still counts
         self.assertTrue(m.unconditional_hold("Even if this is real, x; the defect holds and is pre-existing."))
         self.assertFalse(m.unconditional_hold("The claim is really about line 9."))
+        # a dot inside a file name or a number doesn't end the sentence
+        self.assertFalse(m.unconditional_hold("Even if the gap in util.py:38 is real, it is pre-existing."))
         d = lambda i, ev: {"id": i, "verification": {"evidence": ev}}
         with tempfile.TemporaryDirectory() as h:
             os.makedirs(os.path.join(h, "reviews", "o__r", "a"))
