@@ -3719,7 +3719,7 @@ written here. G3 fails: written off here with the rate.
 
 ### 2026-12-03 · confirmed-mechanism drops, read: G1 and G3 met, G2 NOT met; upstream-only note, no arm ($0)
 
-`eval/replays/keep_confirmed.py` (written after the entry above, rule unchanged), run on the desktop's
+`eval/replays/keep_confirmed.py` (written after the entry above; the matching rule is unchanged, but the printed reason is not the registered "first falsification clause": it is the evidence from the first confirming match on, cut to 160 characters, so a clause before that match isn't shown; no bar reads it, self-review review159), run on the desktop's
 `~/.crucible` for upstream and on blaze-3 for TRAIN (`train r8base r8train seat-s1 rf-s1`). Output committed:
 `eval/replays/data/keep_confirmed_{upstream,train}.out`.
 

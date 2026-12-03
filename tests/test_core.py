@@ -12536,6 +12536,9 @@ class TestKeepConfirmed(unittest.TestCase):
         self.assertFalse(m.confirmed("Even if the mechanism is accurate in util.py:38, it is unreachable."))
         self.assertTrue(m.confirmed("Even if unused. The mechanism is real here."))
         self.assertFalse(m.confirmed(None))
+        # the printed reason starts at the confirming match, not at an earlier gated one
+        x = {"verification": {"evidence": "Even if the cache is cold, the claim holds once. The mechanism is accurate."}}
+        self.assertEqual(m.reason(x), "mechanism is accurate.")
 
     def test_upstream_dedupes_skips_self_and_nits_and_rates_per_review(self):
         m = self._mod()
