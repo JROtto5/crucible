@@ -425,6 +425,55 @@ def pass_jobs(left=None):
     return n if left is None or PASS_SLOT_FLOOR_USD <= 0 else max(1, min(n, int(left // PASS_SLOT_FLOOR_USD)))
 
 
+# The 11-18 Pickrate review (86 files, --budget 6) learned only at the end that 14 files went unreviewed. So before
+# any pass runs, a budgeted review whose passes look too dear for it says so and names a budget that would cover them.
+# Rates: the 75th-percentile review-pass cost (cost_review_usd less sweeps and seat 2, over uncached reviewed passes),
+# measured 2026-12-03. Without --nits, the local store: Opus $0.54 (490 reviews, median $0.395), Sonnet $0.22 (453,
+# median $0.16). With --nits, ReviewBench R6-R8: Opus $0.60 (187, median $0.50), Sonnet $0.30 (31, median $0.25).
+# The p75, not the median: on the 22 R6-R8 PRs whose passes were cut, the median predicted ~8 passes where 5-7 ran.
+# A family with no measured rate uses Opus's, the dearer one. CRUCIBLE_PASS_USD_EST overrides the rate.
+PASS_USD_EST = {("opus", False): 0.54, ("sonnet", False): 0.22, ("opus", True): 0.60, ("sonnet", True): 0.30}
+
+
+def pass_rate_usd(model, nits=False):
+    """-> (USD per review pass, where the rate came from) for `model`."""
+    v = os.environ.get("CRUCIBLE_PASS_USD_EST", "").strip()
+    if v:
+        try:
+            return max(0.0, float(v)), "CRUCIBLE_PASS_USD_EST"
+        except ValueError:
+            pass
+    fam = next((f for f, _ in PASS_USD_EST if f in (model or "")), None)
+    tail = " with --nits" if nits else ""
+    if fam:
+        return PASS_USD_EST[(fam, bool(nits))], f"p75 {fam} pass{tail}"
+    return PASS_USD_EST[("opus", bool(nits))], f"p75 opus pass{tail}, no rate for this model"
+
+
+def budget_forecast(n_passes, model, limit, hold=0.0, nits=False):
+    """Before the review passes: None when there is no limit or the passes look affordable, else a dict saying how
+    many of `n_passes` the budget `limit` (less the nit `hold`) likely covers and the --budget that would cover them
+    all at the rate. The rate covers the passes only; verification costs extra on top."""
+    if limit is None or n_passes < 2:      # the first pass always runs on the whole budget
+        return None
+    rate, source = pass_rate_usd(model, nits)
+    need, avail = round(n_passes * rate, 2), max(0.0, limit - hold)
+    if rate <= 0 or need <= avail:
+        return None
+    covers = max(1, min(n_passes - 1, int(avail // rate)))
+    return {"passes": n_passes, "rate_usd": rate, "rate_from": source, "passes_usd": need, "limit_usd": limit,
+            "hold_usd": round(hold, 2), "covers": covers, "suggest_budget": round(-(-(need + hold) * 2 // 1) / 2, 1)}
+
+
+def forecast_line(fc):
+    """One log line for budget_forecast's dict."""
+    held = f" less ${fc['hold_usd']:.2f} held for nits" if fc["hold_usd"] else ""
+    return (f"  budget: {fc['passes']} review passes at about ${fc['rate_usd']:.2f} each ({fc['rate_from']}) need about "
+            f"${fc['passes_usd']:.2f}, more than the ${fc['limit_usd']:.2f} budget{held}: expect about {fc['covers']} "
+            f"to run and the files of the rest to go unreviewed. --budget {fc['suggest_budget']:g} would cover the "
+            "passes at that rate; verification costs extra")
+
+
 # ---------- the nit sweep: a second, nit-only look when budget remains ----------
 # ReviewBench run 3 found 30.8% of low-severity golden issues, and nits carried ~15 points of recall at ~92% true.
 # One review call asks for findings and nits together, and a pass that found a few stops looking. So after the
@@ -2807,6 +2856,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         full_texts = since_texts(files, digested)
         pass_hold = nits_reserve_usd(budget.limit) if nits else 0.0
         pass_budget = HeldBudget(budget, pass_hold) if pass_hold else budget
+        fc = budget_forecast(len(chunks), review_model, budget.limit, pass_hold, bool(nits))
+        if fc:
+            record["budget_forecast"] = fc
+            log(forecast_line(fc))
         sweep_chunks, sweep_notes = [], []             # the reviewed passes, for the nit sweep's second look
         recall = recall_first()
         schema = FINDINGS_NITS_SCHEMA if nits else FINDINGS_SCHEMA

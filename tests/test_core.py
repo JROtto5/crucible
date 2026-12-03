@@ -8627,9 +8627,37 @@ class TestNitTier(unittest.TestCase):
         self.assertIn("bigger --budget", r["summary"])
         self.assertIn("verify_nits", [c["kind"] for c in calls])
         self.assertEqual([f["title"] for f in r["nits"]], ["a nit"])
+        fc = r["budget_forecast"]                     # said before any pass ran, not only in the summary afterwards
+        self.assertEqual((fc["passes"], fc["limit_usd"], fc["hold_usd"]), (5, 1.0, 0.15))
         # the same review without --nits holds nothing back: every pass runs
         r, _ = self._run([], nits=None, budget=1.0, review_cost=0.30, passes=5)
         self.assertEqual([c["status"] for c in r["coverage"]["chunks"]].count("reviewed"), 4)
+
+    def test_budget_forecast_before_the_passes(self):
+        """The 11-18 Pickrate review (86 files, --budget 6) learned only at the end that 14 files went unreviewed."""
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PASS_USD_EST": ""}):
+            # R8 mississippi's shape: 24 passes, --budget 5 with --nits, $0.75 held; 6 passes ran
+            fc = V.budget_forecast(24, "claude-opus-5-5", 5.0, 0.75, nits=True)
+            self.assertEqual((fc["passes_usd"], fc["covers"], fc["rate_from"]), (14.4, 7, "p75 opus pass with --nits"))
+            self.assertEqual(fc["suggest_budget"], 15.5)          # 14.40 + 0.75 held, up to the next $0.50
+            line = V.forecast_line(fc)
+            self.assertIn("24 review passes at about $0.60 each", line)
+            self.assertIn("less $0.75 held for nits: expect about 7 to run", line)
+            self.assertIn("--budget 15.5 would cover", line)
+            self.assertEqual(V.budget_forecast(24, "claude-opus-5-5", 5.0)["rate_from"], "p75 opus pass")
+            self.assertIsNone(V.budget_forecast(24, "claude-opus-5-5", None))      # no limit: nothing to say
+            self.assertIsNone(V.budget_forecast(1, "claude-opus-5-5", 0.1))        # one pass always runs
+            self.assertIsNone(V.budget_forecast(5, "claude-sonnet-5-5", 1.2))      # 5 x $0.22 fits
+            self.assertEqual(V.budget_forecast(5, "claude-sonnet-5-5", 0.7)["covers"], 3)
+            self.assertEqual(V.budget_forecast(5, "claude-opus-5-5", 0.1)["covers"], 1)   # at least the first pass
+            self.assertEqual(V.budget_forecast(9, "claude-opus-5-5", 4.8)["covers"], 8)   # never all of them
+            self.assertEqual(V.budget_forecast(9, "claude-fable-5-2", 3.0)["rate_from"],
+                             "p75 opus pass, no rate for this model")
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PASS_USD_EST": "0.05"}):
+            self.assertIsNone(V.budget_forecast(24, "claude-opus-5-5", 5.0, 0.75))
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PASS_USD_EST": "x"}):     # unparsable: the measured rate
+            self.assertEqual(V.budget_forecast(24, "claude-opus-5-5", 5.0)["rate_usd"], 0.54)
 
     def test_a_call_that_ran_and_failed_keeps_its_reason_at_the_hold_edge(self):
         # $1 budget, $0.15 held: two calls run, spend $0.45 each and time out. That leaves $0.10, past the hold line
