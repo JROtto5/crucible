@@ -12516,6 +12516,72 @@ class TestHoldsNotCaused(unittest.TestCase):
             self.assertEqual((c["upstream", "holds_wb"], c["upstream", "holds_gated"]), (2, 1))
 
 
+class TestKeepConfirmed(unittest.TestCase):
+    """eval/replays/keep_confirmed.py: the pre-registered reach replay of keeping confirmed-mechanism drops."""
+    def _mod(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_keepconf", os.path.join(d, "keep_confirmed.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_confirmed_wording_and_even_if_gate(self):
+        m = self._mod()
+        self.assertTrue(m.confirmed("Mechanism is accurate but does not survive the falsification test."))
+        self.assertTrue(m.confirmed("The mechanism holds; unsupported platform."))
+        self.assertTrue(m.confirmed("The claim holds, but it predates the range."))
+        self.assertTrue(m.confirmed("The defect is confirmed by reading."))
+        self.assertFalse(m.confirmed("The claim is really about line 9."))
+        self.assertFalse(m.confirmed("The mechanism is not accurate."))
+        self.assertFalse(m.confirmed("Even if the mechanism is accurate in util.py:38, it is unreachable."))
+        self.assertTrue(m.confirmed("Even if unused. The mechanism is real here."))
+        self.assertFalse(m.confirmed(None))
+
+    def test_upstream_dedupes_skips_self_and_nits_and_rates_per_review(self):
+        m = self._mod()
+        d = lambda i, ev, nb=None: {"id": i, "title": "t" + i, "file": "f.py", "line": 3, "severity": "low",
+                                    "non_blocking": nb, "verification": {"evidence": ev}}
+        recs = {("o__r", "a"): {"dropped": [d("2", "Wrong line."), d("1", "Mechanism is real, but intended.")],
+                                "nits_dropped": [d("9", "The claim holds.")]},
+                ("o__r", "b"): {"dropped": [d("1", "Mechanism is real, but intended.")]},
+                ("o__r", "c"): {"dropped": [d("3", "The claim holds.", "not caused by this change")]},
+                ("JROtto5__crucible", "s"): {"dropped": [d("4", "The claim holds.")]}}
+        with tempfile.TemporaryDirectory() as h:
+            for (proj, sha), r in recs.items():
+                os.makedirs(os.path.join(h, "reviews", proj, sha))
+                U.write_json(os.path.join(h, "reviews", proj, sha, "review.json"), dict(r, repo=proj))
+            n, rows = m.upstream(h)
+        self.assertEqual(n, 3)   # the self review is not read
+        self.assertEqual([(r["key"], r["id"]) for r in rows], [("o__r", "1"), ("o__r", "3")])
+        self.assertEqual(rows[0]["why"], "Mechanism is real, but intended.")
+        self.assertEqual(rows[1]["why"], "not caused by this change")
+
+    def test_train_tags_missed_high_files_and_refuses_sealed(self):
+        m = self._mod()
+        with tempfile.TemporaryDirectory() as rb:
+            def put(rel, obj):
+                os.makedirs(os.path.dirname(os.path.join(rb, rel)), exist_ok=True)
+                U.write_json(os.path.join(rb, rel), obj)
+            put("corpus/heldout50/SEAL.json", {"keys": ["sealed_pr"]})
+            put("corpus/final84/SEAL.json", {"keys": []})
+            put("golden/p.json", {"findings": [{"tp_fp": "tp", "severity": "high", "file": "a.cs"},
+                                               {"tp_fp": "tp", "severity": "high", "file": "b.cs"},
+                                               {"tp_fp": "tp", "severity": "low", "file": "a.cs"}]})
+            put("runs/x/scoring/results.details.json",
+                [{"pr_key": "p", "candidate_findings": [{"covered_golden_indices": [1]}]}])
+            ev = {"evidence": "Mechanism is accurate but unsupported."}
+            put(".try-agent-x/out/p/review.json", {"dropped": [{"id": "1", "file": "a.cs", "verification": ev},
+                                                               {"id": "2", "file": "b.cs", "verification": ev}]})
+            n, rows = m.train(rb, ["x"])
+            self.assertEqual(n, 1)
+            # #0 is a missed high item in a.cs; #1 (b.cs) is covered and #2 is low, so neither tags
+            self.assertEqual([(r["key"], r["id"], r["tag"]) for r in rows],
+                             [("x/p", "1", "missed-file #0"), ("x/p", "2", "")])
+            put("runs/y/scoring/results.details.json", [{"pr_key": "sealed_pr", "candidate_findings": []}])
+            with self.assertRaises(AssertionError):
+                m.train(rb, ["y"])
+
+
 class TestVanishSplit(unittest.TestCase):
     """eval/replays/vanish_split.py: the pre-registered split of findings that vanish into a full re-review."""
     def _mod(self):

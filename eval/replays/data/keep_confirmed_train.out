@@ -1,0 +1,60 @@
+r8base/Serapieum-of-alex_statista_130-31bd61f4 CR-f60bff7b medium PR_DRAFT.md:1 PR description is the unfilled template for a license change
+    why: claim holds. PR_DRAFT.md:1 is "# Change license", the summary/motivation are still template prompts, and no type-of-change box is ticked, so the falsification c
+r8base/VeyronSakai_UniCortex_162-e74a1d69 CR-a48c449c medium Editor/Infrastructures/MovieRecordingOperationsAdapter.cs:141 Stop leaves adapter stuck in 'recording' state if StopRecording throws
+    why: is real and new in this range. Line 141 calls `_controller.StopRecording()` with no try/finally, so if it threw, `CleanupRecordingState()` would be skipped. `_c
+r8base/bndF1_wavely_133-70f0d898 CR-8232dc97 medium src/app/features/browse/category-detail/category-detail.page.ts:131 retry() copies the load pipeline and can race with route changes
+    why: claim is accurate. However, two things limit it in real use: (1) retry's subscription also has takeUntilDestroyed(this.destroyRef), so leaving the page (which d
+r8base/caasi_town-zero_6-f6ef91ce CR-5474269b important server/src/dialogue/dialogue-session.ts:135 end() overwrites persisted DialogueProgress, losing visitedNodes and selectedOptions from earlier conversation
+    why: is real. It is introduced in this range: dialogue-session.ts is a new file and DialogueProgressEntry persistence was added in dc23818. It contradicts the spec, 
+r8base/caasi_town-zero_6-f6ef91ce CR-ce9d4f95 medium server/src/simulation/tick.ts:203 Phase 8 evaluates trigger effects with a stub player and a partial npc accessor
+    why: is real: tick.ts:196-201 passes player.get → 0 and npc.get that only reads inventory keys (hp/x/y/faction return 0), and trigger-registry.ts evaluateBatch uses 
+r8base/caasi_town-zero_6-f6ef91ce CR-e1ed3e34 important server/test/dialogue/dialogue-session.test.ts:348 Session guard fixes are untested (hidden option, cycle depth, unknown ref, trigger wiring)
+    why: claim is accurate and the guard lines were added in this range. However, the reachability requirement fails. DialogueSession is imported nowhere in server/src (
+r8base/dougborg_katana-openapi-client_309-dfc5d17b CR-5c984fa8 important katana_mcp_server/src/katana_mcp/tools/foundation/inventory.py:36 StockInfo contract changed: `in_production` removed and int changed to float, while docstring and template are
+    why: is real: in_production removed, available_stock/committed int→float, expected and in_stock added. But at base in_production was hardcoded `in_production=0 # Not
+r8base/edercnj_ia-dev-environment_198-76a99258 CR-ba8ede0e important java/src/main/resources/targets/claude/skills/core/x-story-plan/SKILL.md:349 Inline artifact formats diverge from the shipped templates and from x-lib-task-decomposer's tasks file  [missed-file #28]
+    why: is real but cosmetic. The inline table in x-story-plan uses `TASK-001` and columns Source Agent/TDD Phase/Estimated Effort. The template uses `TASK-1` and colum
+r8base/jenkinsci_gitea-plugin_141-2e021e56 CR-6b434fa1 important src/main/java/org/jenkinsci/plugin/gitea/GiteaNotifier.java:115 Version gate sends 'skipped' to Forgejo servers, whose version numbers are on a different scale
+    why: mechanism is real. Forgejo reports versions like "11.0.0+gitea-1.22.0". The plugin strips the "+..." suffix, so 11.0.0 >= 1.25.0 is true and NOT_BUILT would sen
+r8base/konturio_disaster-ninja-fe_1082-a54020e9 CR-6e08dedb medium PR_DRAFT.md:1 Commit message has no Fibery ticket number (AGENTS.md rule)
+    why: is real but is a commit-message issue, not a PR-description defect. It is also not what lands on main: the history shows squash merges with "(#PR)" suffixes, an
+r8base/scorbo2_ext-sn-statistics_20-12fad831 CR-4580af00 low src/main/java/ca/corbett/snotes/extensions/statistics/Phrase.java:18 Phrase contract tightened (wordCount/occurrenceCount 0 now throw) with no test
+    why: not reachable in real use
+r8base/whispr-messenger_mobile-app_64-9e7742e5 CR-6564d701 important src/screens/Security/TwoFactorSetupScreen.tsx:108 setup() runs again and rotates the secret whenever ThemeProvider re-renders
+    why: mechanism is real. `getLocalizedText` is a plain function recreated on every ThemeProvider render (ThemeContext.tsx:603), with no useCallback or useMemo. The `v
+r8train/VeyronSakai_UniCortex_162-e74a1d69 CR-2832f22f medium Editor/Handlers/MovieRecorder/RemoveMovieRecorderHandler.cs:38 Missing `index` silently becomes 0 for remove and start
+    why: is real. Both request models declare `public int index;` with no nullable type or sentinel value. Unity's JsonUtility.FromJson leaves a missing field at its def
+r8train/VeyronSakai_UniCortex_162-e74a1d69 CR-4ee9d924 medium Editor/Infrastructures/MovieRecordingOperationsAdapter.cs:136 A throwing StopRecording leaves the adapter stuck in 'recording' state
+    why: claim is accurate. Whether it can actually happen is the doubtful part: 1) Throwing depends entirely on Unity's `RecorderController.StopRecording`. I couldn't c
+r8train/dougborg_katana-openapi-client_309-dfc5d17b CR-18984a7d medium katana_public_api_client/models/purchase_order_status.py:5 DRAFT PO status added with no test or consumer update
+    why: is real: RegularPurchaseOrder.from_dict calls PurchaseOrderStatus(_status) (regular_purchase_order.py:216-220), so a DRAFT response would have raised ValueError
+r8train/haoling_diary-notebook-blog-transformer_24-876934a6 CR-de8fd43d important src/lib/drive-client.ts:177 getAppDataFileByName が _fileId/_file を本文 JSON に混ぜて返すため、更新時に保存データへ書き戻される
+    why: Mechanism is real: drive-client.ts:177 returns `{ ...content, _fileId, _file }`, and its declared type `T & { _fileId; _file }` is assignable to updateFileConte
+r8train/melroyanthony_healthstream-rag_34-a1d2b3e0 CR-b1bd3852 important README.md:218 Test count still says 34 in the README test table
+    why: is real, low severity, and documentation-only. Collected pytest count was not verified (could differ from def count if parametrized); not needed for this verdic
+r8train/obot-platform_obot_6351-343e5688 CR-05c50505 important pkg/controller/handlers/mcpcatalog/github.go:43 GITHUB_AUTH_TOKEN no longer applies to catalogs other than one hard-coded URL, a backward-compat break
+    why: is real. At the merge-base a package-level `githubToken` env var was sent as the bearer token for every github.com catalog (API size check and clone). At HEAD `
+r8train/swarmbase_swarmbase_161-46963834 CR-10b3d574 medium packages/collabswarm-automerge/src/collabswarm-automerge.ts:448 Automerge deserializeChangeBlock drops the base class's blindIndexTokens validation
+    why: mechanism is accurate. But it fails the reachability and falsification tests. (1) Nothing in the repo calls deserializeChangeBlock or serializeChangeBlock on th
+r8train/tile-ai_TileOPs_864-574d04dc CR-78a1002a medium scripts/validate_manifest.py:862 Defaulting a missing status to spec-only makes the validator fail open, and the PR does not call it out
+    why: claim holds: check_l0 does not reject a missing `status`. _REQUIRED_TOP = {family, signature, workloads, roofline, source}, so after this change an entry with n
+seat-s1/Asjas_course-platform_946-ef3adc91 CR-db997621 low apps/web/src/components/transcript-panel.tsx:63 Zod validation and cue lookup rerun on every render
+    why: not reachable in real use
+seat-s1/Asjas_course-platform_946-ef3adc91 CR-e94bdb05 low apps/web/src/lib/transcript.ts:156 `new DOMParser()` at module scope makes importing the module throw outside a DOM environment
+    why: not reachable in real use
+seat-s1/CommunityToolkit_Maui_3181-1e8d2e2f CR-41989a32 low src/CommunityToolkit.Maui.MediaElement/Views/MediaManager.tizen.cs:193 Throwing NotSupportedException from PlatformUpdateSource leaves the element stuck in Opening  [missed-file #3]
+    why: Mechanism is accurate but does not survive the falsification test. (1) Mechanism: line 160 sets Opening before the StreamMediaSource branch at 189-194 throws; n
+seat-s1/ComposioHQ_agent-orchestrator_1277-76652c7c CR-77f4f427 low packages/cli/src/assets/scripts/ao-doctor.sh:31 Default REPO_ROOT fallback is stale after the move (both scripts)  [missed-file #17]
+    why: is real: the default `$(dirname BASH_SOURCE)/..` used to resolve to the repo root when the scripts lived in scripts/, and now resolves to packages/cli/src/asset
+seat-s1/ComposioHQ_agent-orchestrator_1277-76652c7c CR-8794aa5c low packages/cli/src/lib/script-runner.ts:67 Script working directory silently changed from repo root to process.cwd()
+    why: is real: the spawn call moved from `cwd: resolveRepoRoot()` to `cwd: process.cwd()`. The falsification test only partly holds. It does not hold for ao-doctor.sh
+seat-s1/edercnj_ia-dev-environment_198-76a99258 CR-559f99cc medium java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md:112 Rule 4 (Tech Lead wins) cannot be triggered from the TASK_PROPOSAL schema
+    why: real but weaker spec issue. TL tasks are typed quality-gate/VERIFY, and Rule 1 MERGE runs first on any shared component and layer, so TL/ARCH overlaps may be me
+seat-s1/edercnj_ia-dev-environment_198-76a99258 CR-eba88fba medium java/src/main/resources/targets/claude/skills/core/x-story-plan/references/planning-guide.md:99 Rule 3 scope is wider than SKILL.md and cannot be satisfied for ARCH/SEC GREEN tasks
+    why: is real. 3. The claim's core assertion, "cannot be satisfied for ARCH/SEC GREEN tasks", is false. The guide's Action (111-115) has no QA restriction: any GREEN 
+seat-s1/obot-platform_obot_6351-343e5688 CR-9c8eb944 medium pkg/controller/handlers/mcpcatalog/git_fs.go:50 Size limit counts every byte written (pack, index and worktree checkout), so the effective repo limit is well 
+    why: claim holds by code reading: github.go:337-343 passes the same sizeLimitedFS as both the storer's chroot(".git") filesystem and the worktree filesystem, and git
+rf-s1/ComposioHQ_agent-orchestrator_1277-76652c7c CR-68e7d686 medium packages/cli/src/commands/update.ts:81 A git source install with no bundled update script falls back to `npm install -g`
+    why: is real and the change introduced it. The range removed the `scripts/ao-update.sh` existence requirement from git detection, so any checkout with a `.git` direc
+
+PR-runs read 146; unique confirmed drops 29; per PR-run 0.20 (G3 bar <= 0.50)

@@ -3716,3 +3716,40 @@ before the catch; TRAIN flaws (`flaws_train.tsv`) in a run whose `flaws_reach.ou
 **Outcomes.** G1–G3 met: build `CRUCIBLE_KEEP_CONFIRMED=1` with tests and self-review, then a TRAIN subset arm (the
 reached PRs + the 3 clean ones, ≤ 13 PRs) with bars registered first. G1 met but not G2: upstream-only note, no arm,
 written here. G3 fails: written off here with the rate.
+
+### 2026-12-03 · confirmed-mechanism drops, read: G1 and G3 met, G2 NOT met; upstream-only note, no arm ($0)
+
+`eval/replays/keep_confirmed.py` (written after the entry above, rule unchanged), run on the desktop's
+`~/.crucible` for upstream and on blaze-3 for TRAIN (`train r8base r8train seat-s1 rf-s1`). Output committed:
+`eval/replays/data/keep_confirmed_{upstream,train}.out`.
+
+| | reviews read | unique confirmed drops | per review |
+|---|---|---|---|
+| upstream | 442 | 83 | **0.19** |
+| TRAIN (4 runs, PR-runs) | 146 | 29 | **0.20** |
+
+**Reach, by hand under the `raised` rule.**
+- Upstream: **U04** (three-mesh-bvh; `Public ndcToCameraRay signature change breaks existing WGSL callers`, "is real",
+  dropped ×4 on 11-05, before the catch), **U20** (GitPython; "claim holds", pre-existing) and **U23** (GitPython; "the
+  drop is real"). **U26 is not reached**: its evidence says "the claim's behavior reproduces", which the fixed pattern
+  doesn't match, and the pattern is not widened after the count. No other non-raised row (U01-U03, U05, U06, U09,
+  U10, U12) has a confirmed drop on its claim.
+- TRAIN: three confirmed drops sit in a missed high item's file. ia-dev #28 (r8base; inline artifact formats, not
+  the golden-fixtures flaw) and AO #17 (seat-s1; the stale `REPO_ROOT` default, the neighbour 11-28 already ruled
+  out) are other claims. **Maui #3 (seat-s1) is unsure**: the same throw at :189-194, and the evidence says it "is
+  synchronous … propagates out of UpdateSource() into MapSource", but the claim's consequence is "stuck in Opening",
+  not the golden crash. Maui #3 is also a come-and-go flaw (credited in rf-s1), not one of the six never raised.
+
+**Bars.** G1: **3 flaws, 2 repos: met** (partly by construction, as said above). G2: **not met** on a sure read
+(0 TRAIN flaws; 1 unsure). G3: **met** in both stores. Printed: drop reasons are mostly `not reachable in real use`
+and `not caused by this change`, plus intended/unsupported prose. **Hand read of the first 20 upstream rows (fixed
+order): 12 true** (the drop confirms the claimed defect). 8 false: "real for the old code" (already fixed at HEAD),
+"the code change is real", "reachability is real", "real but narrower/trivial", "the mechanism is real but the guard
+neutralizes it". So about 60%. A built version would need the verifier to return a structured
+`mechanism_confirmed` field, not a regex over its prose.
+
+**Outcome, as registered (G1 met, G2 not):** upstream-only note, no knob, no arm. It doesn't reach a TRAIN high miss,
+so it can't move the ranking metric. As an upstream feature it supersedes the 12-02 pre-existing lever (U04 is the
+non-GitPython row that lever waited for, though the reason here is "callers updated", not causation). It is worth
+building only with the structured field, and only if johnr wants more upstream low notes (~0.2 per review, ~60% true).
+Outside work on why the verifier slides to the old code as its yardstick: `docs/research/2026-12-oracle-misses.md`.
