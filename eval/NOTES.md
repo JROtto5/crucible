@@ -3807,5 +3807,8 @@ kinds and don't count; whole args; a header per entry with `TRUNCATED`/`TIMED_OU
 - Falsifier for the method: a call cut at the trace's 200-character arg cap may have named the file in the part that
   was cut, and `trace_files.py` drops the cut word. So if any first-pass call on that PR is marked `CUT`, a flaw that
   would be *never looked* is reported as **unknown** and counts toward neither side of the outcome rule. The same
-  goes for a first-pass entry marked `TRUNCATED` (past the 150-call cap) or `TIMED_OUT`. `--kind`, `--wide` and the
-  marks were added for this read (self-review review162), with a test.
+  goes for a first-pass entry marked `TRUNCATED` (past the 150-call cap) or `TIMED_OUT`. A PR whose review.json has no
+  first-pass entry at all (`NO ENTRY of kind 'review'`: tracing off, an old image, a cache hit) makes all its flaws
+  unknown. `--kind`, `--wide` and the
+  marks were added for this read (self-review review162), with a test; the missing-kind and `NO ENTRY`
+  checks after review163/164, with no 5th round (cap).

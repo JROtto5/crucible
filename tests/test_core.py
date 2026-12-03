@@ -12213,6 +12213,10 @@ class TestTraceFiles(unittest.TestCase):
             text = out.getvalue()
             self.assertIn("x" * 80, text)
             self.assertIn("-- verify n_calls=1 TIMED_OUT", text)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(["--kind", "reveiw", f])             # a typo or an untraced pass must say so, not print nothing
+            self.assertIn("NO ENTRY of kind 'reveiw' (kinds present: review, verify)", out.getvalue())
             for bad in (["--kind"], ["--kind", "--wide", f], ["--kind", f]):    # a missing kind must not print all
                 with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
                     m.main(bad)

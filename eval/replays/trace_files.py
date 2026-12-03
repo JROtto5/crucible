@@ -449,7 +449,11 @@ def main(argv):
     for f in files:
         d = json.load(open(f))
         print(f"== {f}")
-        for c in d.get("tool_trace") or []:
+        entries = d.get("tool_trace") or []
+        if kind and not any(c.get("kind") == kind for c in entries):   # silence here would read as "never looked"
+            kinds = sorted({str(c.get("kind")) for c in entries})
+            print(f"  NO ENTRY of kind {kind!r} (kinds present: {', '.join(kinds) or 'none, no tool_trace'})")
+        for c in entries:
             if kind and c.get("kind") != kind:
                 continue
             print(entry_head(c))
