@@ -1,4 +1,4 @@
-"""review_work.py [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
+"""review_work.py [--by-build] [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
 model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
 work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
 override) with status "done" and both stamps; each group's summary gives the median wall time and its p90
@@ -21,6 +21,14 @@ or an unmetered call stood for, so the rank correlations at the end use only ful
 Why `crucible stats` printed "No data" after 2026-11-28 22:03 although self-review review73..87 ran: stats leaves
 crucible's own self-reviews (repo JROtto5__crucible) out unless --include-self, and every review that finished after
 the last upstream one (lutris 92ec0fbb, 2026-11-28 22:03:37 local, shown to the minute) is a self-review. This script prints both groups and says how many rows each has.
+
+--by-build (BLAZE 12-04 ask, the split our 12-04 note §1 described): each group's reviews again, split by the
+crucible build that made them (review.json `crucible_sha`, stamped when the review starts), so a window that spans a
+merge splits by the code each review ran on, not by the clock. Per build: n, median wall and its p90 (or max), in the
+order each build first finished a review. Builds are told apart by short sha plus "-dirty" (an uncommitted tree is not
+the commit's code) or the "v<version>" label of an install. Reviews stored before the stamp (2026-11-30) are counted
+on an "unstamped" line apart and in no build. A build with fewer than 10 reviews prints "n<10, no verdict": compare
+two builds' medians only when both have 10 or more, in the same group.
 
 Store caveat (as walltime_days.py): one review.json per (repo, sha). A --force re-run of a commit overwrites its
 record, so n counts commits whose latest review finished in the window, not every run. Failed and running reviews
@@ -70,6 +78,32 @@ def tail(walls):
     return f"{'p90' if len(walls) >= 10 else 'max'} {p90(walls):.0f} s"
 
 
+def build_label(stamp):
+    """The build's short name: 7 hex digits, keeping "-dirty"; a "v<version>" install label whole; None if unstamped."""
+    if not stamp:
+        return None
+    if stamp.startswith("v"):
+        return stamp
+    return stamp[:7] + ("-dirty" if stamp.endswith("-dirty") else "")
+
+
+def by_build(sel):
+    """Lines for one group's reviews split by build: n, median and tail per build in first-finished order, then the
+    unstamped count. "no verdict" below 10 reviews, where one slow review moves the median."""
+    builds, unstamped = {}, 0
+    for x in sel:                                           # sel is in completion order, so dict order = first finished
+        if x["build"] is None:
+            unstamped += 1
+        else:
+            builds.setdefault(x["build"], []).append(x["wall"])
+    out = []
+    for b, walls in builds.items():
+        verdict = "" if len(walls) >= 10 else ", n<10, no verdict"
+        out.append(f"  {b}: n={len(walls)}, median wall {statistics.median(walls):.0f} s ({tail(walls)}){verdict}")
+    out.append(f"  unstamped (no crucible_sha, counted in no build): {unstamped}")
+    return out
+
+
 def ranks(xs):
     order = sorted(range(len(xs)), key=lambda i: xs[i])
     r, i = [0.0] * len(xs), 0
@@ -88,21 +122,27 @@ def rho(a, b):
     return statistics.correlation(a, b) if len(set(a)) > 1 and len(set(b)) > 1 else float("nan")
 
 
+USAGE = "usage: review_work.py [--by-build] [first_day last_day]   (both days or neither, YYYY-MM-DD, UTC)"
+
+
 def main(argv):
-    if len(argv) not in (1, 3):
-        sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+    split = "--by-build" in argv[1:]
+    argv = [a for a in argv if a != "--by-build"]
+    if len(argv) not in (1, 3) or any(a.startswith("-") for a in argv[1:]):
+        sys.exit(USAGE)
     first, last = argv[1:3] if len(argv) == 3 else ("2026-11-29", "2026-11-29")
     try:                                                    # the filter compares strings, so a malformed day must not pass
         first, last = (dt.date.fromisoformat(d).isoformat() for d in (first, last))
     except ValueError:
-        sys.exit("usage: review_work.py [first_day last_day]   (both or neither, YYYY-MM-DD, UTC)")
+        sys.exit(USAGE)
     if first > last:
         sys.exit(f"review_work.py: first day {first} is after last day {last}")
 
     rows = []
     for p in sorted(glob.glob(os.path.join(ROOT, "*", "*", "review.json"))):
         try:
-            r = json.load(open(p))
+            with open(p) as fh:
+                r = json.load(fh)
         except (OSError, ValueError):
             continue
         if r.get("status") != "done" or not r.get("started") or not r.get("finished"):
@@ -112,7 +152,7 @@ def main(argv):
             continue
         repo = r.get("repo") or p.split(os.sep)[-3]
         rows.append({"group": "self" if repo.endswith("__crucible") else "upstream", "done": f, "sha": (r.get("sha") or "")[:8],
-                     "wall": (f - s).total_seconds(), "cost": r.get("cost_usd") or 0.0, "work": work(r), "looks": looks(r)})
+                     "wall": (f - s).total_seconds(), "build": build_label(r.get("crucible_sha")), "cost": r.get("cost_usd") or 0.0, "work": work(r), "looks": looks(r)})
     rows.sort(key=lambda x: x["done"])
 
     print(f"Reviews completed {first}..{last} (UTC), read under {ROOT.replace(os.path.expanduser('~'), '~')}: {len(rows)} "
@@ -136,6 +176,9 @@ def main(argv):
         walls = [x["wall"] for x in sel]
         print(f"{group}: n={len(sel)}, median wall {statistics.median(walls):.0f} s ({tail(walls)}), median "
               f"${statistics.median(x['cost'] for x in sel):.2f}, {len(full)} fully metered.")
+        if split:
+            print(f"{group} by build (crucible_sha):")
+            print("\n".join(by_build(sel)))
         if len(full) < 5:
             print(f"{group}: {len(full)} fully metered reviews, too few for a rank correlation.")
             continue

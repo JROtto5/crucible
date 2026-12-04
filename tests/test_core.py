@@ -12236,6 +12236,53 @@ class TestReviewWork(unittest.TestCase):
         self.assertIn("median wall 60 s (max 900 s)", line)
         self.assertNotIn("p90", line)
 
+    def _by_build_run(self, specs, argv):
+        """specs: (crucible_sha or None, finish minute, wall seconds) per review -> main()'s stdout."""
+        import contextlib, datetime as dt, io
+        with tempfile.TemporaryDirectory() as root:
+            for i, (stamp, minute, wall) in enumerate(specs):
+                sha = f"{i:040d}"
+                os.makedirs(os.path.join(root, "o__r", sha))
+                fin = dt.datetime(2026, 12, 1, 12, minute, tzinfo=dt.timezone.utc)
+                rec = {"status": "done", "sha": sha, "started": (fin - dt.timedelta(seconds=wall)).isoformat(),
+                       "finished": fin.isoformat()}
+                if stamp is not None:
+                    rec["crucible_sha"] = stamp
+                with open(os.path.join(root, "o__r", sha, "review.json"), "w") as f:
+                    json.dump(rec, f)
+            with _mock.patch.dict(os.environ, {"CRUCIBLE_REVIEWS": root}):
+                m = self._mod()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                m.main(argv)
+        return out.getvalue()
+
+    def test_by_build_splits_by_stamp_not_clock(self):
+        new, old = "b" * 40, "a" * 40
+        # the old build's last review finishes AFTER the new build's first: a clock split would mix them
+        specs = [(old, 1 + i, 100) for i in range(10)] + [(new, 5 + i, 40) for i in range(10)] + \
+                [(new + "-dirty", 30, 500), ("v0.9.0", 31, 70), (None, 32, 999), (None, 33, 999)]
+        out = self._by_build_run(specs, ["review_work.py", "--by-build", "2026-12-01", "2026-12-01"])
+        lines = out.splitlines()
+        i = lines.index("upstream by build (crucible_sha):")
+        self.assertEqual(lines[i + 1:i + 6], [
+            "  aaaaaaa: n=10, median wall 100 s (p90 100 s)",              # first-finished order, no verdict note at n=10
+            "  bbbbbbb: n=10, median wall 40 s (p90 40 s)",
+            "  bbbbbbb-dirty: n=1, median wall 500 s (max 500 s), n<10, no verdict",   # not the commit's code: apart
+            "  v0.9.0: n=1, median wall 70 s (max 70 s), n<10, no verdict",
+            "  unstamped (no crucible_sha, counted in no build): 2"])
+        self.assertIn("upstream: n=24,", out)                              # the group line still counts every review
+
+    def test_by_build_off_by_default_and_usage(self):
+        out = self._by_build_run([("a" * 40, 1, 60)], ["review_work.py", "2026-12-01", "2026-12-01"])
+        self.assertNotIn("by build", out)
+        out = self._by_build_run([("a" * 40, 1, 60)], ["review_work.py", "2026-12-01", "2026-12-01", "--by-build"])
+        self.assertIn("  aaaaaaa: n=1,", out)                               # the flag may come after the days
+        for bad in (["review_work.py", "--by-bild", "2026-12-01", "2026-12-01"], ["review_work.py", "--by-build", "2026-12-01"]):
+            with self.assertRaises(SystemExit) as cm:
+                self._by_build_run([], bad)
+            self.assertIn("--by-build", str(cm.exception.code))
+
 
 class TestTraceFiles(unittest.TestCase):
     """eval/replays/trace_files.py: one tool_trace call -> the checkout files it looked at, shell calls included. The
