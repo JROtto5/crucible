@@ -9499,6 +9499,19 @@ class TestCodeReviewBaselineAdapter(unittest.TestCase):
         out, rev, why = self.m.convert(*self._stage("limit"), model="claude-fable-5-2")
         self.assertEqual(out, []); self.assertIn("account limit", why); self.assertEqual(rev["status"], "failed")
 
+    def test_a_finished_review_whose_prose_names_a_limit_is_not_a_refusal(self):
+        for text in ("1. `q.py:9`: the usage limit is checked after the write", "spend limit off by one; hit your daily limit"):
+            out, rev, why = self.m.convert(*self._stage("ok", result={"result": text}))
+            self.assertIsNone(why, text); self.assertEqual(len(out), 7)
+        # the same prose on a run that errored, or that no model was paid for, is a refusal
+        self.assertIn("account limit", self.m.convert(*self._stage("ok", result={"result": "usage limit", "is_error": True}))[2])
+        self.assertIn("account limit", self.m.convert(*self._stage(
+            "ok", result={"result": "usage limit", "total_cost_usd": 0, "modelUsage": {}}))[2])
+
+    def test_limit_rx_is_crucibles(self):
+        from crucible import util
+        self.assertEqual((self.m.LIMIT_RX.pattern, self.m.LIMIT_RX.flags), (util.LIMIT_RX.pattern, util.LIMIT_RX.flags))
+
     def test_no_block_is_a_rerun_but_a_budget_cut_scores(self):
         stream, cfg = self._stage("ok")
         os.remove(os.path.join(self.t, "agent.jsonl"))          # the parent's prose holds no json block

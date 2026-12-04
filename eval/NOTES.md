@@ -4025,7 +4025,7 @@ Each item becomes one candidate at its line, with the message `[important] summa
 high view goes by the golden item's severity, so the tag doesn't count. Exit 3 (rerun the PR) on any account-limit
 message, an error result or no json block. A budget-cut run scores what it wrote. The written `review.json` (findings
 with `stage: code-review`, `cost_usd`, `review_model`, `model_fallbacks` when another model did the paid work) is what
-arm_reach/vs_reach read. Tests: 7 in `TestCodeReviewBaselineAdapter` on trimmed real probe output, plus a $0 end-to-end
+arm_reach/vs_reach read. Tests: 9 in `TestCodeReviewBaselineAdapter` on trimmed real probe output, plus a $0 end-to-end
 of `agent.sh` against a fake `claude`, which caught two harness bugs before any paid call.
 **Runs (main session, blaze-3):** images `crucible-rb:crop` / `crucible-rb:crfb` (`docker build --build-arg
 MODEL=claude-opus-5-5|claude-fable-5-2`, the pinned `img10/claude`), runs `cr-opus` and `cr-fable`, `SET=train60 PRS="7 8
@@ -4039,9 +4039,15 @@ rounds on the 13 differ by 0-1 (`r8train r8base` 6 vs 6, `seat-s1 r8train` 5 vs 
 vs 5); `fb-s1 r8train` is 10 vs 6, fb-s1 beats r8train.
 - **Same model, Fable (the decisive cell): `vs_reach.py fb-s1 cr-fable`.** fb-s1 ran after the 13 were chosen, so it is
   an unbiased crucible sample there.
-- **Same model, Opus: `vs_reach.py r8train cr-opus`.** **Biased against crucible:** the 13 were chosen *because*
-  crucible-Opus (r8base/r8train) missed there, so T is 0/8 for r8train by construction, and any second reader gains
-  there by regression to the mean. A crucible win here is real. A /code-review win is read on the 7 non-T flaws only.
+- **Same model, Opus.** No stored crucible-Opus run is unbiased on the 13. They were picked *because* r8base/r8train
+  missed there, so r8train scores 0/8 on T by construction (bias against crucible). On the 7 non-T flaws (those an r8
+  round credits), r8train scores 6/7 by construction (bias for crucible). The `--non-t` placebo shows the same thing:
+  `seat-s1 r8train` and `rf-s1 r8train` come out "r8train beats" (4 vs 6), while `r8train r8base` is a tie (6 vs 6).
+  **The Opus verdict is therefore `vs_reach.py r10-s1 cr-opus`, only if a fresh crucible-Opus sample is run**:
+  `crucible-rb:r10` (current main, no knob) on the 13 as run `r10-s1`, same harness, ≈ $47. That is also the first
+  current-main Opus read on the 13 (r8train is fb540f5). **Without r10-s1 the Opus cell has no bar.** It prints
+  `vs_reach.py r8train cr-opus` and `... --non-t` with the two bias directions above, and it is reported as
+  descriptive only. (Amended after self-review review183 found the first wording ambiguous, before either run.)
 - Printed, no bar: `vs_reach.py cr-fable cr-opus` (does the model matter for the built-in), `arm_reach.py cr-fable` and
   `cr-opus` (the same G/L/P/C as fb-s1 for the record), mean $ per PR beside crucible's.
 **What each outcome leads to.** crucible beats both → say so in the README's eval section, with n = 13 and one round.
