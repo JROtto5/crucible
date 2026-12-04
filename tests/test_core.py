@@ -11358,7 +11358,7 @@ class TestAnswerAfterCommit(unittest.TestCase):
         cli, repo, d = self._setup()
         with self.assertRaises(SystemExit) as e:
             self._answer(cli, repo, "f-9-nope")
-        self.assertIn("no review of the last", str(e.exception.code))
+        self.assertIn("no stored review of", str(e.exception.code))
         self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
 
     def _review(self, repo, rev, ids):
@@ -11383,17 +11383,49 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(d1, "answers.json")))
         self.assertIn("f-1-x", U.read_json(os.path.join(d2, "answers.json")))
 
-    def test_review_past_the_bound_is_not_used(self):
+    def test_review_past_the_bound_needs_the_store_search(self):
         from crucible import cli
         cli_, repo, d = self._setup()            # review at HEAD~1
         for k in range(cli.ANSWER_ANCESTORS - 1):
             self._commit(repo, 10 + k)           # review at HEAD~ANSWER_ANCESTORS: still in reach
         self.assertIn(f"(HEAD~{cli.ANSWER_ANCESTORS})", self._answer(cli_, repo, "f-1-x"))
         os.remove(os.path.join(d, "answers.json"))
-        self._commit(repo, 99)                   # one more: past the bound
-        with self.assertRaises(SystemExit):
-            self._answer(cli_, repo, "f-1-x")
-        self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
+        self._commit(repo, 99)                   # one more: past the bound, so only the store search reaches it
+        out = self._answer(cli_, repo, "f-1-x")
+        self.assertIn(f"not on HEAD's last {cli.ANSWER_ANCESTORS} first-parent commits", out)
+        self.assertIn("f-1-x", U.read_json(os.path.join(d, "answers.json")))
+
+    def test_rebased_off_the_line_finds_the_stored_review(self):
+        # 12-03 21:00 ET: the finding was on a pre-rebase commit; HEAD's first-parent line never contains it
+        cli, repo, d = self._setup()              # review of the parent, then a fix commit
+        sh(repo, "git", "reset", "-q", "--hard", "HEAD~1")
+        open(os.path.join(repo, "a.py"), "w").write("x = 7\n")
+        sh(repo, "git", "commit", "-q", "--amend", "-am", "rewritten")   # the reviewed commit is now off HEAD's line
+        out = self._answer(cli, repo, "f-1-x")
+        self.assertIn("not on HEAD's last", out)
+        self.assertNotIn("newest of", out)
+        self.assertEqual(U.read_json(os.path.join(d, "answers.json"))["f-1-x"]["disposition"], "fixed")
+
+    def test_store_search_takes_the_newest_review(self):
+        cli, repo, d = self._setup()
+        project = U.project_key(repo)
+        older, newer = (os.path.join(V.HOME, "reviews", project, s) for s in ("a" * 40, "b" * 40))
+        for p, when in ((older, "2026-12-01T10:00:00"), (newer, "2026-12-02T10:00:00")):
+            os.makedirs(p, exist_ok=True)
+            U.write_json(os.path.join(p, "review.json"), {"status": "done", "finished": when, "findings": [
+                {"id": "f-3-z", "severity": "low"}], "coverage": {"complete": True}, "checks": {}})
+        out = self._answer(cli, repo, "f-3-z")
+        self.assertIn("newest of 2 stored reviews", out)
+        self.assertIn("f-3-z", U.read_json(os.path.join(newer, "answers.json")))
+        self.assertFalse(os.path.exists(os.path.join(older, "answers.json")))
+
+    def test_head_review_without_the_id_looks_further(self):
+        cli, repo, d = self._setup()
+        self._review(repo, "HEAD", ["f-2-y"])     # HEAD reviewed, but the finding was on its parent
+        out = self._answer(cli, repo, "f-1-x")
+        self.assertIn("HEAD's review has no finding f-1-x", out)
+        self.assertIn("(HEAD~1)", out)
+        self.assertIn("f-1-x", U.read_json(os.path.join(d, "answers.json")))
 
     def test_failed_head_review_is_named(self):
         cli, repo, d = self._setup()
