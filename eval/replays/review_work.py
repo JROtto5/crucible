@@ -26,7 +26,8 @@ the last upstream one (lutris 92ec0fbb, 2026-11-28 22:03:37 local, shown to the 
 crucible build that made them (review.json `crucible_sha`, stamped when the review starts), so a window that spans a
 merge splits by the code each review ran on, not by the clock. Per build: n, median wall and its p90 (or max), in the
 order each build first finished a review. Builds are told apart by short sha plus "-dirty" (an uncommitted tree is not
-the commit's code) or the "v<version>" label of an install. Reviews stored before the stamp (2026-11-30) are counted
+the commit's code; the stamp holds no tree hash, so every dirty run at one commit shares that line) or the
+"v<version>" label of an install. Reviews stored before the stamp (2026-11-30) are counted
 on an "unstamped" line apart and in no build. A build with fewer than 10 reviews prints "n<10, no verdict": compare
 two builds' medians only when both have 10 or more, in the same group.
 
