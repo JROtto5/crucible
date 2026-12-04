@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": "You've hit your individual spend limit \u00b7 ask your admin to raise it at https://claude.ai/admin-settings/usage"}]}, "isApiErrorMessage": true}

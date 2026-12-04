@@ -3964,3 +3964,88 @@ All 13 PRs ran on `claude-fable-5-2`, no model fallback.
 Not reached: agent-orchestrator (file), mississippi (budget), dotnet and obot (near: right file, nearby claim).
 First lever since 11-30 to pass its gate. It is n = 13 TRAIN, one round: it says "try wider", not "ship". Per the 12-03 entry the next
 step is the wider TRAIN arm (the other 47 TRAIN PRs, ≈ $200), with its bars registered here before it runs; held-out stays sealed.
+
+### 2026-12-04 · fb-w47 (Fable 5.2 as the reviewer, the other 47 TRAIN PRs): bars pre-registered (before any run)
+
+**Why.** fb-s1 passed all four of its bars (0131f12). Its 12-03 entry names the next step: run the same arm on the 47 TRAIN
+PRs outside stage 1, with bars registered here first. Held-out stays sealed until this arm passes.
+**$0 finding that shapes the bars (read before any run):** on the 47, TRAIN holds 7 golden high items, which make 7
+flaws (`flaws_train.tsv`). r8base credits all 7, r8train 6. **T47, the flaws credited by neither r8 round, is empty.**
+So this arm can't test reach. Every flaw Fable needs to reach sits on fb-s1's 13. What the 47 can show is whether
+Fable **keeps** what Opus already credits, at what precision and cost, on PRs it wasn't picked for. The bars below are
+no-regression bars, plus one TRAIN-60 recall bar that combines fb-s1 with this run.
+**Arm.** The same image `crucible-rb:r10fb` (unchanged since fb-s1), the same harness (`rb-run-set.sh`, `--nits`,
+`RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`, Claude Code 2.1.319, one round, the Sonnet 5 judge). Run `fb-w47`,
+`SET=train60 PRS="34 37 46 50 52 54 57 58 61 64 65 68 69 71 76 88 95 97 99 102 103 107 109 110 114 123 128 129 135 141
+142 143 157 160 163 171 174 178 180 181 182 199 204 209 210 211 215"` (train60's manifest indices minus the 13;
+`wide_reach.keys47()` checks there are 47). Main session launches it on blaze-3. Accounts: #16/#18 up to 95% weekly,
+overflow to #26-#29 up to 85% (johnr okayed). Estimate: about $2.5/PR by r8train's 47 mean ($2.41) scaled by fb-s1's
+Fable/Opus ratio on the 13 ($3.78 / $3.61), so about $120 for the reviews plus the judge, and at most $235 at the $5 cap.
+**Bars, read by `eval/replays/wide_reach.py fb-w47` (committed with this entry; fallback, no-row and reach rules as
+`arm_reach.py`; a PR with a model fallback or no judged row credits nothing and is charged $5):**
+- **L** of the 6 flaws r8train credits on the 47, the arm loses **≤ 1**. Placebo: r8base loses 0 of r8train's 6,
+  and r8train loses 1 of r8base's 7.
+- **P** high-view micro precision over the 47 **≥ 90%** (stage1.HIGH_P_MIN). Caveat: n is about 7 matches, so a
+  single high-view false positive fails it. r8base 7/7 and r8train 6/6 had none.
+- **C** mean `cost_usd` over the 47 **≤ $2.71**, which is $3.00 × r8train's mean on the 47 ($2.41) / its TRAIN-60 mean
+  ($2.67). This is stage1.cost_cap's rule, and the script computes the figure from ref.
+- **R** TRAIN-60 high micro recall, fb-s1 on the 13 plus fb-w47 on the 47, **≥ 21/30** (the 11-24 TRAIN-60 bar,
+  r8train 18 + 3). fb-s1 already holds 16 of them, so R passes when the arm credits ≥ 5 of the 7 items on the 47. Placebo
+  with r8base on the 47: 23/30.
+Printed only: G (reach on T47: n/a, T47 is empty), all-severity micro P (r8base 79.9%, r8train 80.4% on the 47), and
+the TRAIN-60 mean $ beside johnr's $3.00/PR target. Placebo reads at registration (blaze-3, stored runs, $0): `wide_reach.py
+r8base` → L 0, P 7/7, C $1.97, R 23 (all PASS); `r8train --ref r8base` → L 1, P 6/6, C $2.41 (cap 2.67), R 22;
+`r8base --with r8train` → R 19 FAIL (r8train on the 13 is the old baseline); `seat-s1` (no rows on the 47) → L 6, C
+$5.00, R 16, which shows the no-row rule fails a missing run rather than passing it.
+**What each outcome leads to.** All four pass → the held-out 50 once, totals only (its 4th full use after R7, R8 and the
+stored union; that count goes with the number). A held-out run needs johnr's go, since it is the last gate before a
+default switch and a submission. L or R fails → Fable lost credits Opus held, and the failing PRs' cells are printed
+before any other Fable arm. P fails → read the false positive by hand, then decide. C fails alone → a cheaper Fable arm
+(Fable for the first pass only, sweeps on Opus), with bars registered first.
+
+### 2026-12-04 · Claude Code `/code-review` as the reviewer (no crucible), Opus 5.5 and Fable 5.2, on the 13 stage-1 TRAIN PRs: pre-registered (before either run)
+
+**Question (johnr 12-04: "/code-review ... is that on fable 5.2 better or worse than you at reviewing, crucible test it").**
+Does crucible beat Claude Code's built-in reviewer on the same model? This is a baseline, not a lever. A loss counts as
+a finding, and it comes with what to borrow.
+**What `/code-review high` is under the pinned CLI (2.1.319, read from 4 probe runs on a planted-bug fixture, $0.27 on
+#30/#18).** In `-p` mode it runs as one subagent task: "high effort → 8 inline angles → dedup (no verify) → ≤10
+findings". Eight finder angles run in one context (3 correctness, 3 cleanup, 1 altitude, 1 conventions), with no
+verification step. The output is a ```json array of {file, line, summary, failure_scenario}, at most 10, with no severity. The
+parent then rewrites it as prose. The result's `total_cost_usd` includes the subagent's usage. A Fable call that an
+account refused came back as `subtype: success`, with the limit message as its result (probe 2 on #30, which has no Fable).
+Phase 0 picks its own diff: probe 3 ran `git diff main...HEAD || git diff HEAD~1` and skipped `@{upstream}`.
+**Harness (`bench/reviewbench/coderev/`, committed with this entry).** The PR is staged as a user would have it before
+pushing: one commit on branch `crucible-pr`, whose message is the PR title + body, with upstream set to a local `main`
+at the PR's base. So `@{upstream}...HEAD`, `main...HEAD` and `HEAD~1` are all exactly base..head (probe 4: a
+two-commit PR squashed this way had its second commit's bug reviewed). Then `claude -p "/code-review high" --model M
+--max-budget-usd 5 --dangerously-skip-permissions` runs, with `IS_SANDBOX=1`, since the container runs as root and
+2.1.319 refuses the flag otherwise (checked at $0 on blaze-3). `cr_to_findings.py` reads the subagent transcript's last json array, never prose.
+Each item becomes one candidate at its line, with the message `[important] summary: failure_scenario`. The judge's
+high view goes by the golden item's severity, so the tag doesn't count. Exit 3 (rerun the PR) on any account-limit
+message, an error result or no json block. A budget-cut run scores what it wrote. The written `review.json` (findings
+with `stage: code-review`, `cost_usd`, `review_model`, `model_fallbacks` when another model did the paid work) is what
+arm_reach/vs_reach read. Tests: 7 in `TestCodeReviewBaselineAdapter` on trimmed real probe output, plus a $0 end-to-end
+of `agent.sh` against a fake `claude`, which caught two harness bugs before any paid call.
+**Runs (main session, blaze-3):** images `crucible-rb:crop` / `crucible-rb:crfb` (`docker build --build-arg
+MODEL=claude-opus-5-5|claude-fable-5-2`, the pinned `img10/claude`), runs `cr-opus` and `cr-fable`, `SET=train60 PRS="7 8
+13 25 29 86 90 92 151 192 2 5 19"`, `rb-run-set.sh` (it passes `RB_CONFIG_BUDGET=5 RB_CONFIG_KEEP_REVIEW=1`), the Sonnet 5
+judge. Fable needs an account that serves it (#18 ran fb-s1 and probe 3; #30 refuses it). Estimate: well under $1/PR
+(probes $0.07-0.12 on a 1-file diff; 13 real PRs are larger), so ≈ $10-25 for the two cells, plus the judge.
+**Bars, read by `eval/replays/vs_reach.py <A> <B>` (committed with this entry):** the unit is the 15 flaws of
+`flaws_train.tsv` on the 13 (8 in T), credited by the scorer's rule. **A beats B** when A credits ≥ B + 2 flaws and A's
+high-view P is ≥ B's − 10 points; otherwise it is a **tie**. The margin of 2 comes from the placebo reads: crucible Opus
+rounds on the 13 differ by 0-1 (`r8train r8base` 6 vs 6, `seat-s1 r8train` 5 vs 6, `rf-s1 r8train` 5 vs 6, `seat-s1 rf-s1` 5
+vs 5); `fb-s1 r8train` is 10 vs 6, fb-s1 beats r8train.
+- **Same model, Fable (the decisive cell): `vs_reach.py fb-s1 cr-fable`.** fb-s1 ran after the 13 were chosen, so it is
+  an unbiased crucible sample there.
+- **Same model, Opus: `vs_reach.py r8train cr-opus`.** **Biased against crucible:** the 13 were chosen *because*
+  crucible-Opus (r8base/r8train) missed there, so T is 0/8 for r8train by construction, and any second reader gains
+  there by regression to the mean. A crucible win here is real. A /code-review win is read on the 7 non-T flaws only.
+- Printed, no bar: `vs_reach.py cr-fable cr-opus` (does the model matter for the built-in), `arm_reach.py cr-fable` and
+  `cr-opus` (the same G/L/P/C as fb-s1 for the record), mean $ per PR beside crucible's.
+**What each outcome leads to.** crucible beats both → say so in the README's eval section, with n = 13 and one round.
+A tie → crucible's edge on these PRs is not shown. Weigh the cost (fb-s1 $3.78/PR against the built-in's), and list
+the flaws only the built-in credits. /code-review beats crucible on a model → for each flaw only it credits, name the
+technique that reached it (an angle, the PR-as-commit setup, no verifier to drop it), and register one lever for
+the most likely technique. Borrow ideas only, never the built-in's prompt text.

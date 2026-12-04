@@ -9444,6 +9444,100 @@ class TestReviewBenchAdapter(unittest.TestCase):
         self.assertEqual(m.to_findings(rev), [])
 
 
+class TestCodeReviewBaselineAdapter(unittest.TestCase):
+    """bench/reviewbench/coderev/cr_to_findings.py on trimmed real 2.1.319 output: ok.* is a /code-review high run on a
+    planted-bug fixture (7 findings), limit.* a run an account refused, which the CLI reports as subtype "success"."""
+    FX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "coderev")
+
+    def setUp(self):
+        import importlib.util
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bench", "reviewbench", "coderev",
+                         "cr_to_findings.py")
+        spec = importlib.util.spec_from_file_location("cr_to_findings", p)
+        self.m = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.m)
+        self.t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.t)
+
+    def _stage(self, name, at_output_file=True, result=None):
+        """Copy fixture <name> into a temp dir; the transcript sits at the notification's output_file, or (False) only
+        where the CLI's config dir keeps it. result: fields to overwrite on the result record."""
+        agent = os.path.join(self.t, "agent.jsonl") if at_output_file else os.path.join(
+            self.t, "cfg", "projects", "-work-repo", "sess", "subagents", "agent-TASK1.jsonl")
+        os.makedirs(os.path.dirname(agent), exist_ok=True)
+        shutil.copy(os.path.join(self.FX, f"{name}.agent.jsonl"), agent)
+        lines = []
+        for ln in open(os.path.join(self.FX, f"{name}.stream.jsonl")):
+            d = json.loads(ln.replace("@TRANSCRIPT@", agent if at_output_file else "/gone/agent.jsonl"))
+            if d.get("type") == "result" and result:
+                d.update(result)
+            lines.append(json.dumps(d))
+        stream = os.path.join(self.t, "stream.jsonl")
+        open(stream, "w").write("not json\n" + "\n".join(lines) + "\n")
+        return stream, os.path.join(self.t, "cfg")
+
+    def test_findings_come_from_the_subagent_json_block_not_the_prose(self):
+        out, rev, why = self.m.convert(*self._stage("ok"), model="claude-opus-5-5")
+        self.assertIsNone(why)
+        self.assertEqual([(r["file"], r["start_line"]) for r in out],
+                         [("pager.py", 3), ("pager.py", 4), ("pager.py", 15), ("pager.py", 19), ("pager.py", 19),
+                          ("pager.py", 1), ("pager.py", 15)])
+        self.assertTrue(out[0]["message"].startswith("[important] The docstring now says pages are 1-based"))
+        self.assertIn(": page(list(range(10)), 1, 3)", out[0]["message"])     # summary, then the failure scenario
+        self.assertEqual(rev["cost_usd"], 0.0845034); self.assertEqual(rev["review_model"], "claude-opus-5-5")
+        self.assertEqual(rev["model_fallbacks"], []); self.assertEqual(rev["status"], "done")
+        # arm_reach joins a judged candidate to its review item by the message prefix "[severity] title"
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        from stage1 import item_of
+        self.assertIs(item_of(out[3]["message"], rev["findings"]), rev["findings"][3])
+        self.assertEqual(rev["findings"][3]["stage"], "code-review")
+
+    def test_transcript_is_found_in_the_config_dir_when_output_file_is_gone(self):
+        out, _, why = self.m.convert(*self._stage("ok", at_output_file=False))
+        self.assertIsNone(why); self.assertEqual(len(out), 7)
+
+    def test_a_refused_call_reported_as_success_is_a_rerun(self):
+        out, rev, why = self.m.convert(*self._stage("limit"), model="claude-fable-5-2")
+        self.assertEqual(out, []); self.assertIn("account limit", why); self.assertEqual(rev["status"], "failed")
+
+    def test_no_block_is_a_rerun_but_a_budget_cut_scores(self):
+        stream, cfg = self._stage("ok")
+        os.remove(os.path.join(self.t, "agent.jsonl"))          # the parent's prose holds no json block
+        self.assertIn("no findings block", self.m.convert(stream, cfg)[2])
+        stream, cfg = self._stage("ok", result={"subtype": "error_max_budget_usd", "is_error": True})
+        os.remove(os.path.join(self.t, "agent.jsonl"))
+        out, rev, why = self.m.convert(stream, cfg)
+        self.assertIsNone(why); self.assertEqual(out, []); self.assertTrue(rev["budget_cut"])
+        stream, cfg = self._stage("ok", result={"subtype": "error_during_execution", "is_error": True})
+        self.assertIn("error_during_execution", self.m.convert(stream, cfg)[2])
+
+    def test_another_model_doing_the_paid_work_is_a_fallback(self):
+        _, rev, _ = self.m.convert(*self._stage("ok"), model="claude-fable-5-2")
+        self.assertEqual(rev["model_fallbacks"], [{"requested": "claude-fable-5-2", "used": ["claude-opus-5-5"]}])
+
+    def test_rows_normalise_paths_and_drop_unanchored_items(self):
+        rows = self.m.rows([{"file": "/work/repo/src/a.py", "line": 2, "summary": "s", "failure_scenario": "f"},
+                            {"file": "./b.py", "line": 1, "summary": "s"}, {"file": "c.py", "line": 0},
+                            {"file": "", "line": 3}, {"file": "d.py", "line": True}, "junk"])
+        self.assertEqual([(r["file"], r["message"]) for r in rows], [("src/a.py", "[important] s: f"),
+                                                                       ("b.py", "[important] s")])
+
+    def test_main_writes_findings_and_review_json_and_exits_3_on_a_limit(self):
+        import contextlib, io
+        pr = os.path.join(self.t, "pr.json"); json.dump({"title": "t", "body": ""}, open(pr, "w"))
+        env = {"RB_PR_JSON": pr, "RB_NWO": "o/r", "RB_PR_NUMBER": "7", "RB_BASE": "b", "RB_HEAD": "h",
+               "RB_CONFIG_MODEL": "claude-opus-5-5"}
+        keep = os.path.join(self.t, "review.json")
+        for name, rc, n in (("ok", 0, 7), ("limit", 3, 0)):
+            stream, cfg = self._stage(name)
+            buf, err = io.StringIO(), io.StringIO()
+            with _mock.patch.dict(os.environ, env), contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+                self.assertEqual(self.m.main([stream, cfg, keep]), rc)
+            doc = json.loads(buf.getvalue())
+            self.assertEqual((doc["pr"]["pr_number"], doc["agent"], len(doc["findings"])), (7, "claude-code-review", n))
+            self.assertEqual(len(json.load(open(keep))["findings"]), n)
+            self.assertRegex(err.getvalue(), r"kept [0-9]+ of [0-9]+ findings")   # rb-run-set.sh's progress grep
+
+
 class TestDocRefs(unittest.TestCase):
     """--nits: docs and comments outside the diff that name what the change touched (ReviewBench run 3: docs 25.0)."""
     BASE = {
