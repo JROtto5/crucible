@@ -3896,3 +3896,18 @@ and wrote a different claim. Under Fable, one is now raised (nestjs), and the ot
 dotnet by a whole-file `cat`). That is 1 credit on a flaw that is hard to reach, not the G bar (≥ 3 of 8, every PR
 judged). It only says that the reader can change the claim at a line it already reads, which is the attention shape
 the 12-03 FOCUS names. The verdict waits for `arm_reach.py`.
+
+### 2026-12-04 · local eval of the shipped default at 2c3a25d: bars pre-registered (before the run)
+
+**Why.** The shipped default has not had a full local eval since fb540f5 (11-24). 81 commits under `crucible/` have
+landed since, among them DRG-310's doubt cap (b60fe76), `prior_open` and the `stage` field. COMMITMENTS DRG-310
+(due 12-09) asks for the next eval at b60fe76 or later. fb-s1 is waiting on the main session's re-judge, so no lever
+work is possible. This is a regression check on main, not a lever.
+**Run.** `crucible eval --nits --no-write --jobs 2`, all cases, no `CRUCIBLE_*` knob set, desktop, account #30
+(pick-account). Compared with the stored runs (COST RULE: nothing is re-run): fb540f5 (default, 0.917, false blocking 0,
+nit-case false blocking 3, $19.01) and 5de41ba's verify-batch arm (1.0, 0, 3, $18.87).
+**Pass, all of:** (a) recall ≥ 0.913 (the 11-25 bar); (b) 0 false blocking on the clean cases. A kept `disputed`
+finding that blocks counts, though DRG-310 caps a doubt at medium; (c) nit-case false blocking ≤ 3. Reported, not
+bars: recall_any_severity, true_dropped (DRG-310 predicts it can only fall), nits kept, $ and wall time. A miss on
+js-refcount or py-race alone is read as round variance: both have flipped between rounds before. **Fail → bisect**
+the failing case against fb540f5 before any other work.
