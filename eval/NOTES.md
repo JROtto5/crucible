@@ -4088,3 +4088,19 @@ against `runs/cr-fable` and `runs/cr-opus` (13/13 PRs each, rc 0, no model fallb
   "what does the extra $3.2/PR buy", so an arm that keeps crucible's verifier and nit handling but swaps in a cheap single-context
   first pass is worth registering. (3) r10-s1 (≈ $47) is still the only way to read the Opus cell.
 Spend: cr-opus ≈ $9.0 + cr-fable ≈ $7.4 (review cost_usd sums) + the judge; main-session accounts.
+
+### 2026-12-04 · cr-w47 (`/code-review high` on Fable, image `crucible-rb:crfb`, the other 47 TRAIN PRs): bars pre-registered (before the run)
+
+**Why.** This takes proposal (1) of the /code-review read above. A $0.57/PR built-in reader tied fb-s1 on the 13. Before fb-w47 spends
+about $120-235, this run checks whether the tie holds on the 47 PRs where crucible-Opus already credits everything. The arm
+is the same image and harness as cr-fable (unchanged), run `cr-w47`, with the same PRS as fb-w47 above, on the main session's account #28
+(at most 85% weekly). Estimate: about $27 for the reviews plus the judge.
+**Bars: fb-w47's four, read by `eval/replays/wide_reach.py cr-w47 --with cr-fable`** (L ≤ 1 of r8train's 6 lost, P ≥ 90%,
+C ≤ $2.71, R ≥ 21/30 TRAIN-60 with cr-fable on the 13). Also printed, with no bar: `wide_reach.py cr-w47 --ref r8base`.
+**What each outcome leads to.**
+- **All four pass:** the built-in matches crucible on TRAIN-60. fb-w47 is deferred and not run as registered. The next lever is the
+  cheap-first-pass arm (proposal 2: built-in-style single-context pass + crucible's verifier/nits), with bars registered first. The
+  README still gets no "beats the built-in" line either way.
+- **L or R fails:** the built-in drops credits that crucible-Opus holds, so crucible's harness is buying reach on the 47. fb-w47 then
+  runs as registered.
+- **P fails alone:** read the false positive by hand, then decide.
