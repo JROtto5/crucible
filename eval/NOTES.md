@@ -4055,3 +4055,36 @@ A tie → crucible's edge on these PRs is not shown. Weigh the cost (fb-s1 $3.78
 the flaws only the built-in credits. /code-review beats crucible on a model → for each flaw only it credits, name the
 technique that reached it (an angle, the PR-as-commit setup, no verifier to drop it), and register one lever for
 the most likely technique. Borrow ideas only, never the built-in's prompt text.
+
+### 2026-12-04 · `/code-review high` baseline read (cr-fable, cr-opus): **Fable cell TIE (10 vs 9 flaws) at 1/6.6 of the cost; Opus cell has no bar (r10-s1 not run)**
+Read by the scripts registered in the entry above (`vs_reach.py`, `arm_reach.py` from `git archive HEAD` f1a9ccc, on blaze-3, $0),
+against `runs/cr-fable` and `runs/cr-opus` (13/13 PRs each, rc 0, no model fallback, judged once by the Sonnet 5 judge).
+| | flaws /15 | T /8 | high micro R /23 | high-view P | all-sev micro P | mean $/PR |
+|---|---|---|---|---|---|---|
+| fb-s1 (crucible, Fable) | **10** | 4 | **16** | 100 (16/16) | **90.2** (111/123) | 3.78 |
+| cr-fable (`/code-review high`, Fable) | 9 | 3 | 13 | 100 (10/10) | 85.5 (53/62) | **0.57** |
+| cr-opus (`/code-review high`, Opus) | 7 | 3 | 11 | 100 (8/8) | 87.5 (49/56) | 0.69 |
+| r8train (crucible, Opus, fb540f5; biased, see above) | 6 | 0 | 12 | 100 (11/11) | 89.1 (90/101) | 3.61 |
+- **Decisive cell, `vs_reach.py fb-s1 cr-fable`: tie** (10 vs 9, margin 2). crucible's edge on these 13 is **not shown**. Per the registered
+  tie outcome, weigh cost: crucible-Fable costs **6.6×** the built-in for one more flaw (and +3 golden high items, +4.7 points
+  all-severity P; printed only, no bar).
+  - Only fb-s1 credits: Maui [3] (Tizen sync throw, kept as medium), entebus [32] (raw apiId in the dashboard URL).
+  - Only cr-fable credits: agent-orchestrator [4,17] (scripts point at `packages/agent-orchestrator/bin/ao.js`, which does not exist).
+    Both built-in cells reached it the same way: they checked that a path named in a touched function exists in the checkout ("touched function, unchanged lines"). That is the mentions lever's target (11-27, AO #4/#17). Its $0 replay
+    reached it, but it is 1 flaw, so its gate (≥ 3) stays unmet (5affbd0). Nothing new to register from this one flaw.
+- **Opus cell: no bar.** r10-s1 was not run. Descriptive only, with the bias directions registered above: `r8train cr-opus` tie 6 vs 7 on
+  all 15, `--non-t` r8train 6 vs 4. cr-opus reached 3 T flaws (AO, nestjs-yalc [0], ia-dev [28]) that no crucible-Opus round (r8base,
+  r8train, seat-s1, rf-s1) ever credited. T was chosen from those rounds' misses, so this is selection, not a measured gap, but it is
+  the same 3 that cr-fable reached.
+- Printed, no bar: `cr-fable cr-opus` → cr-fable beats cr-opus (9 vs 7). `arm_reach.py cr-fable` passes all four of fb-s1's bars (G 3, L 1,
+  P 10/10, C $0.57). `cr-opus` fails L (loses 3 of r8train's 6: Maui [22], mississippi [16,19], swarmbase [43]).
+- **Read.** On n = 13 TRAIN PRs and one round, plain Claude Code `/code-review high` on Fable is statistically level with crucible on
+  Fable, and costs $0.57/PR against $3.78. The model drives reach more than crucible's harness does here (the same finding as fb-s1: "change
+  who reads"). crucible's measured extras are precision (all-severity) and golden-item recall, neither with a bar. README gets **no**
+  "crucible beats the built-in" line.
+- **What this changes (proposals, nothing registered or run):** (1) before fb-w47 spends ≈ $120-235, the main session should decide
+  whether that arm still answers the right question, since a $0.57 reader ties fb-s1 on the 13. A **cr-fable on the same 47** (≈ $27)
+  would show whether the tie holds where Opus already credits everything. (2) The cost gap is the lever: the question for crucible is now
+  "what does the extra $3.2/PR buy", so an arm that keeps crucible's verifier and nit handling but swaps in a cheap single-context
+  first pass is worth registering. (3) r10-s1 (≈ $47) is still the only way to read the Opus cell.
+Spend: cr-opus ≈ $9.0 + cr-fable ≈ $7.4 (review cost_usd sums) + the judge; main-session accounts.
