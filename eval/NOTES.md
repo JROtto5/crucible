@@ -3863,3 +3863,36 @@ not the bottleneck for these flaws at a $5 budget. It is written off in one line
 the 4 runs' titles at the same lines. As a bonus read (no bar), nestjs/dotnet/obot's first-pass `tool_trace` is read
 by the 12-03 r10 rule ("looked" vs "never looked") and labelled as a Fable trace, not the r10 baseline read.
 Spend ceiling: the $5 budget per PR caps the review side at ≈ $65; the judge is extra (stage 1's ran ≈ $5–10).
+
+### 2026-12-04 · fb-s1: all 13 reviews done, judge failed on one PR; the bonus trace read on nestjs/dotnet/obot ($0)
+
+**State (blaze-3, read 07:40Z).** All 13 Fable reviews finished (`progress.txt`: last row PR 19 at 05:26Z; PRs 90 and 2
+each stopped once on `LIMIT` and re-ran). `JUDGED rc 1`: the Sonnet 5 classifier timed out on
+`dotnet_android_11084-ac02d09a` (3240 s), so `rb` refused a partial leaderboard. `scoring/` holds only
+`results.checkpoint.json` (12 of 13 judged), and no `results.details.json`, so `arm_reach.py fb-s1` can't run yet.
+**Next (main session, ReviewBench spend):** re-judge dotnet alone, then read G/L/P/C with `arm_reach.py fb-s1` as
+registered. **The bars are not read here.** No fallback fired on the three PRs below (`model_fallbacks` empty,
+`coverage.missing` empty, `review_model` claude-fable-5-2).
+
+**Bonus read (registered 12-03 as no bar), by the 12-03 r10 rule, labelled as a Fable trace:**
+- **nestjs-yalc #0: credited, so reported, not read.** Two candidates at `omni-external-ref.service.ts:85` cover
+  golden 0 (one `matched_tp`, one `novel_tp`, both judged high), "the create path never supplies the guid primary key …
+  a plain `@PrimaryColumn('varchar')` with no generation strategy". `rounds_reach.reach` joins them to kept items
+  tagged `first` and `sweep`. No earlier run (r8base, r8train, seat-s1, rf-s1, and the five round-variance samples)
+  raised this flaw. For the record, the trace shows no read of `omni-base.entity.ts` and no grep for its fact, but the
+  file is new in the diff (hunk `@@ -0,0 +1,9 @@` holds :7-8), so it is **looked** in any case.
+- **obot #0: missed, looked.** A first-pass Grep tool call, pattern `handlers\.(ListCredentials|DeleteCredential)|…`
+  over `pkg` (covers `pkg/api/handlers/modelprovider.go`). Caveat on the rule: the Grep tool lists matching files by
+  default, so "looked" here may not mean the delete-before-create lines were on screen. No read of
+  `modelprovider.go` itself.
+- **dotnet/android #0: credit unknown (unjudged), looked by hand.** First-pass Bash call
+  `… ; cat src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs` (whole file, so :87-90
+  are covered). The arg sits at the 200-character cap (`CUT`), so `trace_files.py` drops its last word, which here is
+  the evidence path. By the tool alone this read is unknown; by hand the arg ends on `.cs`. A longer, cut name such as
+  `….cs.orig` can't be ruled out, but the checkout has no such file.
+
+**What this says, without the bars.** Under Opus and Sonnet, these were the three flaws where every run sat at the line
+and wrote a different claim. Under Fable, one is now raised (nestjs), and the other two were looked at (obot by grep,
+dotnet by a whole-file `cat`). That is 1 credit on a flaw that is hard to reach, not the G bar (≥ 3 of 8, every PR
+judged). It only says that the reader can change the claim at a line it already reads, which is the attention shape
+the 12-03 FOCUS names. The verdict waits for `arm_reach.py`.
