@@ -25,8 +25,8 @@ findings are not a clean change, so the report counts it on its own line ("done 
 out of the token figures, where its near-zero tokens would pull the per-review mean down."""
 import collections, glob, json, math, os, re
 
-from .review import HELD_PASS_REASON
-from .util import BUDGET_EXHAUSTED, SEV, TOKEN_KINDS, no_review_pass, read_json
+from .review import budget_cut
+from .util import SEV, TOKEN_KINDS, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
 
@@ -82,7 +82,7 @@ def no_work_reason(rev):
     if not no_review_pass(rev):
         return None
     why = next((c.get("reason") for c in rev["coverage"]["chunks"] if c.get("reason")), None)
-    return "budget" if why in (BUDGET_EXHAUSTED, HELD_PASS_REASON) else (why or "no reason recorded")
+    return "budget" if budget_cut(why) else (why or "no reason recorded")
 
 
 def _load(root, include_self, project, since=None):
