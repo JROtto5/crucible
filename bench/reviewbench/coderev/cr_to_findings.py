@@ -43,10 +43,17 @@ def texts(recs):
                     yield c.get("text") or ""
 
 
+def no_paid_work(res):
+    """A result record of a run no model was paid for: what a refused call leaves (probe 2: cost 0, modelUsage {})."""
+    return not res.get("total_cost_usd") and not any((u or {}).get("costUSD") for u in (res.get("modelUsage") or {}).values())
+
+
 def limit_hit(recs):
-    """The first account-limit message in a stream or transcript, or None."""
+    """The first account-limit message in a stream or transcript, or None. The result's text counts only when the run
+    errored or did no paid work: a finished review's prose can say "usage limit" about the code it reviewed."""
     for d in recs:
-        if d.get("type") == "result" and LIMIT_RX.search(str(d.get("result") or "")):
+        if (d.get("type") == "result" and (d.get("is_error") or no_paid_work(d))
+                and LIMIT_RX.search(str(d.get("result") or ""))):
             return str(d["result"])[:200]
         m = d.get("message")
         if d.get("type") == "assistant" and (d.get("isApiErrorMessage") or (isinstance(m, dict) and

@@ -1,10 +1,12 @@
-"""vs_reach.py <run A> <run B> : head-to-head of two stored ReviewBench runs on the 13 stage-1 TRAIN PRs (eval/NOTES
+"""vs_reach.py <run A> <run B> [--non-t] : head-to-head of two stored ReviewBench runs on the 13 stage-1 TRAIN PRs (eval/NOTES
 2026-12-04 "Claude Code /code-review as the reviewer ... pre-registered"), at $0. TRAIN only: refuses any key of the
 sealed held-out 50 or FINAL 84. Written and committed before either /code-review run exists.
 
 Unit: the flaws of eval/replays/data/flaws_train.tsv on the 13 (15 at registration: 8 in T, 6 r8train credits, 1 only
 r8base credits). A run credits a flaw by the scorer's rule (any candidate covers one of its golden indices), as
 flaws_reach and arm_reach's L. A PR with no judged row or a review.json model fallback credits nothing and is charged $5.
+--non-t counts only the flaws outside T (7 at registration) for the verdict: the Opus cell's rule, since T is the flaws
+r8base and r8train both missed, so r8train is 0 on T by construction. The 15-flaw counts are still printed.
 Verdict (margin from the placebo reads in the NOTES entry; one round each, so a smaller gap is read as a tie):
   A beats B   A credits >= B + MARGIN flaws, and A's high-view micro P >= B's - 10 points
   B beats A   the same with A and B swapped
@@ -28,7 +30,7 @@ def usable(run, k, got):
     return k in got and bool(rev) and not fell_back(rev)
 
 
-def main(a, b):
+def main(a, b, non_t=False):
     sealed = set()
     for name in ("heldout50", "final84"):
         sealed |= set(json.load(open(f"{B}/corpus/{name}/SEAL.json"))["keys"])
@@ -66,7 +68,7 @@ def main(a, b):
         hc, ht, tp, n, costs = tally(prs, r, {k: v for k, v in runs[r].items() if usable(r, k, runs[r])})
         ap, an = all_p(prs, r, {k: v for k, v in runs[r].items() if usable(r, k, runs[r])})
         p = 100 * tp / n if n else 100.0
-        res[r] = (len(cred[r]), p)
+        res[r] = (len(cred[r] - T) if non_t else len(cred[r]), p)
         print(f"{r}: flaws credited {len(cred[r])}/{len(fl)} (T {len(cred[r] & T)}/{len(T)}); high micro R {hc}/{ht}; "
               f"high-view P {p:.1f} ({tp}/{n}); all-severity micro P {100 * ap / max(an, 1):.1f} ({ap}/{an}); "
               f"mean ${sum(costs) / len(costs):.2f}")
@@ -77,11 +79,14 @@ def main(a, b):
         verdict = f"{b} beats {a}"
     else:
         verdict = "tie"
-    print(f"VERDICT (margin {MARGIN} flaws, P within {P_SLACK} points): {verdict} ({fa} vs {fb} flaws)")
+    unit = f"the {len(fl) - len(T)} non-T flaws" if non_t else f"all {len(fl)} flaws"
+    print(f"VERDICT on {unit} (margin {MARGIN} flaws, P within {P_SLACK} points): {verdict} ({fa} vs {fb} flaws)")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
+    non_t = "--non-t" in a
+    a = [x for x in a if x != "--non-t"]
     if len(a) != 2 or a[0].startswith("-"):
         sys.exit(__doc__)
-    main(a[0], a[1])
+    main(a[0], a[1], non_t)
