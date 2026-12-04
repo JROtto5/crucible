@@ -81,13 +81,13 @@ def cmd_answer(a):
             n, sha, d, rev = anc
             via = f"{sha[:10]} (HEAD~{n})"
         else:
-            hit = _answer_stored(project, a.id, exclude=sha)
+            hit = _answer_stored(_p(a.repo), project, a.id, sha)
             if not hit:
                 sys.exit(f"{head}, and no stored review of {project} has finding {a.id} "
                          "(a new commit needs a new review)")
-            sha, d, rev, others = hit
-            via = (f"{sha[:10]} (not on HEAD's last {ANSWER_ANCESTORS} first-parent commits"
-                   + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
+            sha, d, rev, others, mine = hit
+            via = (f"{sha[:10]} ({'this branch' if mine else 'ANOTHER BRANCH'}: not on HEAD's last {ANSWER_ANCESTORS} "
+                   "first-parent commits" + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
         ans = read_json(os.path.join(d, "answers.json"), {}) or {}
         # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
         print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
@@ -113,25 +113,26 @@ def _answer_ancestor(repo, project, fid):
     return None
 
 
-def _answer_stored(project, fid, exclude=None):
-    """(sha, dir, review, others) of the project's newest completed review with finding fid, by its `finished` time;
-    others = how many more stored reviews have it. Ids come from file + title, so a finding raised again on a rebased
-    commit has the same id on both: the newest is the one its author is answering. None when no review has it."""
+def _answer_stored(repo, project, fid, head):
+    """(sha, dir, review, others, mine) of the project's newest completed review with finding fid; others = how many
+    more stored reviews have it, mine = it is in this branch's review history (branches.json), which is preferred.
+    Ids come from file + title, so a finding raised again on a rebased commit keeps its id, but the same id can also
+    sit on another branch's review (self-review review170): this branch's newest wins over any other branch's. Newest
+    is by `finished`, else `started`; a review with neither sorts oldest. None when no review has it."""
     from . import review as V
     root = os.path.join(V.HOME, "reviews", project)
+    hist = set(V.branch_history(repo, project, head) or [])
     hits = []
     for sha in (os.listdir(root) if os.path.isdir(root) else []):
-        if sha == exclude:
-            continue
         d = os.path.join(root, sha)
         rev = read_json(os.path.join(d, "review.json"))
         if rev and rev.get("status") == "done" and fid in {f.get("id") for f in rev.get("findings") or []}:
-            hits.append((rev.get("finished") or rev.get("started") or "", sha, d, rev))
+            hits.append((sha in hist, rev.get("finished") or rev.get("started") or "", sha, d, rev))
     if not hits:
         return None
-    hits.sort(key=lambda h: (h[0], h[1]))
-    _, sha, d, rev = hits[-1]
-    return sha, d, rev, len(hits) - 1
+    hits.sort(key=lambda h: h[:3])
+    mine, _, sha, d, rev = hits[-1]
+    return sha, d, rev, len(hits) - 1, mine
 
 
 def cmd_waive(a):
