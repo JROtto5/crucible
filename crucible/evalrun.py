@@ -24,7 +24,8 @@ no blocking findings at all. Every case runs in its own temporary CRUCIBLE_HOME,
 or into the user's state."""
 import concurrent.futures as cf, datetime as dt, glob, json, os, shutil, subprocess, sys, tempfile, time
 
-from .util import is_limit
+from .review import HELD_PASS_REASON
+from .util import BUDGET_EXHAUSTED, is_limit
 
 EVAL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval")
 BLOCKING = {"critical", "important"}
@@ -141,18 +142,27 @@ def with_sites(items):
     return out
 
 
+def budget_cut(reason):
+    """True for a pass the budget refused or held for nits: the budget is part of the setting being measured."""
+    return reason in (BUDGET_EXHAUSTED, HELD_PASS_REASON)
+
+
 def unmeasured(rev):
     """Why a finished review can't be scored, or None. A review pass or sweep whose model call failed (a usage limit,
     a refused model) leaves a "done" review that saw less than the case: scored, it reads as a miss or a clean case
-    (12-04: a 5-hour limit turned 8 of 43 cases into $0 misses). A file left out for budget is not here: the budget
-    is part of the setting being measured, and it has no chunk."""
-    failed = [c for c in (rev.get("coverage") or {}).get("chunks") or [] if c.get("status") == "failed"]
+    (12-04: a 5-hour limit turned 8 of 43 cases into $0 misses). A pass the budget refused or held is still scored:
+    it is a failed chunk too, but the budget is part of the setting. A sweep from before its `errors` field counts
+    every failed pass, since its reasons weren't kept."""
+    failed = [c for c in (rev.get("coverage") or {}).get("chunks") or []
+              if c.get("status") == "failed" and not budget_cut(c.get("reason"))]
     if failed:
         return f"review pass failed for {', '.join(p for c in failed for p in c.get('files') or [])}: " \
                f"{(failed[0].get('reason') or 'no reason recorded')[:200]}"
-    for kind in ("bug_sweep", "nit_sweep"):            # a sweep keeps only a count, so any failed pass counts
-        if ((rev.get(kind) or {}).get("failed") or 0) > 0:
-            return f"{kind} failed {rev[kind]['failed']} of {rev[kind].get('of')} pass(es)"
+    for kind in ("bug_sweep", "nit_sweep"):
+        sw = rev.get(kind) or {}
+        errs = [e for e in sw["errors"] if not budget_cut(e)] if "errors" in sw else ["no reason recorded"] * (sw.get("failed") or 0)
+        if errs:
+            return f"{kind} failed {len(errs)} of {sw.get('of')} pass(es): {errs[0][:200]}"
     for key in ("findings", "dropped", "nits", "nits_dropped"):
         for f in rev.get(key) or []:
             v = f.get("verification") or {}
