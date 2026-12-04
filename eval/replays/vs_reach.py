@@ -15,7 +15,7 @@ RB: the ReviewBench checkout (default ~/rb-work/ReviewBench)."""
 import json, os, sys
 
 from flaws_reach import flaws
-from rounds_reach import covered, load, review, targets
+from rounds_reach import load, review, targets
 from arm_reach import fell_back, keys13
 from wide_reach import all_p, tally
 
