@@ -3911,3 +3911,44 @@ finding that blocks counts, though DRG-310 caps a doubt at medium; (c) nit-case 
 bars: recall_any_severity, true_dropped (DRG-310 predicts it can only fall), nits kept, $ and wall time. A miss on
 js-refcount or py-race alone is read as round variance: both have flipped between rounds before. **Fail → bisect**
 the failing case against fb540f5 before any other work.
+
+### 2026-12-04 · local eval of the shipped default, read: (a) and (c) pass, (b) FAILS on the known clean-pkce flip; a 5-hour limit exposed an eval scoring bug, now fixed
+
+**What happened.** The registered run (`crucible eval --nits --no-write --jobs 2`, 43 cases, at 2c3a25d's code, account
+#30, $18.01, 67 min) printed recall **0.72**. That figure is not a measurement. #30's 5-hour window reached 97%
+partway through, and the last 8 cases came back in about 1 s each: 7 at $0 with no findings, and py-secret caught
+only by the $0 secret scanner. Each was a `done` review whose only pass had failed on "You've hit your individual
+spend limit". The review's own report said so (NOT_GREEN, `coverage: 0/1 · MISSING`, the failed pass named in the
+summary), but `evalrun.score_case` scored it as a miss. **Fixed** on main 89be61e..ab5f7ad: a case whose review a failed
+model call cut short (a failed review, sweep or second-seat pass, or a finding the verifier never settled on a limit)
+is now an error with its reason, not a miss and not a clean pass. A pass the budget refused or held still scores.
+The sweeps and the seat now keep each failed pass's reason (`errors`). 4 new or extended tests, all failing on the
+old code; suite 722 OK on blaze-3; self-review review177 (2 low) → review178 (2 low) → review179 (2 low) → review180
+**GREEN**, all 6 findings answered (5 fixed, 1 fixed in part with a why-not: a seat pass the CLI cut on its own
+`--max-budget-usd` still errors the case, as review passes and verification already count that cut as an attempt).
+**Deviation 1:** the 8 invalid cases were re-run at the fixed code on account #3 (`--cases`, $4.32, 12 min; the code
+under review is unchanged, only the scorer). The figures below combine run 1's 35 valid cases with those 8. Caveat:
+run 1's rows were scored by the old scorer, and its per-case JSON was overwritten by a one-case repro before it was
+copied, so they are read from the printed log. A case just before the limit that lost only a sweep or a verification
+can't be ruled out. The cases nearest the cut (py-pagination, py-pkce-unchecked, py-fix-reintroduces-hang) each
+show verifier spend.
+
+| | this run (2c3a25d, 35 + 8 re-run) | fb540f5 (11-24, default) | 5de41ba (verify-batch arm) |
+|---|---|---|---|
+| recall (blocking) | **0.92** (23/25; build 22/23, holdout 1/2) | 0.917 | 1.0 |
+| missed | py-race (build), py-fix-reintroduces-hang (holdout) | js-refcount, py-race | none |
+| false blocking, clean cases | **1 on 9** (clean-py-pkce-enforced) | 0 | 0 |
+| nit cases | 23/23 planted found, false blocking 1 | 22/22, 3 | 22/22, 3 |
+| $ | ≈ $17.3 for the 43 combined rows | $19.01 | $18.87 |
+
+**Against the bars.** (a) 0.92 ≥ 0.913 **pass**. (b) 1 false blocking on the clean cases: **FAIL**. (c) 1 ≤ 3 **pass**.
+**Deviation 2 (the registered "fail → bisect against fb540f5"):** clean-py-pkce-enforced was added after fb540f5, and its
+history is a flip at a fixed commit: clean on 11-17, false blocking on 11-18, and false blocking vs clean between the
+two arms of 12-02 at the same commit. A bisect can't separate that from a regression. Instead the case ran **3 more
+times at HEAD** (account #3, $1.57): clean, clean, **1 false blocking**. So it is 2 of 4 today, the same claim each time
+("PKCE made mandatory for all clients via new required positional params: breaks every existing caller", at
+server.py:28), sometimes kept at medium, sometimes as blocking. That claim is a fair API point graded at the boundary,
+not a new failure shape. **Read: no regression on main; the failed bar is that case's known variance.** py-race and
+py-fix-reintroduces-hang have each missed in earlier single rounds.
+**What would change this:** if clean-py-pkce-enforced goes blocking in ≥ 3 of the next 4 rounds, the API-break grade
+has drifted and needs its own look. Spend: $23.9 eval (#30, #3) + $1.46 self-review (#25).
