@@ -11340,9 +11340,9 @@ class TestAnswerAfterCommit(unittest.TestCase):
         sh(repo, "git", "commit", "-qam", "fix")
         return cli, repo, d
 
-    def _answer(self, cli, repo, fid):
+    def _answer(self, cli, repo, fid, any_branch=False):
         import argparse, contextlib, io
-        a = argparse.Namespace(id=fid, disposition="fixed", note="in the next commit", repo=repo)
+        a = argparse.Namespace(id=fid, disposition="fixed", note="in the next commit", repo=repo, any_branch=any_branch)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cli.cmd_answer(a)
@@ -11421,12 +11421,23 @@ class TestAnswerAfterCommit(unittest.TestCase):
         older = self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
         newer = self._stored(repo, "b" * 40, "f-3-z", started="2026-12-02T09:00:00")     # no `finished`: `started`
         failed = self._stored(repo, "c" * 40, "f-3-z", finished="2026-12-03T10:00:00", status="failed")
-        out = self._answer(cli, repo, "f-3-z")
+        with self.assertRaises(SystemExit) as e:                 # another branch's review: refused without the flag
+            self._answer(cli, repo, "f-3-z")
+        self.assertIn("--any-branch", str(e.exception.code))
+        self.assertFalse(os.path.exists(os.path.join(newer, "answers.json")))
+        out = self._answer(cli, repo, "f-3-z", any_branch=True)
         self.assertIn("(ANOTHER BRANCH: not on", out)
         self.assertIn("newest of 2 stored reviews", out)          # the failed one doesn't count
         self.assertIn("f-3-z", U.read_json(os.path.join(newer, "answers.json")))
         for p in (older, failed):
             self.assertFalse(os.path.exists(os.path.join(p, "answers.json")))
+
+    def test_detached_head_says_so(self):
+        # self-review review171: detached checkouts share one history key, so the branch can't be told
+        cli, repo, d = self._setup()
+        self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
+        sh(repo, "git", "checkout", "-q", "--detach")
+        self.assertIn("(detached HEAD: not on", self._answer(cli, repo, "f-3-z"))
 
     def test_store_search_prefers_this_branchs_review(self):
         # self-review review170: ids are file + title, so another branch's review can share one; the newer one there
