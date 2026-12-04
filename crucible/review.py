@@ -293,6 +293,11 @@ HELD_REASON = "not verified: the rest of the review budget is held for nit verif
 HELD_PASS_REASON = "not reviewed: the rest of the review budget is held for nit verification (raise --budget)"
 
 
+def budget_cut(reason):
+    """True for a pass the budget refused or held for nits, as opposed to a model call that failed."""
+    return reason in (BUDGET_EXHAUSTED, HELD_PASS_REASON)
+
+
 def nits_reserve_usd(limit, n_cands=None):
     """USD the findings' verification leaves for the nit tier: 0 with no budget limit or no nit candidates.
     n_cands None (the review passes, before any nit is known): the most it can be, the cap or 15% of the budget."""

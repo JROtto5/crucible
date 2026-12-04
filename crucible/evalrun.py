@@ -24,8 +24,8 @@ no blocking findings at all. Every case runs in its own temporary CRUCIBLE_HOME,
 or into the user's state."""
 import concurrent.futures as cf, datetime as dt, glob, json, os, shutil, subprocess, sys, tempfile, time
 
-from .review import HELD_PASS_REASON
-from .util import BUDGET_EXHAUSTED, is_limit
+from .review import budget_cut  # a pass the budget refused or held: the budget is part of the setting measured
+from .util import is_limit
 
 EVAL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval")
 BLOCKING = {"critical", "important"}
@@ -140,11 +140,6 @@ def with_sites(items):
             if path and n.isdigit():
                 out.append(dict(f, file=path, line=int(n), also_at=[]))
     return out
-
-
-def budget_cut(reason):
-    """True for a pass the budget refused or held for nits: the budget is part of the setting being measured."""
-    return reason in (BUDGET_EXHAUSTED, HELD_PASS_REASON)
 
 
 def unmeasured(rev):
