@@ -2256,7 +2256,13 @@ class TestEvalScoring(unittest.TestCase):
         self.assertFalse(E.score_case(dict(cut, nit_sweep=sw), bug)["ok"])      # stored before `errors`: no reason
         self.assertTrue(E.score_case(dict(cut, nit_sweep={"passes": 1, "of": 1, "failed": 0, "errors": []}), bug)["ok"])
         # a second-seat pass: `stopped` is the budget's, `failed` a call that failed
-        self.assertFalse(E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 1, "stopped": 0}), bug)["ok"])
+        s = E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 1, "stopped": 0, "errors": [limit]}), bug)
+        self.assertFalse(s["ok"])
+        self.assertIn("second seat failed 1 of 2", s["error"]); self.assertIn("spend limit", s["error"])
+        s = E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 1, "stopped": 0}), bug)   # stored before `errors`
+        self.assertIn("no reason recorded", s["error"])
+        s = E.score_case(dict(cut, nit_sweep={"passes": 0, "of": 1, "failed": 1, "errors": [limit]}), bug)
+        self.assertIn("nit_sweep failed 1 of 1", s["error"])
         self.assertTrue(E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 0, "stopped": 1}), bug)["ok"])
         # a finding the verifier never settled because of a limit; one it answered ("tiers") is a real outcome
         f = {"severity": "important", "file": "users/db.py", "line": 3, "title": "SQL injection", "problem": ""}
@@ -10933,6 +10939,7 @@ class TestSecondSeat(unittest.TestCase):
         self.assertEqual(r["status"], "done")
         self.assertTrue(r["coverage"]["complete"])
         self.assertEqual((r["seats"]["passes"], r["seats"]["failed"]), (0, 1))
+        self.assertEqual(len(r["seats"]["errors"]), 1); self.assertIn("overloaded", r["seats"]["errors"][0])   # eval reads it
         self.assertEqual(sorted(f["title"] for f in r["findings"] if f["source"] == "review"),
                          ["division by zero in f", "unclosed socket in g"])
         self.assertNotIn("failed", r["summary"])

@@ -165,7 +165,8 @@ def unmeasured(rev):
             return f"{kind} failed {len(errs)} of {sw.get('of')} pass(es): {errs[0][:200]}"
     seat = rev.get("seats") or {}                      # CRUCIBLE_SEATS=2: a budget stop is `stopped`, not `failed`
     if seat.get("failed"):
-        return f"second seat failed {seat['failed']} of {seat.get('of')} pass(es)"
+        return f"second seat failed {seat['failed']} of {seat.get('of')} pass(es): " \
+               f"{((seat.get('errors') or ['no reason recorded'])[0])[:200]}"
     for key in ("findings", "dropped", "nits", "nits_dropped"):
         for f in rev.get(key) or []:
             v = f.get("verification") or {}
