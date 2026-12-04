@@ -2239,12 +2239,22 @@ class TestEvalScoring(unittest.TestCase):
         self.assertIn("spend limit", s["error"])
         self.assertEqual(E.summarize([dict(s, case="c", kind="bug", split="build")])["errors"], 1)
         self.assertFalse(E.score_case(rev, {"kind": "clean"})["ok"])    # nor a clean pass
-        # a file the budget left out has no chunk: that is the setting being measured, so it still scores
-        cut = dict(rev, coverage={"files": 2, "reviewed": 1, "missing": ["b.py"], "complete": False,
+        # a pass the budget refused or held for nits is a failed chunk too, but the budget is the setting: it scores
+        from crucible import review as V
+        from crucible.util import BUDGET_EXHAUSTED
+        for why in (V.HELD_PASS_REASON, BUDGET_EXHAUSTED):
+            held = dict(rev, coverage={"files": 2, "reviewed": 1, "missing": ["b.py"], "complete": False,
+                                       "chunks": [{"files": ["users/db.py"], "status": "reviewed"},
+                                                  {"files": ["b.py"], "status": "failed", "reason": why}]})
+            self.assertTrue(E.score_case(held, bug)["ok"], why)
+        cut = dict(rev, coverage={"files": 1, "reviewed": 1, "missing": [], "complete": True,
                                   "chunks": [{"files": ["users/db.py"], "status": "reviewed"}]})
         self.assertTrue(E.score_case(cut, bug)["ok"])
-        self.assertFalse(E.score_case(dict(cut, nit_sweep={"passes": 0, "of": 1, "failed": 1}), bug)["ok"])
-        self.assertTrue(E.score_case(dict(cut, nit_sweep={"passes": 1, "of": 1, "failed": 0}), bug)["ok"])
+        sw = {"passes": 0, "of": 1, "failed": 1}
+        self.assertFalse(E.score_case(dict(cut, nit_sweep=dict(sw, errors=[limit])), bug)["ok"])
+        self.assertTrue(E.score_case(dict(cut, bug_sweep=dict(sw, errors=[BUDGET_EXHAUSTED])), bug)["ok"])
+        self.assertFalse(E.score_case(dict(cut, nit_sweep=sw), bug)["ok"])      # stored before `errors`: no reason
+        self.assertTrue(E.score_case(dict(cut, nit_sweep={"passes": 1, "of": 1, "failed": 0, "errors": []}), bug)["ok"])
         # a finding the verifier never settled because of a limit; one it answered ("tiers") is a real outcome
         f = {"severity": "important", "file": "users/db.py", "line": 3, "title": "SQL injection", "problem": ""}
         held = dict(cut, findings=[dict(f, verification={"status": "unverified", "reason": limit})])
@@ -8932,7 +8942,7 @@ class TestNitTier(unittest.TestCase):
         self.assertEqual(sw[0]["model"], r["review_model"])
         self.assertIn("a.py:5 magic number 30", sw[0]["prompt"])      # told what was already raised
         self.assertIn("a.py:1 division by zero in f", sw[0]["prompt"])
-        self.assertEqual(r["nit_sweep"], {"passes": 1, "of": 1, "failed": 0, "cost_usd": 0.2, "nits": 2})
+        self.assertEqual(r["nit_sweep"], {"passes": 1, "of": 1, "failed": 0, "errors": [], "cost_usd": 0.2, "nits": 2})
         self.assertEqual(sorted(f["title"] for f in r["nits"]),
                          ["magic number 30", "off by one in range end", "stale docstring"])
         self.assertEqual(sorted(f["title"] for f in r["nits"] if f.get("sweep")), ["off by one in range end", "stale docstring"])
@@ -8992,15 +9002,33 @@ class TestNitTier(unittest.TestCase):
                 got, st = V.nit_sweep(chs, [], ".", "m", sw, "o__r", "a" * 40, "b" * 40, "", ["a.py"], ["", ""],
                                       log=lambda *_: None)
                 self.assertEqual((st["passes"], st["failed"], len(got)), (1, 1, 1))
+                self.assertEqual(st["errors"], ["overloaded"])   # eval tells a limit from a budget cut by it
                 got, st = V.nit_sweep(chs, [], ".", "m", sw, "o__r", "a" * 40, "b" * 40, "", ["a.py"], ["", ""],
                                       log=lambda *_: None)
                 self.assertEqual(len(seen), 3)                    # pass 2 came from the cache, pass 1 was retried
-                self.assertEqual((st["passes"], st["failed"]), (2, 0))
+                self.assertEqual((st["passes"], st["failed"], st["errors"]), (2, 0, []))
                 self.assertEqual([f["title"] for f in got], ["off by one", "off by one"])   # the cached pass's too
                 self.assertTrue(all(f["sweep"] and f["source"] == "nit" for f in got))
                 V.nit_sweep(chs, [], ".", "m", sw, "o__r", "a" * 40, "b" * 40, "", ["a.py"], ["", ""], fresh=True,
                             log=lambda *_: None)
                 self.assertEqual(len(seen), 5)                    # --fresh bypasses the cache
+
+    def test_bug_sweep_failed_pass_keeps_its_reason(self):
+        from unittest import mock
+        sw = V.SubBudget(U.Budget(5.0), 0.75)
+        chs = [{"files": ["a.py"], "text": "D1"}, {"files": ["a.py"], "text": "D2"}]
+        home = tempfile.mkdtemp(prefix="crucible-home-")
+        limit = "model call failed (success): You've hit your 5-hour limit"
+
+        def fake(prompt, model, schema, cwd, budget=None, *a, **kw):
+            if "D1" in prompt:
+                raise U.Failed(limit)
+            return {"findings": [self._f("off by one", 9, "important")]}, 0.1
+        with mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}), \
+                mock.patch.object(V, "claude", fake):
+            got, st = V.bug_sweep(chs, [], ".", "m", sw, "o__r", "a" * 40, "b" * 40, "", ["a.py"], ["", ""],
+                                  log=lambda *_: None)
+        self.assertEqual((st["passes"], st["failed"], st["errors"], len(got)), (1, 1, [limit], 1))
 
     def test_bug_sweep_runs_when_budget_remains_and_its_findings_are_verified(self):
         """TRAIN-60: 9 of 13 missed high items were bugs the first pass never raised (another flaw at a flagged line, or
@@ -9016,7 +9044,7 @@ class TestNitTier(unittest.TestCase):
         self.assertIs(bs[0]["schema"], V.BUG_SWEEP_SCHEMA)
         self.assertIn("a.py:1 division by zero in f", bs[0]["prompt"])          # told what was already raised
         self.assertIn("A place already flagged can hold a second, different bug", bs[0]["prompt"])
-        self.assertEqual(r["bug_sweep"], {"passes": 1, "of": 1, "failed": 0, "cost_usd": 0.2, "findings": 2})
+        self.assertEqual(r["bug_sweep"], {"passes": 1, "of": 1, "failed": 0, "errors": [], "cost_usd": 0.2, "findings": 2})
         self.assertFalse([f for f in r["findings"] if f.get("bug_sweep")])     # never a finding: the verdict stays
         swept = {f["title"]: f for f in r["nits"] if f.get("bug_sweep")}
         self.assertEqual(sorted(swept), ["off by one in range end", "schema still requires the removed field"])

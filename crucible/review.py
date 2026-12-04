@@ -557,10 +557,10 @@ def sweep_prompt(project, sha, base, ch, raised, rules, all_files, docs=""):
 
 def nit_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rules, all_files, notes, fresh=False,
               log=print):
-    """-> (nit candidates, {passes, of, failed, cost_usd}); the caller adds `nits`, the new ones sent to verification.
+    """-> (nit candidates, {passes, of, failed, errors, cost_usd}); the caller adds `nits`, the new ones sent to verification.
     One nit-only call per pass, in order, until `budget` (the sweep's own SubBudget) runs out. `notes` holds each
     pass's docs/call-site note, so the second look sees what the first did."""
-    out_nits, ran, failed = [], 0, 0
+    out_nits, ran, failed, errors = [], 0, 0, []
     for ch, docs in zip(sweep_chunks, notes):
         files = set(ch["files"])
         prompt = sweep_prompt(project, sha, base, ch, [f for f in raised if f["file"] in files], rules, all_files, docs)
@@ -575,6 +575,7 @@ def nit_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rul
                 cache_put(key, out)
             except Failed as e:
                 failed += 1
+                errors.append(str(e)[:300])          # eval tells a limit from a budget refusal by it
                 log(f"  nit sweep pass failed: {str(e)[:160]}")
                 continue
         ran += 1
@@ -582,7 +583,8 @@ def nit_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rul
             if f.get("severity") not in ("medium", "low"):
                 f["severity"] = "medium"
             out_nits.append(dict(f, source="nit", sweep=True))
-    return out_nits, {"passes": ran, "of": len(sweep_chunks), "failed": failed, "cost_usd": round(budget.own, 4)}
+    return out_nits, {"passes": ran, "of": len(sweep_chunks), "failed": failed, "errors": errors,
+                     "cost_usd": round(budget.own, 4)}
 
 
 # The bug sweep (--nits): a second look for blocking bugs, from the TRAIN-60 split's high-severity misses (eval/NOTES
@@ -678,9 +680,9 @@ def bug_sweep_prompt(project, sha, base, ch, raised, rules, all_files, docs=""):
 
 def bug_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rules, all_files, notes, fresh=False,
               log=print):
-    """-> (finding candidates, {passes, of, failed, cost_usd}); the caller adds `findings`, the new ones sent to
+    """-> (finding candidates, {passes, of, failed, errors, cost_usd}); the caller adds `findings`, the new ones sent to
     verification. One call per pass, in order (riskiest first), until `budget` (the sweep's own SubBudget) runs out."""
-    out_f, ran, failed = [], 0, 0
+    out_f, ran, failed, errors = [], 0, 0, []
     for ch, docs in zip(sweep_chunks, notes):
         files = set(ch["files"])
         prompt = bug_sweep_prompt(project, sha, base, ch, [f for f in raised if f["file"] in files], rules, all_files,
@@ -696,11 +698,13 @@ def bug_sweep(sweep_chunks, raised, repo, model, budget, project, sha, base, rul
                 cache_put(key, out)
             except Failed as e:
                 failed += 1
+                errors.append(str(e)[:300])          # eval tells a limit from a budget refusal by it
                 log(f"  bug sweep pass failed: {str(e)[:160]}")
                 continue
         ran += 1
         out_f += [dict(f, source="review", bug_sweep=True) for f in (out.get("findings") or [])[:BUG_SWEEP_MAX]]
-    return out_f, {"passes": ran, "of": len(sweep_chunks), "failed": failed, "cost_usd": round(budget.own, 4)}
+    return out_f, {"passes": ran, "of": len(sweep_chunks), "failed": failed, "errors": errors,
+                     "cost_usd": round(budget.own, 4)}
 
 
 # ---------- the second review seat: an independent first look, unioned before verification ----------
