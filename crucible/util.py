@@ -414,6 +414,14 @@ TOOLS_RUN = TOOLS_READ + ["Bash(node:*)", "Bash(npx vitest:*)", "Bash(npx jest:*
 BUDGET_EXHAUSTED = "budget exhausted"     # claude()'s refusal before a call starts (review.py tells holds apart by it)
 
 
+def no_review_pass(rev):
+    """True when a finished review had review passes to run and none came back (each failed: a limit, a refused
+    model, the budget). Its "done" status hides that nothing was reviewed. An incremental round with no changed code
+    runs no pass at all and is not this."""
+    chunks = (rev.get("coverage") or {}).get("chunks") or []
+    return bool(chunks) and not any(c.get("status") == "reviewed" for c in chunks)
+
+
 # A spend or usage limit on the account, as the CLI words it ("You've hit your monthly spend limit", "...5-hour limit",
 # "Claude usage limit reached"). Only these move a call to another model: any other failure is the model's own.
 LIMIT_RX = re.compile(r"hit your [\w -]*limit|spend limit|usage limit", re.I)
