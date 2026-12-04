@@ -86,10 +86,13 @@ def cmd_answer(a):
                 sys.exit(f"{head}, and no stored review of {project} has finding {a.id} "
                          "(a new commit needs a new review)")
             sha, d, rev, others, where = hit
-            if where == "ANOTHER BRANCH" and not getattr(a, "any_branch", False):
-                # ids are file + title, so a sibling branch's review can share one (self-review review171)
-                sys.exit(f"{head}. The newest stored review with {a.id} is {sha[:10]}, from another branch "
-                         "(in neither this branch's review history nor HEAD's ancestry). Pass --any-branch to answer it there.")
+            if where != "this branch" and not getattr(a, "any_branch", False):
+                # ids are file + title, so a sibling branch's review can share one (self-review review171); a detached
+                # HEAD can't tell its own rebased-away commit from another PR's head, so it asks too (review172)
+                sys.exit(f"{head}. The newest stored review with {a.id} is {sha[:10]}, "
+                         + ("which may be another PR's (detached HEAD: no branch history to check)" if where == "detached HEAD"
+                            else "from another branch (in neither this branch's review history nor HEAD's ancestry)")
+                         + ". Pass --any-branch to answer it there.")
             via = (f"{sha[:10]} ({where}: not on HEAD's last {ANSWER_ANCESTORS} first-parent commits"
                    + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
         ans = read_json(os.path.join(d, "answers.json"), {}) or {}
@@ -134,7 +137,8 @@ def _answer_stored(repo, project, fid, head):
         d = os.path.join(root, sha)
         rev = read_json(os.path.join(d, "review.json"))
         if rev and rev.get("status") == "done" and fid in {f.get("id") for f in rev.get("findings") or []}:
-            hits.append((sha in hist or V.is_ancestor(repo, sha, head), rev.get("finished") or rev.get("started") or "", sha, d, rev))
+            # this branch's own reviews, then HEAD's other ancestors (e.g. a merged PR's), then the rest (review172)
+            hits.append((2 if sha in hist else 1 if V.is_ancestor(repo, sha, head) else 0, rev.get("finished") or rev.get("started") or "", sha, d, rev))
     if not hits:
         return None
     hits.sort(key=lambda h: h[:3])
@@ -359,7 +363,8 @@ def main(argv=None):
     an.add_argument("disposition", choices=["fixed", "refuted", "deferred"])
     an.add_argument("note", help="the evidence: the fixing commit, or why the claim is wrong")
     an.add_argument("--any-branch", action="store_true",
-                    help="allow answering on another branch's stored review when it is the only one with the id")
+                    help="when no review on this branch's line has the id, allow answering the newest stored review "
+                         "that has it from another branch (or any, on a detached HEAD)")
     an.add_argument("--repo", default=".")
     wv = s.add_parser("waive", help="mark a readiness item as not applicable, with a reason shown in the report"); wv.add_argument("item"); wv.add_argument("reason"); wv.add_argument("--repo", default=".")
     le = s.add_parser("learn", help="learn maintainer rules and house style from the project's merged PRs")

@@ -11437,7 +11437,25 @@ class TestAnswerAfterCommit(unittest.TestCase):
         cli, repo, d = self._setup()
         self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
         sh(repo, "git", "checkout", "-q", "--detach")
-        self.assertIn("(detached HEAD: not on", self._answer(cli, repo, "f-3-z"))
+        with self.assertRaises(SystemExit) as e:                 # may be another PR's head: needs consent (review172)
+            self._answer(cli, repo, "f-3-z")
+        self.assertIn("detached HEAD", str(e.exception.code))
+        self.assertIn("(detached HEAD: not on", self._answer(cli, repo, "f-3-z", any_branch=True))
+
+    def test_branch_history_outranks_a_newer_ancestor(self):
+        # review172: a merged PR's review is HEAD's ancestor too, but this branch's own review takes the answer
+        cli, repo, d = self._setup()
+        merged = sh(repo, "git", "rev-parse", "HEAD")             # stands in for a merged PR's commit
+        mine = self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
+        anc = self._stored(repo, merged, "f-3-z", finished="2026-12-02T10:00:00")
+        self._commit(repo, 5)
+        for k in range(cli.ANSWER_ANCESTORS):
+            self._commit(repo, 20 + k)                           # push the ancestor past the first-parent bound
+        branch = sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
+        U.write_json(os.path.join(U.project_dir(U.project_key(repo)), "branches.json"), {branch: ["a" * 40]})
+        self.assertIn("(this branch: not on", self._answer(cli, repo, "f-3-z"))
+        self.assertIn("f-3-z", U.read_json(os.path.join(mine, "answers.json")))
+        self.assertFalse(os.path.exists(os.path.join(anc, "answers.json")))
 
     def test_store_search_prefers_this_branchs_review(self):
         # self-review review170: ids are file + title, so another branch's review can share one; the newer one there
