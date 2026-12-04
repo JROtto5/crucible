@@ -3878,8 +3878,8 @@ registered. **The bars are not read here.** No fallback fired on the three PRs b
 - **nestjs-yalc #0: credited, so reported, not read.** Two candidates at `omni-external-ref.service.ts:85` cover
   golden 0 (one `matched_tp`, one `novel_tp`, both judged high), "the create path never supplies the guid primary key …
   a plain `@PrimaryColumn('varchar')` with no generation strategy". `rounds_reach.reach` joins them to kept items
-  tagged `first` and `sweep`. No earlier run (r8base, r8train, seat-s1, rf-s1, and the five round-variance samples)
-  raised this flaw. For the record, the trace shows no read of `omni-base.entity.ts` and no grep for its fact, but the
+  tagged `first` and `sweep`. None of the five earlier samples (r8base, r8train, seat-s1's two seats, rf-s1; 12-01
+  "round variance, read") raised it: all five sat `near`, at :63-72, with other claims. For the record, the trace shows no read of `omni-base.entity.ts` and no grep for its fact, but the
   file is new in the diff (hunk `@@ -0,0 +1,9 @@` holds :7-8), so it is **looked** in any case.
 - **obot #0: missed, looked.** A first-pass Grep tool call, pattern `handlers\.(ListCredentials|DeleteCredential)|…`
   over `pkg` (covers `pkg/api/handlers/modelprovider.go`). Caveat on the rule: the Grep tool lists matching files by
@@ -3889,7 +3889,7 @@ registered. **The bars are not read here.** No fallback fired on the three PRs b
   `… ; cat src/Xamarin.Android.Build.Tasks/Linker/MonoDroid.Tuner/FixLegacyResourceDesignerStep.cs` (whole file, so :87-90
   are covered). The arg sits at the 200-character cap (`CUT`), so `trace_files.py` drops its last word, which here is
   the evidence path. By the tool alone this read is unknown; by hand the arg ends on `.cs`. A longer, cut name such as
-  `….cs.orig` can't be ruled out, but the checkout has no such file.
+  `….cs.orig` is ruled out: the run's checkout (`.try-agent-fb-s1/repos/dotnet_android`) has only the `.cs` file.
 
 **What this says, without the bars.** Under Opus and Sonnet, these were the three flaws where every run sat at the line
 and wrote a different claim. Under Fable, one is now raised (nestjs), and the other two were looked at (obot by grep,
