@@ -3,7 +3,7 @@
 
   crucible review  [REPO] [--base REF] [--budget USD] [--force]   checks → scanners → review → verification
   crucible status  [REPO]                                         verdict + readiness for the current HEAD
-  crucible answer  ID fixed|refuted|deferred "note" [--repo R]
+  crucible answer  ID fixed|refuted|deferred "note" [--repo R] [--any-branch]
   crucible learn   [REPO]                                         maintainer rules + house style from merged PRs
   crucible prep    [REPO]                                         likely maintainer questions → PREP.md
   crucible polish  [REPO]                                         PR_DRAFT.md → PR_DRAFT.polished.md in house style
@@ -85,9 +85,13 @@ def cmd_answer(a):
             if not hit:
                 sys.exit(f"{head}, and no stored review of {project} has finding {a.id} "
                          "(a new commit needs a new review)")
-            sha, d, rev, others, mine = hit
-            via = (f"{sha[:10]} ({'this branch' if mine else 'ANOTHER BRANCH'}: not on HEAD's last {ANSWER_ANCESTORS} "
-                   "first-parent commits" + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
+            sha, d, rev, others, where = hit
+            if where == "ANOTHER BRANCH" and not getattr(a, "any_branch", False):
+                # ids are file + title, so a sibling branch's review can share one (self-review review171)
+                sys.exit(f"{head}. The newest stored review with {a.id} is {sha[:10]}, from another branch "
+                         "(in neither this branch's review history nor HEAD's ancestry). Pass --any-branch to answer it there.")
+            via = (f"{sha[:10]} ({where}: not on HEAD's last {ANSWER_ANCESTORS} first-parent commits"
+                   + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
         ans = read_json(os.path.join(d, "answers.json"), {}) or {}
         # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
         print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
@@ -114,8 +118,11 @@ def _answer_ancestor(repo, project, fid):
 
 
 def _answer_stored(repo, project, fid, head):
-    """(sha, dir, review, others, mine) of the project's newest completed review with finding fid; others = how many
-    more stored reviews have it, mine = it is in this branch's review history (branches.json), which is preferred.
+    """(sha, dir, review, others, where) of the project's newest completed review with finding fid; others = how many
+    more stored reviews have it; where = "this branch" when it is in this branch's review history (branches.json)
+    or HEAD's ancestry, which is preferred, else "ANOTHER BRANCH", or "detached HEAD" when HEAD is detached: every detached checkout is
+    recorded under one key, and branch_history keeps only HEAD's ancestors there, so a rebased-away commit can't be
+    told from another PR's head.
     Ids come from file + title, so a finding raised again on a rebased commit keeps its id, but the same id can also
     sit on another branch's review (self-review review170): this branch's newest wins over any other branch's. Newest
     is by `finished`, else `started`; a review with neither sorts oldest. None when no review has it."""
@@ -127,12 +134,13 @@ def _answer_stored(repo, project, fid, head):
         d = os.path.join(root, sha)
         rev = read_json(os.path.join(d, "review.json"))
         if rev and rev.get("status") == "done" and fid in {f.get("id") for f in rev.get("findings") or []}:
-            hits.append((sha in hist, rev.get("finished") or rev.get("started") or "", sha, d, rev))
+            hits.append((sha in hist or V.is_ancestor(repo, sha, head), rev.get("finished") or rev.get("started") or "", sha, d, rev))
     if not hits:
         return None
     hits.sort(key=lambda h: h[:3])
     mine, _, sha, d, rev = hits[-1]
-    return sha, d, rev, len(hits) - 1, mine
+    detached = V.git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False) == "HEAD"
+    return sha, d, rev, len(hits) - 1, "this branch" if mine else "detached HEAD" if detached else "ANOTHER BRANCH"
 
 
 def cmd_waive(a):
@@ -350,6 +358,8 @@ def main(argv=None):
     an.add_argument("id", help="finding id, e.g. CR-1a2b3c4d")
     an.add_argument("disposition", choices=["fixed", "refuted", "deferred"])
     an.add_argument("note", help="the evidence: the fixing commit, or why the claim is wrong")
+    an.add_argument("--any-branch", action="store_true",
+                    help="allow answering on another branch's stored review when it is the only one with the id")
     an.add_argument("--repo", default=".")
     wv = s.add_parser("waive", help="mark a readiness item as not applicable, with a reason shown in the report"); wv.add_argument("item"); wv.add_argument("reason"); wv.add_argument("--repo", default=".")
     le = s.add_parser("learn", help="learn maintainer rules and house style from the project's merged PRs")
