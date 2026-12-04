@@ -861,7 +861,7 @@ def second_seat(passes, prompt_for, model, budget, repo, fresh=False, log=print)
     for err in failed[:1]:
         log(f"  second seat: {len(failed)} pass(es) failed: {err[:160]}")
     return found, {"passes": sum(out is not None for out, _ in res), "of": len(passes), "failed": len(failed),
-                   "stopped": stopped}
+                   "stopped": stopped, "errors": [e[:300] for e in failed]}
 
 
 # Two refutations that settle a style nit but not a bug. ReviewBench run 6 (eval/NOTES 2026-11-20): two of its 14
