@@ -11398,26 +11398,49 @@ class TestAnswerAfterCommit(unittest.TestCase):
     def test_rebased_off_the_line_finds_the_stored_review(self):
         # 12-03 21:00 ET: the finding was on a pre-rebase commit; HEAD's first-parent line never contains it
         cli, repo, d = self._setup()              # review of the parent, then a fix commit
+        old = sh(repo, "git", "rev-parse", "HEAD~1")
+        branch = sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
+        U.write_json(os.path.join(U.project_dir(U.project_key(repo)), "branches.json"), {branch: [old]})
         sh(repo, "git", "reset", "-q", "--hard", "HEAD~1")
         open(os.path.join(repo, "a.py"), "w").write("x = 7\n")
         sh(repo, "git", "commit", "-q", "--amend", "-am", "rewritten")   # the reviewed commit is now off HEAD's line
         out = self._answer(cli, repo, "f-1-x")
-        self.assertIn("not on HEAD's last", out)
+        self.assertIn("(this branch: not on HEAD's last", out)
         self.assertNotIn("newest of", out)
         self.assertEqual(U.read_json(os.path.join(d, "answers.json"))["f-1-x"]["disposition"], "fixed")
 
+    def _stored(self, repo, sha, fid, **rec):
+        p = os.path.join(V.HOME, "reviews", U.project_key(repo), sha)
+        os.makedirs(p, exist_ok=True)
+        U.write_json(os.path.join(p, "review.json"), {"status": "done", "findings": [{"id": fid, "severity": "low"}],
+                                                      "coverage": {"complete": True}, "checks": {}, **rec})
+        return p
+
     def test_store_search_takes_the_newest_review(self):
         cli, repo, d = self._setup()
-        project = U.project_key(repo)
-        older, newer = (os.path.join(V.HOME, "reviews", project, s) for s in ("a" * 40, "b" * 40))
-        for p, when in ((older, "2026-12-01T10:00:00"), (newer, "2026-12-02T10:00:00")):
-            os.makedirs(p, exist_ok=True)
-            U.write_json(os.path.join(p, "review.json"), {"status": "done", "finished": when, "findings": [
-                {"id": "f-3-z", "severity": "low"}], "coverage": {"complete": True}, "checks": {}})
+        older = self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
+        newer = self._stored(repo, "b" * 40, "f-3-z", started="2026-12-02T09:00:00")     # no `finished`: `started`
+        failed = self._stored(repo, "c" * 40, "f-3-z", finished="2026-12-03T10:00:00", status="failed")
         out = self._answer(cli, repo, "f-3-z")
-        self.assertIn("newest of 2 stored reviews", out)
+        self.assertIn("(ANOTHER BRANCH: not on", out)
+        self.assertIn("newest of 2 stored reviews", out)          # the failed one doesn't count
         self.assertIn("f-3-z", U.read_json(os.path.join(newer, "answers.json")))
-        self.assertFalse(os.path.exists(os.path.join(older, "answers.json")))
+        for p in (older, failed):
+            self.assertFalse(os.path.exists(os.path.join(p, "answers.json")))
+
+    def test_store_search_prefers_this_branchs_review(self):
+        # self-review review170: ids are file + title, so another branch's review can share one; the newer one there
+        # must not take the answer meant for this branch's
+        cli, repo, d = self._setup()
+        mine = self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00")
+        other = self._stored(repo, "b" * 40, "f-3-z", finished="2026-12-02T10:00:00")
+        branch = sh(repo, "git", "rev-parse", "--abbrev-ref", "HEAD")
+        U.write_json(os.path.join(U.project_dir(U.project_key(repo)), "branches.json"),
+                     {branch: ["a" * 40], "other": ["b" * 40]})
+        out = self._answer(cli, repo, "f-3-z")
+        self.assertIn("(this branch: not on", out)
+        self.assertIn("f-3-z", U.read_json(os.path.join(mine, "answers.json")))
+        self.assertFalse(os.path.exists(os.path.join(other, "answers.json")))
 
     def test_head_review_without_the_id_looks_further(self):
         cli, repo, d = self._setup()
