@@ -2255,6 +2255,9 @@ class TestEvalScoring(unittest.TestCase):
         self.assertTrue(E.score_case(dict(cut, bug_sweep=dict(sw, errors=[BUDGET_EXHAUSTED])), bug)["ok"])
         self.assertFalse(E.score_case(dict(cut, nit_sweep=sw), bug)["ok"])      # stored before `errors`: no reason
         self.assertTrue(E.score_case(dict(cut, nit_sweep={"passes": 1, "of": 1, "failed": 0, "errors": []}), bug)["ok"])
+        # a second-seat pass: `stopped` is the budget's, `failed` a call that failed
+        self.assertFalse(E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 1, "stopped": 0}), bug)["ok"])
+        self.assertTrue(E.score_case(dict(cut, seats={"passes": 1, "of": 2, "failed": 0, "stopped": 1}), bug)["ok"])
         # a finding the verifier never settled because of a limit; one it answered ("tiers") is a real outcome
         f = {"severity": "important", "file": "users/db.py", "line": 3, "title": "SQL injection", "problem": ""}
         held = dict(cut, findings=[dict(f, verification={"status": "unverified", "reason": limit})])
@@ -2390,6 +2393,8 @@ class TestEvalScoring(unittest.TestCase):
             self.assertEqual(s["by_split"]["holdout"]["errors"], 1)
             self.assertEqual(s["by_split"]["build"]["errors"], 0)
             self.assertIn("  holdout: recall n/a (no bug cases), false blocking n/a (no clean cases), 1 errored (not scored)", out)
+            self.assertTrue(any(l.startswith("recall ") and l.endswith(" · 1 case(s) errored, not scored: re-run them "
+                                                                   "with --cases") for l in out), out)
             # --no-write leaves RESULTS.md and history alone but keeps the per-case output in last-run.json
             self.assertFalse(os.path.exists(os.path.join(E.EVAL_DIR, "RESULTS.md")))
             self.assertFalse(os.path.exists(os.path.join(E.EVAL_DIR, "history.jsonl")))

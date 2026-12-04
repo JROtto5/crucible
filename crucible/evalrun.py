@@ -152,7 +152,7 @@ def unmeasured(rev):
     a refused model) leaves a "done" review that saw less than the case: scored, it reads as a miss or a clean case
     (12-04: a 5-hour limit turned 8 of 43 cases into $0 misses). A pass the budget refused or held is still scored:
     it is a failed chunk too, but the budget is part of the setting. A sweep from before its `errors` field counts
-    every failed pass, since its reasons weren't kept."""
+    every failed pass, since its reasons weren't kept. A second-seat pass counts the same way as a review pass."""
     failed = [c for c in (rev.get("coverage") or {}).get("chunks") or []
               if c.get("status") == "failed" and not budget_cut(c.get("reason"))]
     if failed:
@@ -163,6 +163,9 @@ def unmeasured(rev):
         errs = [e for e in sw["errors"] if not budget_cut(e)] if "errors" in sw else ["no reason recorded"] * (sw.get("failed") or 0)
         if errs:
             return f"{kind} failed {len(errs)} of {sw.get('of')} pass(es): {errs[0][:200]}"
+    seat = rev.get("seats") or {}                      # CRUCIBLE_SEATS=2: a budget stop is `stopped`, not `failed`
+    if seat.get("failed"):
+        return f"second seat failed {seat['failed']} of {seat.get('of')} pass(es)"
     for key in ("findings", "dropped", "nits", "nits_dropped"):
         for f in rev.get(key) or []:
             v = f.get("verification") or {}
