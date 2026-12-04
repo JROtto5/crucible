@@ -24,6 +24,8 @@ no blocking findings at all. Every case runs in its own temporary CRUCIBLE_HOME,
 or into the user's state."""
 import concurrent.futures as cf, datetime as dt, glob, json, os, shutil, subprocess, sys, tempfile, time
 
+from .util import is_limit
+
 EVAL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval")
 BLOCKING = {"critical", "important"}
 # built at run time so no secret-shaped literal is ever committed (push protection, scanners)
@@ -139,9 +141,32 @@ def with_sites(items):
     return out
 
 
+def unmeasured(rev):
+    """Why a finished review can't be scored, or None. A review pass or sweep whose model call failed (a usage limit,
+    a refused model) leaves a "done" review that saw less than the case: scored, it reads as a miss or a clean case
+    (12-04: a 5-hour limit turned 8 of 43 cases into $0 misses). A file left out for budget is not here: the budget
+    is part of the setting being measured, and it has no chunk."""
+    failed = [c for c in (rev.get("coverage") or {}).get("chunks") or [] if c.get("status") == "failed"]
+    if failed:
+        return f"review pass failed for {', '.join(p for c in failed for p in c.get('files') or [])}: " \
+               f"{(failed[0].get('reason') or 'no reason recorded')[:200]}"
+    for kind in ("bug_sweep", "nit_sweep"):            # a sweep keeps only a count, so any failed pass counts
+        if ((rev.get(kind) or {}).get("failed") or 0) > 0:
+            return f"{kind} failed {rev[kind]['failed']} of {rev[kind].get('of')} pass(es)"
+    for key in ("findings", "dropped", "nits", "nits_dropped"):
+        for f in rev.get(key) or []:
+            v = f.get("verification") or {}
+            if v.get("status") == "unverified" and "tiers" not in v and is_limit(v.get("reason")):
+                return f"verification refused on a limit: {str(v.get('reason'))[:200]}"
+    return None
+
+
 def score_case(rev, exp):
     if not rev or rev.get("status") != "done":
         return {"ok": False, "error": (rev or {}).get("reason", "no review"), "cost": (rev or {}).get("cost_usd", 0)}
+    why = unmeasured(rev)
+    if why:
+        return {"ok": False, "error": why, "cost": rev.get("cost_usd", 0)}
     kept, dropped = rev.get("findings", []), rev.get("dropped", [])
     blocking = [f for f in kept if f["severity"] in BLOCKING]
     out = {"ok": True, "cost": rev.get("cost_usd", 0), "cost_review": rev.get("cost_review_usd", 0),
@@ -368,7 +393,8 @@ def run_eval(args, log=print):
     else:   # --no-write keeps RESULTS.md and history untouched, but the per-case findings still land (gitignored)
         json.dump(results, open(os.path.join(EVAL_DIR, "last-run.json"), "w"), indent=1)
     log(f"recall {summary['recall']} (any severity {summary['recall_any_severity']}) · false blocking "
-        f"{summary['false_blocking']} · true dropped {summary['true_dropped']} · ${summary['cost_usd']} · {summary['secs']} s")
+        f"{summary['false_blocking']} · true dropped {summary['true_dropped']} · ${summary['cost_usd']} · {summary['secs']} s"
+        + (f" · {summary['errors']} case(s) errored, not scored: re-run them with --cases" if summary.get("errors") else ""))
     for sp, ss in summary["by_split"].items():
         log(f"  {_fmt_split(sp, ss)}")
     if "nit_issues" in summary:

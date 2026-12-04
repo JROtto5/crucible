@@ -2225,6 +2225,33 @@ class TestEvalScoring(unittest.TestCase):
         s = E.score_case(dict(rev, findings=[dict(rev["findings"][0], severity="important")]), {"kind": "clean"})
         self.assertEqual(s["false_blocking"], 1)
 
+    def test_a_review_cut_short_by_a_failed_call_is_an_error_not_a_miss(self):
+        # 12-04: a 5-hour limit made 8 of 43 cases "done" reviews with 0 findings, scored as $0 misses
+        from crucible import evalrun as E
+        bug = {"kind": "bug", "file": "users/db.py", "lines": [3], "keywords": ["injection"]}
+        limit = "model call failed (success): You've hit your individual spend limit · your 5-hour limit resets 7:30am"
+        rev = {"status": "done", "cost_usd": 0.0, "findings": [], "dropped": [],
+               "coverage": {"files": 1, "reviewed": 0, "missing": ["users/db.py"], "complete": False,
+                            "chunks": [{"files": ["users/db.py"], "status": "failed", "reason": limit}]}}
+        s = E.score_case(rev, bug)
+        self.assertFalse(s["ok"])
+        self.assertIn("users/db.py", s["error"])
+        self.assertIn("spend limit", s["error"])
+        self.assertEqual(E.summarize([dict(s, case="c", kind="bug", split="build")])["errors"], 1)
+        self.assertFalse(E.score_case(rev, {"kind": "clean"})["ok"])    # nor a clean pass
+        # a file the budget left out has no chunk: that is the setting being measured, so it still scores
+        cut = dict(rev, coverage={"files": 2, "reviewed": 1, "missing": ["b.py"], "complete": False,
+                                  "chunks": [{"files": ["users/db.py"], "status": "reviewed"}]})
+        self.assertTrue(E.score_case(cut, bug)["ok"])
+        self.assertFalse(E.score_case(dict(cut, nit_sweep={"passes": 0, "of": 1, "failed": 1}), bug)["ok"])
+        self.assertTrue(E.score_case(dict(cut, nit_sweep={"passes": 1, "of": 1, "failed": 0}), bug)["ok"])
+        # a finding the verifier never settled because of a limit; one it answered ("tiers") is a real outcome
+        f = {"severity": "important", "file": "users/db.py", "line": 3, "title": "SQL injection", "problem": ""}
+        held = dict(cut, findings=[dict(f, verification={"status": "unverified", "reason": limit})])
+        self.assertFalse(E.score_case(held, bug)["ok"])
+        other = dict(cut, findings=[dict(f, verification={"status": "unverified", "reason": "timed out after 1800 s"})])
+        self.assertTrue(E.score_case(other, bug)["ok"])
+
     def test_nit_issues_count_verified_also_at_sites(self):
         from crucible import evalrun as E
         exp = {"kind": "nit", "issues": [{"name": n, "file": f"{n}.py", "lines": [5], "keywords": [".tmp"]}
