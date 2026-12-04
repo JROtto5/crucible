@@ -1,0 +1,4 @@
+{"type": "system", "subtype": "task_started", "task_id": "TASK1", "description": "/code-review", "prompt": "`high effort \u2192 8 inline angles \u2192 dedup (no verify) \u2192 \u226410 findings`"}
+{"type": "system", "subtype": "task_notification", "task_id": "TASK1", "status": "failed", "output_file": "@TRANSCRIPT@"}
+{"type": "assistant", "message": {"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": "You've hit your individual spend limit \u00b7 ask your admin to raise it at https://claude.ai/admin-settings/usage"}]}}
+{"type": "result", "subtype": "success", "is_error": false, "total_cost_usd": 0, "result": "You've hit your individual spend limit \u00b7 ask your admin to raise it at https://claude.ai/admin-settings/usage", "num_turns": 0, "modelUsage": {}}

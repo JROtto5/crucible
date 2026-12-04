@@ -40,4 +40,8 @@ docker build -t crucible-rb:dev bench/reviewbench
 # then ReviewBench's scripts/try-agent.sh crucible-rb:dev -e CLAUDE_CODE_OAUTH_TOKEN
 ```
 
+`coderev/` is a baseline, not crucible: the same contract with plain Claude Code `/code-review` as the reviewer
+(`docker build --build-arg MODEL=claude-fable-5-2 -t crucible-rb:crfb bench/reviewbench/coderev`). Its README is the
+header of `agent.sh`; eval/NOTES 2026-12-04 has the probe findings and the arm.
+
 Results: eval/NOTES.md ("ReviewBench").
