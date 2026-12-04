@@ -3952,3 +3952,15 @@ not a new failure shape. **Read: no regression on main; the failed bar is that c
 py-fix-reintroduces-hang have each missed in earlier single rounds.
 **What would change this:** if clean-py-pkce-enforced goes blocking in ≥ 3 of the next 4 rounds, the API-break grade
 has drifted and needs its own look. Spend: $23.9 eval (#30, #3) + $1.46 self-review (#25).
+
+### 2026-12-04 · fb-s1 (Fable 5.2 as the reviewer, 13 stage-1 TRAIN PRs): **all four pre-registered bars PASS**
+Read by `eval/replays/arm_reach.py fb-s1` (the 2026-12-03 entry's script, unchanged, run from `git archive HEAD` on blaze-3 against
+`runs/fb-s1/scoring/results.details.json`; the judge needed one re-run, dotnet alone, after a 3240 s classifier timeout).
+All 13 PRs ran on `claude-fable-5-2`, no model fallback.
+- **G** reaches 4 of the 8 T flaws (bar ≥ 3): Maui [3] (nit), nestjs-yalc [0] (first + sweep), entebus [32] (sweep), ia-dev [28] (first).
+- **L** loses 1 of the 6 flaws r8train credits (bar ≤ 2): Maui [22].
+- **P** high-view micro precision 100% (16/16) (bar ≥ 90%).
+- **C** mean $3.78 per PR (bar ≤ $4.05).
+Not reached: agent-orchestrator (file), mississippi (budget), dotnet and obot (near: right file, nearby claim).
+First lever since 11-30 to pass its gate. It is n = 13 TRAIN, one round: it says "try wider", not "ship". Per the 12-03 entry the next
+step is the wider TRAIN arm (the other 47 TRAIN PRs, ≈ $200), with its bars registered here before it runs; held-out stays sealed.
