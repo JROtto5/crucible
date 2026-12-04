@@ -5,8 +5,9 @@ sealed held-out 50 or FINAL 84. Written and committed before either /code-review
 Unit: the flaws of eval/replays/data/flaws_train.tsv on the 13 (15 at registration: 8 in T, 6 r8train credits, 1 only
 r8base credits). A run credits a flaw by the scorer's rule (any candidate covers one of its golden indices), as
 flaws_reach and arm_reach's L. A PR with no judged row or a review.json model fallback credits nothing and is charged $5.
---non-t counts only the flaws outside T (7 at registration) for the verdict: the Opus cell's rule, since T is the flaws
-r8base and r8train both missed, so r8train is 0 on T by construction. The 15-flaw counts are still printed.
+--non-t counts only the flaws outside T (7 at registration) for the verdict. It is a printed view of the Opus cell, not
+its bar: r8train is 0 on T and 6 of 7 off T by construction, so neither view is unbiased (the Opus bar is r10-s1 vs
+cr-opus on all 15). The 15-flaw counts are still printed.
 Verdict (margin from the placebo reads in the NOTES entry; one round each, so a smaller gap is read as a tie):
   A beats B   A credits >= B + MARGIN flaws, and A's high-view micro P >= B's - 10 points
   B beats A   the same with A and B swapped
