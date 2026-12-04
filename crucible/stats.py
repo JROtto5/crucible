@@ -18,10 +18,15 @@ Tokens: a review is metered when it stored `tokens_review` and `tokens_verify` a
 its usage, with no result served from the cache (the review that paid for a cached result may be overwritten by
 a --force re-run, failed, or outside the window). Other reviews are "not recorded", never 0. Tokens per held-up finding is computed on the metered
 reviews alone (their tokens over the findings that held up among them), so both halves of the ratio cover the same
-reviews. A failed review's tokens are not counted, as its cost isn't."""
+reviews. A failed review's tokens are not counted, as its cost isn't.
+
+A "done" review whose review passes all failed (a limit, a refused model, the budget) reviewed nothing. Its empty
+findings are not a clean change, so the report counts it on its own line ("done with no model work") and leaves it
+out of the token figures, where its near-zero tokens would pull the per-review mean down."""
 import collections, glob, json, math, os, re
 
-from .util import SEV, TOKEN_KINDS, read_json
+from .review import HELD_PASS_REASON
+from .util import BUDGET_EXHAUSTED, SEV, TOKEN_KINDS, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
 
@@ -68,7 +73,16 @@ def wilson(k, n, z=1.96):
 def metered(rev):
     """True when a stored review has complete token counts (see the module note)."""
     tr, tv = rev.get("tokens_review"), rev.get("tokens_verify")
-    return bool(tr and tv) and not any(t.get(k) for t in (tr, tv) for k in ("unmetered_calls", "cached_calls"))
+    return (bool(tr and tv) and not any(t.get(k) for t in (tr, tv) for k in ("unmetered_calls", "cached_calls"))
+            and not no_review_pass(rev))
+
+
+def no_work_reason(rev):
+    """Why a "done" review made no review pass, as "budget" or the first failed pass's reason; None if a pass ran."""
+    if not no_review_pass(rev):
+        return None
+    why = next((c.get("reason") for c in rev["coverage"]["chunks"] if c.get("reason")), None)
+    return "budget" if why in (BUDGET_EXHAUSTED, HELD_PASS_REASON) else (why or "no reason recorded")
 
 
 def _load(root, include_self, project, since=None):
@@ -93,7 +107,8 @@ def _load(root, include_self, project, since=None):
     dated = [t for t in seen if t]
     window = {"since": since, "project": project, "stored": len(seen), "undated": len(seen) - len(dated),
               "newest": max(dated) if dated else None, "in_window": len(reviews),
-              "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews))}
+              "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
+              "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r]}
     return reviews, answers, window
 
 
@@ -235,6 +250,7 @@ def report(s):
             if h[0]:
                 out.append(f"Cost per held-up finding: ${o['cost'] / h[0]:.2f} (${o['cost']:.2f} over {h[0]}).")
     out.append(later_touched_line(o))
+    out.append(no_work_line(w))
     out.append(tokens_line(s))
     if w["since"]:
         out.append(f"Window: reviews finished since {w['since'].replace('T', ' ')}: {w['in_window']} of {w['stored']}.")
@@ -254,6 +270,19 @@ def later_touched_line(o):
     quote = "" if n >= QUOTE_N else f"; n={n} < {QUOTE_N}, too few to quote as a rate"
     return (f"Dropped then touched: {k} of {n} verifier drops seen by a later round had their cited line (±3) changed "
             f"after; an upper bound on dropped-then-fixed, not a count of fixes{quote}.")
+
+
+def no_work_line(w):
+    """Done reviews whose review passes all failed: counted apart, since their empty result is not a clean change."""
+    why, n = w.get("no_work") or [], w["in_window"]
+    if not why:
+        return f"Done with no model work: 0 of {n} reviews (every one with code to review had a review pass come back)."
+    budget = why.count("budget")
+    other = [r for r in why if r != "budget"]
+    parts = ([f"{len(other)} on a failed call, e.g. \"{other[0][:80]}\""] if other else []) + (
+        [f"{budget} refused by the budget"] if budget else [])
+    return (f"Done with no model work: {len(why)} of {n} reviews ({'; '.join(parts)}). Every review pass failed, so "
+            f"their empty result is not a clean change; left out of the token figures.")
 
 
 def builds_line(w):

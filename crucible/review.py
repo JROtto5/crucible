@@ -5,7 +5,7 @@ from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TO
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
-from .util import attribution_expected
+from .util import attribution_expected, no_review_pass
 
 SEVERITY_DEFS = """Severity definitions (use them literally):
 - critical: data loss or corruption, a security hole, or a crash/hang in normal use; or the change does not do what it claims.
@@ -2660,8 +2660,7 @@ def lens_findings(record, repo, nits=False, tracked=None):
     cov = record.get("coverage") or {}
     status, reason = record.get("status"), record.get("reason")
     failed = [c.get("reason") for c in cov.get("chunks") or [] if c.get("status") == "failed" and c.get("reason")]
-    chunks = cov.get("chunks") or []
-    no_pass_ran = bool(failed) and not any(c.get("status") == "reviewed" for c in chunks) and cov.get("missing")
+    no_pass_ran = no_review_pass(record) and cov.get("missing")
     # an incremental round counts files untouched since the last review as reviewed, so judge it by its passes too
     if status == "done" and (cov.get("files") or 0) > 0 and (not cov.get("reviewed") or no_pass_ran):
         # every pass failed (an old CLI refusing the model, an expired login, a limit with no fallback): no review

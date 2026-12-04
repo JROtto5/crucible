@@ -5066,7 +5066,8 @@ class TestStatsWindow(unittest.TestCase):
             o, w = s["overall"], s["window"]
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "project": None, "stored": 4, "undated": 1,
-                                 "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}})
+                                 "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
+                                 "no_work": []})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -6657,6 +6658,40 @@ class TestTokenMetering(unittest.TestCase):
             self.assertIn("too few to quote", text)
             self.assertEqual(json.loads(ST.to_json(s))["tokens"]["per_held_up"], 6000)
             self.assertEqual(ST.collect(root, project="o/q")["metered"]["metered_reviews"], 0)
+
+    def test_stats_counts_done_reviews_with_no_model_work_apart(self):
+        # 12-04 check-in (c): a 5-hour limit left "done" reviews whose every review pass failed; they found nothing
+        # because nothing was reviewed, so stats names them on their own line and keeps them out of the tokens
+        from crucible import stats as ST
+        from crucible.review import HELD_PASS_REASON
+
+        def tok(total):
+            return {"total": total, "input": total, "output": 0, "cache_read": 0, "cache_creation": 0, "by_model": {}}
+        limit = "You've hit your individual spend limit"
+        with tempfile.TemporaryDirectory() as root:
+            for sha, chunks, total in (
+                    ("ok", [{"files": ["a.py"], "status": "failed", "reason": limit},
+                            {"files": ["b.py"], "status": "reviewed"}], 9000),       # one pass came back: real work
+                    ("lim", [{"files": ["a.py"], "status": "failed", "reason": limit}], 10),
+                    ("bud", [{"files": ["a.py"], "status": "failed", "reason": U.BUDGET_EXHAUSTED},
+                             {"files": ["b.py"], "status": "failed", "reason": HELD_PASS_REASON}], 0),
+                    ("inc", [], 3000)):                      # an incremental round with no changed code: no pass
+                TestStats._store(root, "o__p", sha)
+                p = os.path.join(root, "o__p", sha, "review.json")
+                rev = U.read_json(p)
+                rev.update(coverage={"files": 2, "reviewed": 2, "chunks": chunks},
+                           tokens_review=tok(total), tokens_verify=tok(0))
+                U.write_json(p, rev)
+            s = ST.collect(root)
+            self.assertEqual(sorted(s["window"]["no_work"]), [limit, "budget"])
+            text = ST.report(s)
+            self.assertIn("Done with no model work: 2 of 4 reviews (1 on a failed call, e.g. \"You've hit your "
+                          "individual spend limit\"; 1 refused by the budget).", text)
+            t = ST.tokens(s)                                 # the two no-work reviews are out of the token mean
+            self.assertEqual((t["metered_reviews"], t["total"], t["per_review"]), (2, 12000, 6000))
+            self.assertEqual(json.loads(ST.to_json(s))["window"]["no_work"], s["window"]["no_work"])
+            self.assertTrue(ST.no_work_line({"no_work": [], "in_window": 1}).startswith(
+                "Done with no model work: 0 of 1 reviews"))
 
     def test_run_review_stores_tokens(self):
         with tempfile.TemporaryDirectory() as d:
