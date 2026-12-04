@@ -70,21 +70,28 @@ def cmd_answer(a):
     from .review import load, verdict
     project, sha, d, rev, ans = load(_p(a.repo))
     via = None
-    if not rev or rev.get("status") != "done":
-        # the usual case is a fix committed before answering: the finding lives on a first-parent ancestor's review
-        head = f"HEAD's review is {rev.get('status') or 'incomplete'}" if rev else "HEAD has no review"
+    if not rev or rev.get("status") != "done" or a.id not in {f["id"] for f in rev["findings"]}:
+        # the usual case is a fix committed before answering: the finding lives on a first-parent ancestor's review.
+        # After a rebase or on another branch it lives on a commit off that line: then the project's newest stored
+        # review that has it is used (21:00 ET check-in 12-03: a rebased PR's finding needed a hand-made worktree)
+        head = (f"HEAD's review is {rev.get('status') or 'incomplete'}" if rev and rev.get("status") != "done"
+                else f"HEAD's review has no finding {a.id}" if rev else "HEAD has no review")
         anc = _answer_ancestor(_p(a.repo), project, a.id)
-        if not anc:
-            sys.exit("no completed review for this HEAD (a new commit needs a new review), and no review of the "
-                     f"last {ANSWER_ANCESTORS} first-parent commits has finding {a.id}")
-        n, sha, d, rev = anc
+        if anc:
+            n, sha, d, rev = anc
+            via = f"{sha[:10]} (HEAD~{n})"
+        else:
+            hit = _answer_stored(project, a.id, exclude=sha)
+            if not hit:
+                sys.exit(f"{head}, and no stored review of {project} has finding {a.id} "
+                         "(a new commit needs a new review)")
+            sha, d, rev, others = hit
+            via = (f"{sha[:10]} (not on HEAD's last {ANSWER_ANCESTORS} first-parent commits"
+                   + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
         ans = read_json(os.path.join(d, "answers.json"), {}) or {}
-        via = f"{sha[:10]} (HEAD~{n})"
         # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
         print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
               "reaches it only if that is the last reviewed commit and the cited lines are unchanged.")
-    if a.id not in {f["id"] for f in rev["findings"]}:
-        sys.exit(f"unknown finding {a.id} for HEAD {sha[:10]}")
     ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
     write_json(os.path.join(d, "answers.json"), ans)
     print(f"{a.id} → {a.disposition}. Verdict now {verdict(rev, ans)[0]}" + (f" for {via}, not HEAD" if via else ""))
@@ -104,6 +111,27 @@ def _answer_ancestor(repo, project, fid):
         if rev and rev.get("status") == "done" and fid in {f["id"] for f in rev["findings"]}:
             return n, sha, d, rev
     return None
+
+
+def _answer_stored(project, fid, exclude=None):
+    """(sha, dir, review, others) of the project's newest completed review with finding fid, by its `finished` time;
+    others = how many more stored reviews have it. Ids come from file + title, so a finding raised again on a rebased
+    commit has the same id on both: the newest is the one its author is answering. None when no review has it."""
+    from . import review as V
+    root = os.path.join(V.HOME, "reviews", project)
+    hits = []
+    for sha in (os.listdir(root) if os.path.isdir(root) else []):
+        if sha == exclude:
+            continue
+        d = os.path.join(root, sha)
+        rev = read_json(os.path.join(d, "review.json"))
+        if rev and rev.get("status") == "done" and fid in {f.get("id") for f in rev.get("findings") or []}:
+            hits.append((rev.get("finished") or rev.get("started") or "", sha, d, rev))
+    if not hits:
+        return None
+    hits.sort(key=lambda h: (h[0], h[1]))
+    _, sha, d, rev = hits[-1]
+    return sha, d, rev, len(hits) - 1
 
 
 def cmd_waive(a):
@@ -316,7 +344,8 @@ def main(argv=None):
                    "pass (also CRUCIBLE_ROUTE=1); see `crucible routing-replay`")
     st = s.add_parser("status", help="print the stored report for HEAD (exit 0 when GREEN)")
     st.add_argument("repo", nargs="?", default=".")
-    an = s.add_parser("answer", help="answer a finding on HEAD's review; the verdict is recomputed")
+    an = s.add_parser("answer", help="answer a finding on HEAD's review (else the nearest reviewed "
+                                         "ancestor's, else the project's newest stored review with it); the verdict is recomputed")
     an.add_argument("id", help="finding id, e.g. CR-1a2b3c4d")
     an.add_argument("disposition", choices=["fixed", "refuted", "deferred"])
     an.add_argument("note", help="the evidence: the fixing commit, or why the claim is wrong")
