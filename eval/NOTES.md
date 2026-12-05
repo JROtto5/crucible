@@ -4168,3 +4168,57 @@ then `arm_reach.py cp-s1 --cost 1.20`.
 **What each outcome leads to.** All five pass → crucible on this setting gives fb-s1-level reach at about a third of the cost.
 Register it on the 47 (cp-w47) before any default change. G or L fails → the chunked pass or the sweeps buy reach the single
 context can't: name which flaws were lost. P fails → read the false positives by hand.
+
+### 2026-12-05 · cp-s1 read (single-context first pass on Fable): **G/L/P pass, C FAILS ($1.64 > $1.20)**
+Read by the registered scripts (`arm_reach.py cp-s1 --cost 1.20`, `vs_reach.py`, from `git archive HEAD` d277021 on blaze-3, $0) against
+`runs/cp-s1` (13/13 PRs, rc 0, no model fallback, judged once, `JUDGED rc 0`).
+| bar | result |
+|---|---|
+| G ≥ 3 of 8 T | **PASS** 4 (Maui [3] as a nit, nestjs-yalc [0], entebus [32], ia-dev [28]) |
+| L ≤ 2 of r8train's 6 lost | **PASS** 1 (Maui [22]) |
+| high-view P ≥ 90% | **PASS** 100.0 (15/15) |
+| C ≤ $1.20/PR | **FAIL** $1.64 (min 0.66, max 3.05) |
+- Printed: `vs_reach.py cp-s1 cr-fable` → tie 9 vs 9 of 15 (T 4 vs 3; high micro R 16 vs 13 of 23; all-severity P 89.9 vs 85.5).
+  `vs_reach.py fb-s1 cp-s1` → tie 10 vs 9 (cp-s1 loses android [2], a low comment finding in fb-s1). AO #4/#17 still only the built-in's.
+  entebus [32], forecast as lost with the sweep, was raised by the single pass itself.
+- **Where the $1.64 goes** (tokens_by_kind, 13 PRs): the single pass **$1.00 (61%)**, one call per PR but ~36k output tokens and ~1.8M cache-read
+  tokens a PR (effort high, a long tool loop). Sonnet strong verify $0.33 (20%, 3 calls/PR at ~$0.11), nit verification on Sonnet $0.22 (13%),
+  Haiku cheap tier $0.10 (6%, 5 calls/PR at ~$0.018). The forecast's "pass ≈ $0.6, like the built-in" was wrong: the pass alone is 1.75×
+  the built-in's whole run.
+- **Per the registered outcome** (C fails, G/L/P pass): the next arm cuts verification cost alone, not the pass. Even at $0 verification the
+  pass is $1.00, so verification must come in at ≤ $0.20/PR. Only one verifier change gets there: Haiku verifies everything.
+
+### 2026-12-05 · Haiku-only verification, $0 replay on stored runs (forecast, not a bar)
+`eval/replays/haiku_verify_replay.py <run> <out>`: the tiered verifier asks Haiku first and escalates to Sonnet on a blocking keep or any
+verdict short of high confidence, so `verification.tiers[0]` is Haiku's own verdict on every verified finding. The replay makes it final (the
+findings Haiku dropped move to `dropped`, their judge candidates are removed, nothing is re-judged), takes the strong-verify spend out, and
+prices nit verification at the run's measured Haiku/Sonnet per-call ratio (0.16 cp-s1, 0.13 fb-s1). Not replayable: Haiku's own nit verdicts
+(none stored), so the nits are taken as unchanged. That matters because Maui [3] is reached as a nit.
+| replay | Haiku drops | flaws /15 | T | L | high-view P | all-sev P | mean $ (forecast) |
+|---|---|---|---|---|---|---|---|
+| cp-s1 → cp-s1-hk | 4 | 9 → 9 | 4 | 1 | 15/15 | 89.9 → 90.8 | 1.64 → **1.13** |
+| fb-s1 → fb-s1-hk | 10 | 10 → 10 | 4 | 1 | 16/16 | 90.2 → 90.8 (2 judged TPs lost) | 3.78 → 2.80 |
+- Neither replay loses a credited flaw. The drops are important-rated findings that Sonnet kept: the nestjs-yalc "null account/container ignored in a
+  TypeORM where" finding (dropped by Haiku in both runs, 3 phrasings in fb-s1) and two katana Prefab findings (both runs). No golden item covers them, so
+  the judge can't say whether Haiku is right there. Read them by hand after the run.
+- Risks the replay can't see: Haiku as the nit verifier (a confident Haiku refutation drops a nit, and Maui [3] rides on one), Haiku severity
+  as the final word (the judge credits by golden severity, so reach doesn't move, but the user sees it), and the nit price (the 0.16 ratio
+  is per call, not per token). C's margin is $0.07.
+
+### 2026-12-05 · cp-hk-s1 (cp-s1 + Haiku 5.5 as the only verifier and nit verifier): bars pre-registered (before the run)
+**Why.** cp-s1 passed G/L/P and failed C ($1.64). Its registered next step is a verification-only arm, and the replay above forecasts all
+bars passing at $1.13. **One knob:** the verifier model. `CRUCIBLE_VERIFY_MODEL=claude-haiku-5-5` (equal to the cheap tier, so tiering
+collapses to one Haiku call per finding) and `CRUCIBLE_NITS_VERIFY_MODEL=claude-haiku-5-5`. Both are existing env settings, so no code changes.
+Everything else is as cp-s1. Image **`crucible-rb:cphk`** = `FROM crucible-rb:cp` + those two ENV lines (`~/rb-work/img12hk`), smoke-checked:
+first pass single, reviewer Fable, tiers `['claude-haiku-5-5']` (kind verify_cheap), nits model Haiku.
+Run `cp-hk-s1`, the same 13 TRAIN PRs, harness and $5 budget as cp-s1. The main session runs it (≈ $15 + the judge):
+`SET=train60 IMG=cphk TOK=tok<NN> PRS="7 8 13 25 29 86 90 92 151 192 2 5 19" ~/rb-work/rb-run-set.sh cp-hk-s1`, then `arm_reach.py cp-hk-s1 --cost 1.20`.
+**Bars (as cp-s1's, by `arm_reach.py cp-hk-s1 --cost 1.20`):** G ≥ 3 of 8 T, L ≤ 2 of r8train's 6, high-view P ≥ 90%, C ≤ $1.20/PR.
+Printed, no bar: `vs_reach.py cp-s1 cp-hk-s1`, `vs_reach.py cp-hk-s1 cr-fable`, all-severity P, the count of findings and nits the verifier
+dropped against cp-s1's, and a hand read of every important finding dropped (true or false, from the code).
+**What each outcome leads to.** All four pass → crucible at ≈ the built-in's reach plus its precision for ≈ 2× the built-in's cost. Register it
+on the 47 (cp-hk-w47) before any default change. C fails alone → the pass is the cost; the next arm is the pass's effort (`high` → `medium`),
+one knob. G or L fails → name the flaw lost and the verdict that dropped it; Haiku can't be the only verifier, so try Haiku-first with
+escalation only on drops. P fails → read the false positives by hand.
+Note: the cp-s1 pass draws again in cp-hk-s1 (no review cache across runs), so a G/L change can be pass noise as well as the verifier. The
+dropped-finding count against cp-s1's separates the two.
