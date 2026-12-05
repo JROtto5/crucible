@@ -4341,3 +4341,35 @@ output/driver flags, Glob expanded in Python. Self-review review195 showed the f
   full re-judge would cost a second Sonnet pass over 47 PRs on an account that's near its cap. L and P are read from this result, with this caveat.
 - cp-hk-s1 launched on #28 (`IMG=cphk`), as registered. Read: `arm_reach.py cp-hk-s1 --cost 1.20`.
 - fb-w47 stays **deferred** until cr-w47's L/P are in (the shift's (b)): if L ≤ 1 and P ≥ 90%, the cheap arms are the better spend.
+
+### 2026-12-05 ~18:2xZ · cr-w47 read (checkpoint re-judge): **L PASS, C PASS, P FAIL (7/8), R FAIL (20/30, known)**; cp-hk-s1 stopped by a limit
+Read by the registered script from `git archive HEAD` 113c983 on blaze-3 (`wide_reach.py cr-w47 --with cr-fable`, $0), against the
+checkpoint re-judge the main session launched at 09:3x ET (46 PRs keep the first judging, PR [12] re-judged; caveat as stated there).
+| bar | result |
+|---|---|
+| L ≤ 1 of r8train's 6 lost | **PASS** 0 (high micro R on the 47: 7/7, r8train 6, r8base 7) |
+| P high-view micro P ≥ 90% | **FAIL** 87.5 (7/8) |
+| C ≤ $2.71/PR | **PASS** $0.34 (r8train $2.41 on the 47) |
+| R TRAIN-60 ≥ 21/30 | **FAIL** 20 (unpassable at registration, see the status entry above) |
+Printed: `--ref r8base` gives L 0 of 7, the same P/C/R. All-severity micro P 81.0% (175/216) against r8train 80.4%, r8base 79.9%.
+- **The one high-view false positive, read by hand (P fails, so the registered rule asks for it):** flatten-js #244, golden [8] (high,
+  labelled fp). The built-in's `[important]` says the hand bump to 1.6.10 leaves `dist/` stale, so "a publish from this commit would ship
+  the old code". Checked on the checkout (tree identical to the PR head 2f55807e): the PR doesn't touch `dist/`, and `dist/main.cjs` holds
+  none of the fix's new code (`snapToSegmentEndpoints` 0, `r_cross_s` 0), so the golden label's *reason* ("the bundles at this SHA already
+  contain it") is wrong. Its *verdict* stands: `.github/workflows/publish.yml` publishes on a `v*` tag after `npm run -s build`, so the
+  release path rebuilds `dist/` and the claimed consequence doesn't happen. What's left (skips 1.6.9, bypasses `create-patch`) is a
+  process nit, not high. **So the FP is real, and P fails on it.** It is the kind of claim a verifier given the repo's release
+  workflow would refute. Neither r8 round has a high-view FP on the 47 (6/6, 7/7). Whether crucible's verifier would refute this one
+  is not tested (no crucible run raised it).
+- **Per the registered outcomes:** "L or R fails → fb-w47 runs as registered". R failed by arithmetic, not on the 47 (see the status
+  entry), and on the 47 the built-in loses nothing (L 0) at 1/7 of r8train's cost, with one high-view FP (n = 8). The main session
+  decides between the letter of the rule (fb-w47, ≈ $120-235) and the status entry's (b). The facts for that decision: the 47 can't test
+  reach (T47 = 0 flaws), and the one thing they separated is precision, 1 FP in 8.
+
+**cp-hk-s1 status (not a read):** the run stopped at PR 192 on account #28's 5-hour limit
+(`FAILED: ... your 5-hour limit`, `LIMIT at pr 192, stopping`). **10 of 13** ran: 9 rc 0, PR 192 rc 1 (no pass reviewed, $1.57 spent);
+2, 5 and 19 not started. No judge ran. **No bar is read** until the run completes (192, 2, 5, 19 re-run, then judged once; main session).
+- Printed only, paired on the 9 rc 0 PRs (progress.txt): cp-hk-s1 **$1.26/PR** against cp-s1's **$1.63** on the same 9 (−$0.37;
+  the replay forecast −$0.51 on 13). Nit verification fell $0.19 → $0.04/PR. PR 86 rose $1.44 → $2.30 (the pass draws again). If the other
+  4 save the same $0.37, the 13-PR mean is **≈ $1.27, above C's $1.20**. That is arithmetic on a partial run, not a bar. If it holds and
+  G/L/P pass, the registered next arm is cp-med-s1 on parent cp-hk-s1 (C ≤ $0.85), so the resume is still needed to name the parent.
