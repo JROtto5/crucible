@@ -4109,9 +4109,10 @@ C ≤ $2.71, R ≥ 21/30 TRAIN-60 with cr-fable on the 13). Also printed, with n
 **Why.** The Fable tie above (fb-s1 10 vs cr-fable 9 of 15) is one round of each. A second built-in round on the same 13 shows
 whether the 9 is the built-in's level or a lucky draw. Same image (`crucible-rb:crfb`), harness and PRS as cr-fable, run `cr-fable2`, about $7.40
 plus the judge. The main session launches it (lanes don't run ReviewBench).
-**Rule, read by `eval/replays/vs_reach.py fb-s1 cr-fable2`:** the tie **holds** if cr-fable2's reach is within 2 of fb-s1's 10 of 15
-flaws, that is ≥ 9 (vs_reach's margin 2: fb-s1 does not beat it). If cr-fable2 reaches ≤ 8, fb-s1 beats that round, so the tie was a
-lucky draw. Report beside it, with no bar: loss (flaws of r8train's 6 not credited, `arm_reach.py cr-fable2` L), mean $/PR, and
+**Rule: vs_reach's printed VERDICT decides (`eval/replays/vs_reach.py fb-s1 cr-fable2`, margin 2 flaws, P within 10 points).**
+With fb-s1 at 10 of 15: cr-fable2 at 9-11 → **tie holds**; ≤ 8 (and fb-s1's high-view P no more than 10 points under) → fb-s1 beats that
+round, so the first tie was a lucky draw; ≥ 12 (with P likewise) → the built-in beats crucible-Fable. (Amended before the run, self-review
+review185: the first wording said "within 2 ... that is ≥ 9", which is two different rules and has no upper end.) Report beside it, with no bar: loss (flaws of r8train's 6 not credited, `arm_reach.py cr-fable2` L), mean $/PR, and
 `vs_reach.py cr-fable cr-fable2` (the built-in against itself; a gap of 2 or more there means one round of anything on the 13 is too noisy to rank).
 If a limit stops the run, log the PRs done and the stop line, and read no rule.
 
@@ -4144,7 +4145,9 @@ sweeps taken out (the 12-03 cost gotcha).
 pass. The arm swaps **only the first pass**: **one** review call over the whole change (the diff inline up to a char cap; above it the
 file list riskiest first, and the reviewer reads each diff itself), with a short crucible-written brief. That brief lists eight
 angles (logic, error/edge paths, absent vs empty, security, API/compat, state/concurrency, tests, what the title/description promises), at most 10 findings, and no
-house-style section or context notes. The bug sweep and the nit sweep are off with it. Unchanged: crucible's tiered verifier, nit
+house-style section or context notes (project rules and memory.md stay, as in the chunked pass; review185 added memory before any run).
+`CRUCIBLE_RECALL_FIRST` is ignored with it. The second seat, if on, keeps its own brief (not used in cp-s1). A diff over 60,000 chars is
+indexed, and review.json `coverage.indexed` names those files. The bug sweep and the nit sweep are off with it. Unchanged: crucible's tiered verifier, nit
 verification of the pass's own nits, scanner, checks and budget ($5). Ideas only: no text from the built-in's prompt (never read).
 Run `cp-s1`, image built from the main SHA that adds the knob, the same 13 TRAIN PRs as fb-s1 (indices 7 8 13 25 29 86 90 92 151 192 2 5 19),
 `CRUCIBLE_REVIEW_MODEL=claude-fable-5-2`, harness as fb-s1. The main session runs it.

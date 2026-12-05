@@ -245,7 +245,9 @@ def first_pass_mode():
 def single_chunk(files, base, sha, inline_max=SINGLE_INLINE_CHARS):
     """-> ([chunk], uncovered): one chunk naming every non-binary changed file. Its text is the whole diff when that fits
     in inline_max chars. Otherwise it is an index of the files, riskiest first (diff.review_rank), with each one's size,
-    and the command to read its diff, so no file is left out of the pass and nothing is truncated."""
+    and the command to read its diff, so no file is left out of the pass and nothing is truncated. That chunk carries
+    `indexed`: crucible can't tell which diffs the reviewer read, so review.json's coverage lists those files under
+    `indexed` and the report says so; `complete` still means every file was in a pass that ran."""
     shown = [f for f in files if not f["binary"]]
     if not shown:
         return [], []
@@ -259,13 +261,14 @@ def single_chunk(files, base, sha, inline_max=SINGLE_INLINE_CHARS):
         lines.append(f"- {f['path']} ({len(f['text']):,} chars of diff{', new file' if f['added'] else ''})")
     if len(ranked) > SINGLE_INDEX_FILES:
         lines.append(f"- ... and {len(ranked) - SINGLE_INDEX_FILES} more: `git diff --stat {base[:12]} {sha[:12]}`")
-    return [{"files": [f["path"] for f in shown], "text": "\n".join(lines) + "\n"}], []
+    return [{"files": [f["path"] for f in shown], "text": "\n".join(lines) + "\n", "indexed": True}], []
 
 
-def single_pass_prompt(project, sha, base, ch, rules, facts, log, all_files, draft="", nits=False):
+def single_pass_prompt(project, sha, base, ch, rules, mem, facts, log, all_files, draft="", nits=False):
     """The review brief of the single-context first pass (CRUCIBLE_FIRST_PASS=single): review_prompt's role, output
-    rules, severities, facts and project rules, with SINGLE_ANGLES in place of the per-hunk reading recipe, and no
-    house-style section or context notes. The description goes in as the change's claims (angle 8)."""
+    rules, severities, facts, project rules and repeat mistakes (memory.md, so the arm differs from the chunked pass
+    only in its shape and brief), with SINGLE_ANGLES in place of the per-hunk reading recipe, and no house-style section
+    or context notes. The description goes in as the change's claims (angle 8)."""
     p = textwrap.dedent(f"""\
         You are a strict senior maintainer of {project.replace('__', '/')} reviewing an outside contributor's change
         BEFORE it is submitted upstream. The checkout is at the change's HEAD ({sha[:10]}); the base is {base[:10]}.
@@ -291,6 +294,9 @@ def single_pass_prompt(project, sha, base, ch, rules, facts, log, all_files, dra
         Project rules:
         {rules}
 
+        Repeat mistakes to watch for in this project:
+        {mem}
+
         Commits in this change:
         {log}
 
@@ -300,7 +306,7 @@ def single_pass_prompt(project, sha, base, ch, rules, facts, log, all_files, dra
         """)
     if not nits:
         return p
-    anchor = "missing piece would go."
+    anchor = "the description's wording."
     return p.replace(anchor, anchor + "\n" + textwrap.dedent(NITS_NOTE).rstrip("\n"), 1)
 
 
@@ -601,12 +607,14 @@ def sweep_cap_usd():
         return 0.75
 
 
-def sweep_skip_reason(limit, spent, remaining):
-    """None when the sweep may run; else why not. `remaining` is what's left after the nit reserve (None: no limit)."""
+def sweep_skip_reason(limit, spent, remaining, single=False):
+    """None when the sweep may run; else why not. `remaining` is what's left after the nit reserve (None: no limit).
+    single: this round's first pass was the single-context call (record["first_pass"]; an incremental round is chunked
+    even with CRUCIBLE_FIRST_PASS=single)."""
     mode = sweep_mode()
     if mode == "off":
         return "off (CRUCIBLE_NITS_SWEEP=0)"
-    if mode == "auto" and first_pass_mode() == "single":
+    if mode == "auto" and single:
         return "off with the single-context first pass (CRUCIBLE_FIRST_PASS=single; CRUCIBLE_NITS_SWEEP=1 runs it anyway)"
     if sweep_cap_usd() < SWEEP_MIN_USD:
         return f"its cap (CRUCIBLE_NITS_SWEEP_USD) is under ${SWEEP_MIN_USD:.2f}"
@@ -710,14 +718,14 @@ def bug_sweep_cap_usd():
         return 0.60
 
 
-def bug_sweep_skip_reason(limit, spent, remaining, seat_ran=False):
+def bug_sweep_skip_reason(limit, spent, remaining, seat_ran=False, single=False):
     """None when the bug sweep may run; else why not. The nit sweep's rules (sweep_skip_reason), except that `remaining`
     is what's left after the nit reserve and an estimate of verifying the findings already raised (None: no limit).
-    seat_ran: the second review seat reviewed a pass, and so took the sweep's budget."""
+    seat_ran: the second review seat reviewed a pass, and so took the sweep's budget. single: as sweep_skip_reason."""
     mode = bug_sweep_mode()
     if mode == "off":
         return "off (CRUCIBLE_BUG_SWEEP=0)"
-    if mode == "auto" and first_pass_mode() == "single":
+    if mode == "auto" and single:
         return "off with the single-context first pass (CRUCIBLE_FIRST_PASS=single; CRUCIBLE_BUG_SWEEP=1 runs it anyway)"
     if mode == "auto" and seat_ran:
         return "off: the second review seat took its budget (CRUCIBLE_SEATS=2; CRUCIBLE_BUG_SWEEP=1 runs it anyway)"
@@ -2977,7 +2985,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         pass_hold = nits_reserve_usd(budget.limit) if nits else 0.0
         pass_budget = HeldBudget(budget, pass_hold) if pass_hold else budget
         sweep_chunks, sweep_notes = [], []             # the reviewed passes, for the nit sweep's second look
-        recall = recall_first()
+        single = record.get("first_pass") == "single"
+        recall = recall_first() and not single     # the single brief keeps its own cap: arms are not stacked
+        if single and recall_first():
+            log("  CRUCIBLE_RECALL_FIRST=1 is ignored with the single-context first pass (one arm at a time)")
         schema = FINDINGS_NITS_SCHEMA if nits else FINDINGS_SCHEMA
         if recall:
             schema = _uncapped(schema)
@@ -2989,17 +3000,18 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             """(i, ch) -> (prompt, cache key, docs) for one review pass, built before any pass runs so the budget
             forecast can leave out passes the cache answers. Runs in a worker thread."""
             i, ch = a
+            if single:                          # no context notes: they grep the checkout for a prompt that has no room
+                prompt = single_pass_prompt(project, sha, base, ch, rules, mem, facts, clog, all_files, draft_text, nits)
+                key_prompt = single_pass_prompt(project, sha, base, ch, rules, mem, fkey, clog, all_files, draft_text,
+                                                nits)
+                if lens:
+                    prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
+                return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], ""
             since = since_note(prev_sha, record["incremental"]["amended"], ch, full_texts, base) if prev_sha else ""
             docs = docs_note(repo, sha, dfiles if prev_sha else files, ch, files) if nits else ""
             if nits:
                 docs = "\n".join(x for x in (callers_note(repo, base, sha, files, ch), fields_note(repo, sha, files, ch),
                                               mentions_note(repo, sha, files, ch), docs) if x)
-            if record.get("first_pass") == "single":
-                prompt = single_pass_prompt(project, sha, base, ch, rules, facts, clog, all_files, draft_text, nits)
-                key_prompt = single_pass_prompt(project, sha, base, ch, rules, fkey, clog, all_files, draft_text, nits)
-                if lens:
-                    prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
-                return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], ""
             prompt = review_prompt(project, sha, base, ch, rules, mem, facts, clog, all_files, house,
                                    draft_text if i == 1 else "(reviewed in pass 1)", dlabel, measured, since, nits, docs,
                                    recall, draft_text)
@@ -3033,7 +3045,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             finally:
                 if call is not pbudget:
                     call.release()
-            return ch, docs, out, cost or 0, {"files": ch["files"], "status": "reviewed", "cached": False}
+            return ch, docs, out, cost or 0, {"files": ch["files"], "status": "reviewed", "cached": False,
+                                              **({"indexed": True} if ch.get("indexed") else {})}
 
         # the first pass always runs alone on the whole budget, so a small one still reviews something; the rest run
         # pass_jobs() at a time, each call capped by a reserved share of what is left (ShareBudget), so the calls in
@@ -3124,7 +3137,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             room = HeldBudget(budget, pass_hold + keep) if budget.limit is not None else budget
             skip = ("small tier" if record.get("small_tier") else "no pass was reviewed" if not sweep_chunks else
                     bug_sweep_skip_reason(budget.limit, budget.spent, room.remaining(),
-                                          (record.get("seats") or {}).get("passes", 0) > 0))
+                                          (record.get("seats") or {}).get("passes", 0) > 0, single))
             if skip:
                 record["bug_sweep"] = {"skipped": skip}
             else:
@@ -3160,6 +3173,9 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                               "missing": missing, "complete": not missing, "chunks": chunk_status}
         if digested:
             record["coverage"]["digested"] = digested
+        indexed = sorted({p for c in chunk_status if c["status"] == "reviewed" and c.get("indexed") for p in c["files"]})
+        if indexed:                                    # CRUCIBLE_FIRST_PASS=single over a diff too big to inline
+            record["coverage"]["indexed"] = indexed
 
         new = assign_ids(dedupe([apply_honesty(f) for f in cands]))
         taken = {f["id"] for f in carried + reverify}
@@ -3358,7 +3374,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             first = (budget.spent - (record.get("bug_sweep") or {}).get("cost_usd", 0.0)
                      - (record.get("seats") or {}).get("cost_usd", 0.0))
             skip = ("small tier" if record.get("small_tier") else
-                    sweep_skip_reason(budget.limit, first, left) if sweep_chunks else "no pass was reviewed")
+                    sweep_skip_reason(budget.limit, first, left, single) if sweep_chunks else "no pass was reviewed")
             if skip:
                 record["nit_sweep"] = {"skipped": skip}
             else:
@@ -3608,7 +3624,9 @@ def report(rev, ans, waivers=None):
          f"- {len(rev['findings'])} findings kept · {len(rev['dropped'])} dropped by verification · "
          f"{len(blocking)} blocking open · {len(unanswered)} unanswered",
          f"- coverage: {cov['reviewed']}/{cov['files']} files" + (f" · MISSING {cov['missing']}" if cov["missing"] else "")
-         + (f" · catalogs read as a digest of their entries: {', '.join(cov['digested'])}" if cov.get("digested") else ""),
+         + (f" · catalogs read as a digest of their entries: {', '.join(cov['digested'])}" if cov.get("digested") else "")
+         + (f" · {len(cov['indexed'])} file(s) shown as an index the reviewer read from (diff over "
+            f"{SINGLE_INLINE_CHARS:,} chars; which diffs it opened isn't checked)" if cov.get("indexed") else ""),
          f"- models: review `{rev['review_model']}`, verify `{' → '.join(rev.get('verify_tiers') or [rev['verify_model']])}`"
          f" · author {rev.get('author_models') or 'unknown'}"
          + (" · execution off (--no-exec): nothing ran in this round" if rev.get("no_exec") else ""),

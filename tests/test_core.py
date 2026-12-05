@@ -11178,7 +11178,7 @@ class TestSinglePass(unittest.TestCase):
         self.assertIn("Retry uploads on 503", p)
         self.assertIn('Second tier, "nits"', p)                                        # --nits still asks for nits
         self.assertNotIn("House style.", p)
-        self.assertNotIn("Repeat mistakes to watch for", p)
+        self.assertIn("Repeat mistakes to watch for", p)              # memory.md, as chunked
         self.assertIs(rev[0]["schema"], V.FINDINGS_NITS_SCHEMA)
         self.assertEqual(r["coverage"]["files"], 3); self.assertTrue(r["coverage"]["complete"])
         self.assertEqual([c["files"] for c in r["coverage"]["chunks"]], [["a.py", "b.py", "c.py"]])
@@ -11199,6 +11199,45 @@ class TestSinglePass(unittest.TestCase):
                                   "CRUCIBLE_NITS_SWEEP": "1"}, budget=5.0, nits=True, repo_files=self.BIG)
         self.assertTrue([c for c in calls if c["kind"] == "bug_sweep"])
         self.assertTrue([c for c in calls if c["kind"] == "nit_sweep"])
+
+    def test_recall_first_is_ignored_and_the_notes_are_skipped(self):
+        from unittest import mock
+        with mock.patch.object(V, "docs_note", side_effect=AssertionError("note built")), \
+                mock.patch.object(V, "callers_note", side_effect=AssertionError("note built")):
+            r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single", "CRUCIBLE_RECALL_FIRST": "1"}, budget=5.0,
+                                 nits=True, draft=self.DRAFT, repo_files=self.BIG)
+        self.assertNotIn("recall_first", r)
+        rev = [c for c in calls if c["kind"] == "review"]
+        self.assertEqual(len(rev), 1)
+        self.assertIn(V.CAP_SENTENCE, rev[0]["prompt"])
+        self.assertNotIn(V.RECALL_SENTENCE, rev[0]["prompt"])
+        self.assertEqual(rev[0]["schema"]["properties"]["findings"]["maxItems"], 10)
+
+    def test_an_indexed_pass_is_on_record_and_in_the_report(self):
+        r, _ = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0, repo_files=self.BIG)   # 60,663 chars
+        self.assertEqual(r["coverage"]["indexed"], ["a.py", "b.py", "c.py"])
+        self.assertTrue(r["coverage"]["chunks"][0]["indexed"])
+        self.assertIn("3 file(s) shown as an index", V.report(r, {}))
+        r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0)          # a small diff is inlined
+        self.assertIn("y29 = 29", [c for c in calls if c["kind"] == "review"][0]["prompt"])
+        self.assertNotIn("indexed", r["coverage"])
+        self.assertNotIn("shown as an index", V.report(r, {}))
+
+    def test_the_second_seat_keeps_its_brief(self):
+        r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single", "CRUCIBLE_SEATS": "2"}, budget=5.0,
+                             repo_files=self.BIG)
+        s2 = [c for c in calls if c["kind"] == "seat2"]
+        self.assertTrue(s2)
+        self.assertTrue(all("This pass covers" in c["prompt"] and V.SINGLE_ANGLES not in c["prompt"] for c in s2))
+
+    def test_sweeps_follow_the_round_not_the_env(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CRUCIBLE_FIRST_PASS": "single", "CRUCIBLE_NITS_SWEEP": "auto",
+                                          "CRUCIBLE_BUG_SWEEP": "auto"}):
+            self.assertIsNone(V.sweep_skip_reason(5.0, 0.1, 4.0))                  # an incremental (chunked) round
+            self.assertIsNone(V.bug_sweep_skip_reason(5.0, 0.1, 4.0))
+            self.assertIn("single-context", V.sweep_skip_reason(5.0, 0.1, 4.0, single=True))
+            self.assertIn("single-context", V.bug_sweep_skip_reason(5.0, 0.1, 4.0, single=True))
 
     def test_a_stored_review_is_not_reused_across_the_knob(self):
         old = {"status": "done", "inputs": {"base": "b", "draft": None, "draft_sha": None}}
