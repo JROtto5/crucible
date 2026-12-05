@@ -34,9 +34,12 @@ FIND_OK = {"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindept
            "-a", "-and", "-print", "-size", "-newer", "-prune", "-regex", "-iregex", "-empty"}
 SED_SCRIPT_RX = re.compile(r"^\d+(,\d+)?p(;\s*\d+(,\d+)?p)*;?$")
 SEARCH = {"grep", "find", "ls"}
+# git diff/show flags that print no patch text unless -p asks (matched on the name before `=`; --stat* by prefix too)
 NO_PATCH = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--summary", "-s", "--no-patch",
             "--dirstat", "--quiet", "--exit-code", "--raw", "--compact-summary", "--check"}
-PIPE_FLAG_RX = {"sort": re.compile(r"-[nrufbhVdgiM]+|-k\d[\d.,a-zA-Z]*|-t."), "uniq": re.compile(r"-[cdiu]+")}   # git diff/show flags that print no patch text unless -p asks
+# sort and uniq as pipe filters, with only these flags: sort -o/--output/--compress-program/-T and uniq's second file
+# argument write or run, and a bare one would read the replay's own stdin.
+PIPE_FLAG_RX = {"sort": re.compile(r"-[nrufbhVdgiM]+|-k\d[\d.,a-zA-Z]*|-t."), "uniq": re.compile(r"-[cdiu]+")}
 REV_RX = re.compile(r"^(?:[0-9a-f]{7,40}|HEAD)(?:[.^~][\w.^~]*)?$")
 
 
@@ -78,12 +81,12 @@ def safe_segment(seg):
         pipes = [shlex.split(p) for p in _split_pipes(s)]
     except ValueError:
         return False, []
-    for w in pipes:
+    for pos, w in enumerate(pipes):
         if not w or w[0] not in SAFE:
             return False, []
         if any((a.startswith("/") and a != "/dev/null") or a == ".." or a.startswith("../") or "/../" in a for a in w[1:]):
             return False, []
-        if w[0] in ("sort", "uniq") and not all(PIPE_FLAG_RX[w[0]].fullmatch(a) for a in w[1:]):
+        if w[0] in ("sort", "uniq") and (pos == 0 or not all(PIPE_FLAG_RX[w[0]].fullmatch(a) for a in w[1:])):
             return False, []                           # pipe filters only: no file argument (uniq writes its second)
         if w[0] == "sed" and not _sed_print_only(w[1:]):
             return False, []
@@ -129,7 +132,7 @@ def classify(pipes, changed, inline):
     if w[0] == "git":
         sub = next((a for a in w[1:] if not a.startswith("-") and a not in (".",)), "")
         asked = "-p" in w or "--patch" in w or "-u" in w
-        quiet = any(a.split("=")[0] in NO_PATCH or a.startswith("--stat") or a.startswith("--dirstat") for a in w)
+        quiet = any(a.split("=")[0] in NO_PATCH or a.startswith("--stat") for a in w)
         patch = (sub == "log" and asked) or (sub in ("diff", "show") and (asked or not quiet)
                                               and not (sub == "show" and any(":" in a for a in w)))
         if patch:                                      # a diff, a commit's patch, or a log with patches
@@ -165,7 +168,8 @@ def read_chars(text, lines=None):
 def run_segment(seg, cwd, env):
     """Run one vetted segment in the archive; -> output chars (stdout+stderr, capped like the Bash tool)."""
     try:
-        p = subprocess.run(["bash", "-c", seg], cwd=cwd, env=env, capture_output=True, timeout=20)
+        p = subprocess.run(["bash", "-c", seg], cwd=cwd, env=env, capture_output=True, timeout=20,
+                           stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return None
     return min(len(p.stdout) + len(p.stderr), BASH_CAP)
@@ -190,7 +194,8 @@ def measure_call(c, root, env, changed, inline):
             hits = glob.glob(arg, root_dir=os.path.join(root, path), recursive=True)
             return [("search", sum(len(h) + 1 for h in hits))]
         try:
-            p = subprocess.run(["grep", "-rlE", "--", arg, path], cwd=root, env=env, capture_output=True, timeout=20)
+            p = subprocess.run(["grep", "-rlE", "--", arg, path], cwd=root, env=env, capture_output=True, timeout=20,
+                               stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return [("search", None)]
         return [("search", len(p.stdout))]
