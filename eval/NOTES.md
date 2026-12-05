@@ -4205,8 +4205,8 @@ prices nit verification at the run's measured Haiku/Sonnet per-call ratio (0.16 
   them by hand after the run.
 - First version of the replay (8d7801b) dropped every Haiku "no" (4 / 10 drops). Self-review caught that run_review keeps a low-confidence or
   salvaged last-tier "no", so the numbers above replace it. The bars below were written against the first version, but no bar's pass/fail
-  changes under the corrected one. The replay also prints candidates whose "[sev] title" fits two items (12 in cp-s1, 5 in fb-s1: site rows and
-  repeated titles). None of them shares a title with a dropped finding, so the forecast doesn't hinge on them.
+  changes under the corrected one. The replay also counts candidates whose "[sev] title" ties for the longest match on two items (12 in cp-s1, 5 in fb-s1: site
+  rows and repeated titles) and prints those tied to a dropped finding's title: 0 in both, so the forecast doesn't hinge on them.
 - Risks the replay can't see: Haiku as the nit verifier (a confident Haiku refutation drops a nit, and Maui [3] rides on one), Haiku severity
   as the final word (the judge credits by golden severity, so reach doesn't move, but the user sees it), and the nit price (the 0.16 ratio
   is per call, not per token). C's margin is $0.07.

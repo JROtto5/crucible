@@ -18,8 +18,9 @@ and the reference runs symlinked) where:
     one in the same run (an estimate; printed).
 Not replayable at $0, so left as they were: the nits (no Haiku nit verdict is stored; Haiku may keep or drop other
 nits), and a finding Haiku kept but at another severity (the judge credits by golden severity, so reach and the high
-view don't read ours). A candidate whose "[sev] title" prefix fits several items (stage1.item_of picks one) is counted
-and printed as ambiguous. Then read it with arm_reach.py / vs_reach.py under RB=out_root. TRAIN only: refuses sealed keys."""
+view don't read ours). A candidate whose "[sev] title" prefix ties for the longest match on several items (stage1.item_of
+picks the first) is counted as ambiguous, and those whose tied title is also a dropped finding's are printed: the forecast
+hinges on them. Then read it with arm_reach.py / vs_reach.py under RB=out_root. TRAIN only: refuses sealed keys."""
 import json, os, sys
 
 from stage1 import item_of
@@ -75,7 +76,7 @@ def replay(run, out):
     ratio = (sum(c for c, _ in cheap) / max(1, sum(n for _, n in cheap))) / (
         sum(c for c, _ in strong) / max(1, sum(n for _, n in strong)))
     print(f"Haiku/Sonnet verify cost per call: {ratio:.3f} (nit verification priced at this ratio)")
-    moved_n, amb_n, cost0, cost1 = 0, 0, 0.0, 0.0
+    moved_n, amb_n, amb_drop, cost0, cost1 = 0, 0, 0, 0.0, 0.0
     for p in details:
         key = p["pr_key"]
         rev = json.load(open(f"{B}/.try-agent-{run}/out/{key}/review.json"))
@@ -84,6 +85,12 @@ def replay(run, out):
         items = (rev.get("findings") or []) + (rev.get("nits") or [])
         amb = [c for c in p["candidate_findings"] if ambiguous(c.get("message") or "", items)]
         amb_n += len(amb)
+        dropped_titles = {(d.get("severity", "medium"), (d.get("title") or "").strip()) for d in drops}
+        for c in amb:
+            y = item_of(c.get("message") or "", items)
+            if (y.get("severity", "medium"), y["title"].strip()) in dropped_titles:
+                amb_drop += 1
+                print(f"  ambiguous join to a dropped title {key[:34]:34} {(c.get('message') or '')[:90]}")
         p["candidate_findings"] = [c for c in p["candidate_findings"]
                                    if id(item_of(c.get("message") or "", items) or {}) not in ids]
         rev["findings"] = [f for f in rev["findings"] if id(f) not in ids]
@@ -100,7 +107,7 @@ def replay(run, out):
             print(f"  drop {key[:34]:34} [{d.get('severity')}] {(d.get('title') or '')[:90]}")
     json.dump(details, open(f"{out}/runs/{new}/scoring/results.details.json", "w"))
     n = len(details)
-    print(f"{run} -> {new}: {moved_n} findings Haiku drops; {amb_n} ambiguous candidates; mean $/PR {cost0 / n:.2f} -> {cost1 / n:.2f} (forecast)")
+    print(f"{run} -> {new}: {moved_n} findings Haiku drops; {amb_n} ambiguous candidates ({amb_drop} tied to a dropped title); mean $/PR {cost0 / n:.2f} -> {cost1 / n:.2f} (forecast)")
 
 
 if __name__ == "__main__":
