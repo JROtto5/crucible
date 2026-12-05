@@ -13308,5 +13308,14 @@ class TestHaikuVerifyReplay(unittest.TestCase):
         self.assertFalse(m.ambiguous("[low] Same longer: x", [a, {"severity": "low", "title": "Same longer"}]))  # longest wins
         self.assertFalse(m.ambiguous("[low] Same: x", [a, {"severity": "medium", "title": "Same"}]))
 
+    def test_ties_dropped(self):
+        m = self._m()
+        kept, dropped = {"severity": "low", "title": "Same"}, {"severity": "low", "title": "Same"}
+        other = {"severity": "low", "title": "Other"}
+        self.assertTrue(m.ties_dropped("[low] Same: x", [kept, dropped], [dropped]))
+        self.assertFalse(m.ties_dropped("[low] Same: x", [kept, dropped], [other]))      # tie, nothing of it dropped
+        self.assertFalse(m.ties_dropped("[low] Other: x", [kept, other], [other]))        # dropped, but no tie
+
+
 if __name__ == "__main__":
     unittest.main()
