@@ -4230,3 +4230,30 @@ Self-review of the replay and this entry: review188 (1 medium, 2 low: the last-t
 (1 low) → review191 GREEN; suite 744 OK.
 Note: the cp-s1 pass draws again in cp-hk-s1 (no review cache across runs), so a G/L change can be pass noise as well as the verifier. The
 dropped-finding count against cp-s1's separates the two.
+
+### 2026-12-05 · cp-med-s1 (the pass's reasoning effort, high → medium): bars pre-registered (before the build of its image and any run)
+**Why.** cp-hk-s1's registered outcome table names this arm: if C fails alone, the pass is the cost, and the next arm is the pass's effort.
+The single pass was **$1.00 of cp-s1's $1.64/PR**. A $0 read of the 13 stored passes (`tokens_by_kind.review`, priced by the 12-04 fit:
+$10/Mtok output, $4/Mtok cache write, $0.10/Mtok cache read, which reproduces the logged $1.001/PR) splits it **output 36%, cache
+writes 46%, cache reads 18%** (per PR: ~36k output, ~116k written, ~1.8M read). The tool loop is a **median of 28 calls** (12-54) per pass.
+Effort acts on thinking and output directly, and on writes and reads only if it also shortens the tool loop. **No $0 forecast is possible:**
+no stored first pass ran at medium (the sweeps that did are other tasks). So the cost bar below is a target, not a forecast.
+**One knob:** `CRUCIBLE_REVIEW_EFFORT=medium` (main 95b228b and its follow-up: the first pass's review calls only; seats, sweeps and
+verification keep their effort; default high is byte-identical). The only code on main since cp's image (8cf9501) is this knob
+(`git log 8cf9501..HEAD -- crucible/`), so the arm carries no other change.
+**Parent, fixed now:** cp-hk-s1 if it passes G, L and P (image `crucible-rb:cphkmed` = cp-hk-s1's env + the knob); otherwise cp-s1
+(image `crucible-rb:cpmed` = cp-s1's env + the knob). Both are built from a git archive of the main SHA that carries the knob, with cp's harness
+unchanged. **When:** after cp-hk-s1 is read. If cp-hk-s1 fails C alone, this runs next. If all four pass, cp-hk-w47 (its registered next step)
+goes first, and this follows as a further cut. If G or L fails, the verifier question goes first, and this waits.
+Run `cp-med-s1`, the same 13 TRAIN PRs (7 8 13 25 29 86 90 92 151 192 2 5 19), harness and $5 budget. The main session runs it (≈ $10-15 +
+the judge): `SET=train60 IMG=<cphkmed|cpmed> TOK=tok<NN> PRS="7 8 13 25 29 86 90 92 151 192 2 5 19" ~/rb-work/rb-run-set.sh cp-med-s1`.
+**Bars, by `arm_reach.py cp-med-s1 --cost <C>`:** G ≥ 3 of 8 T, L ≤ 2 of r8train's 6, high-view P ≥ 90%, and **C ≤ $0.85/PR** with
+parent cp-hk-s1 (its non-pass spend is forecast at $0.13/PR, so the pass must fall to ≈ $0.72, a ≥ 28% cut), or **C ≤ $1.20/PR** with parent
+cp-s1 (its non-pass spend was $0.64/PR, so the pass must fall to ≈ $0.56).
+Printed, no bar: `vs_reach.py <parent> cp-med-s1` (flaws /15), the mean pass $/PR and its output/write/read split against the parent's, the
+median tool calls per pass, and all-severity P.
+**What each outcome leads to.** All four pass → medium becomes the cheap-pass candidate for the 47 (register before any run). C fails, with the
+pass's output down but the loop not shorter → cost is in the reading, and the next arm caps the loop or inlines what it reads, one knob.
+G or L fails → name the flaw lost. Medium can't hold reach, so the pass stays at high, and cost has to come from elsewhere.
+Note: the pass draws fresh (no review cache across runs). A G/L change of 1 is within the cp-s1 → fb-s1 swing (10 vs 9), so read it alongside
+`vs_reach`, not alone.

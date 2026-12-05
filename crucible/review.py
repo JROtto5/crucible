@@ -243,8 +243,8 @@ def first_pass_mode():
 
 
 # CRUCIBLE_REVIEW_EFFORT: the first pass's reasoning effort (an arm, default high). cp-s1's single pass was $1.00 of
-# $1.64/PR, one call a PR at effort high with ~35 tool calls: output ~37% of it, cache writes ~40%, reads ~23% (eval/NOTES
-# 2026-12-05). Only the first-pass review calls change; seats, sweeps and verification keep their own effort. Unset or
+# $1.64/PR, one call a PR at effort high with a median 28 tool calls: output 36% of it, cache writes 46%, reads 18%
+# (eval/NOTES 2026-12-05, cp-med-s1). Only the first-pass review calls change; seats, sweeps and verification keep their own effort. Unset or
 # "high", every prompt, cache key and stored input is byte-identical to before. A value outside REVIEW_EFFORTS stops
 # the review rather than run an arm at the default by mistake.
 REVIEW_EFFORTS = ("low", "medium", "high")
