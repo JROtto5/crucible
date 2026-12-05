@@ -13305,7 +13305,7 @@ class TestHaikuVerifyReplay(unittest.TestCase):
         m = self._m()
         a, b = {"severity": "low", "title": "Same"}, {"severity": "low", "title": "Same"}
         self.assertTrue(m.ambiguous("[low] Same: x", [a, b]))
-        self.assertFalse(m.ambiguous("[low] Same: x", [a, {"severity": "low", "title": "Same longer"}]))
+        self.assertFalse(m.ambiguous("[low] Same longer: x", [a, {"severity": "low", "title": "Same longer"}]))  # longest wins
         self.assertFalse(m.ambiguous("[low] Same: x", [a, {"severity": "medium", "title": "Same"}]))
 
 if __name__ == "__main__":
