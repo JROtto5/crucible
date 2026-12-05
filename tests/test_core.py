@@ -13435,7 +13435,7 @@ class TestPassReads(unittest.TestCase):
                     "git diff --ext-diff HEAD", "git diff --textconv HEAD", "git -c core.pager=id show HEAD",
                     "find . -fprintf x %p", "find . -fls x", "cat a.rs & touch pwn", "cat a.rs &node x.js",
                     "uniq src/a.rs pwn", "cat a.rs | uniq - pwn", "sort -fo pwn f", "sort --out=pwn f",
-                    "sort --comp=prog f", "sort f"):
+                    "sort --comp=prog f", "sort f", "sort", "uniq -c"):
             self.assertFalse(ok(bad), bad)
 
     def test_classify(self):
@@ -13450,10 +13450,15 @@ class TestPassReads(unittest.TestCase):
         self.assertEqual(c("git show abc1234:src/b.rs"), "other")
         for quiet in ("git diff --name-only abc1234 HEAD", "git show -s abc1234", "git show --no-patch HEAD",
                       "git diff --numstat abc1234 HEAD", "git diff --stat=120 abc1234 HEAD", "git diff --raw abc1234 HEAD",
-                      "git diff --stat-width=80 abc1234 HEAD"):
+                      "git diff --stat-width=80 abc1234 HEAD", "git diff --dirstat=files abc1234 HEAD",
+                      "git diff --shortstat abc1234 HEAD", "git diff --name-status abc1234 HEAD",
+                      "git diff --summary abc1234 HEAD", "git diff --compact-summary abc1234 HEAD",
+                      "git diff --check abc1234 HEAD", "git diff --quiet abc1234 HEAD", "git diff --exit-code abc1234 HEAD"):
             self.assertEqual(c(quiet), "other", quiet)
         self.assertEqual(c("git diff --stat --patch abc1234 HEAD"), "rediff")
         self.assertEqual(c("git log -p --stat abc1234..HEAD"), "rediff")
+        self.assertEqual(c("git diff --stat -p abc1234 HEAD"), "rediff")
+        self.assertEqual(c("git diff --name-only --patch abc1234 HEAD"), "rediff")
         self.assertEqual(c("cat -n src/a.rs"), "changed")
         self.assertEqual(c("sed -n 1,9p src/b.rs"), "other")
         self.assertEqual(c("grep -rn foo src"), "search")
