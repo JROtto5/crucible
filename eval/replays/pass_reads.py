@@ -25,7 +25,7 @@ import glob, io, json, os, re, shlex, subprocess, sys, tarfile, tempfile
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 CHARS_PER_TOKEN = 3.5
 BASH_CAP, READ_LINES, READ_LINE_CHARS = 30000, 2000, 2000
-SAFE = {"cat", "sed", "grep", "head", "tail", "wc", "ls", "nl", "find", "git", "cd", "true"}
+SAFE = {"cat", "sed", "grep", "head", "tail", "wc", "ls", "nl", "find", "git", "cd", "true", "echo", "sort", "uniq"}
 GIT_SAFE = {"diff", "show", "log", "grep", "ls-files", "blame", "ls-tree", "cat-file", "rev-parse"}
 GIT_BAD = ("--output", "-O", "--open-files-in-pager", "--ext-diff", "--textconv", "-c", "--exec", "--config-env",
            "--git-dir", "--work-tree", "--upload-pack")
@@ -33,6 +33,8 @@ FIND_OK = {"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindept
            "-a", "-and", "-print", "-size", "-newer", "-prune", "-regex", "-iregex", "-empty"}
 SED_SCRIPT_RX = re.compile(r"^\d+(,\d+)?p(;\s*\d+(,\d+)?p)*;?$")
 SEARCH = {"grep", "find", "ls"}
+NO_PATCH = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--summary", "-s", "--no-patch",
+            "--dirstat", "--quiet", "--exit-code"}   # git diff/show flags that print no patch text unless -p asks
 REV_RX = re.compile(r"^(?:[0-9a-f]{7,40}|HEAD)(?:[.^~][\w.^~]*)?$")
 
 
@@ -68,7 +70,7 @@ def safe_segment(seg):
     if "$(" in seg or "`" in seg or "<(" in seg:
         return False, []
     s = seg.replace("2>/dev/null", "").replace("2>&1", "")
-    if ">" in s or "<" in s:
+    if ">" in s or "<" in s or "&" in s:               # a lone & backgrounds one command and runs the next
         return False, []
     try:
         pipes = [shlex.split(p) for p in _split_pipes(s)]
@@ -78,6 +80,8 @@ def safe_segment(seg):
         if not w or w[0] not in SAFE:
             return False, []
         if any((a.startswith("/") and a != "/dev/null") or a == ".." or a.startswith("../") or "/../" in a for a in w[1:]):
+            return False, []
+        if w[0] == "sort" and any(a.startswith(("-o", "--output", "--compress-program")) for a in w[1:]):
             return False, []
         if w[0] == "sed" and not _sed_print_only(w[1:]):
             return False, []
@@ -122,8 +126,10 @@ def classify(pipes, changed, inline):
     w = pipes[0]
     if w[0] == "git":
         sub = next((a for a in w[1:] if not a.startswith("-") and a not in (".",)), "")
-        patch = "--stat" not in w and (sub == "diff" or (sub == "show" and not any(":" in a for a in w))
-                                       or (sub == "log" and ("-p" in w or "--patch" in w)))
+        asked = "-p" in w or "--patch" in w or "-u" in w
+        quiet = any(a in NO_PATCH for a in w)
+        patch = (sub == "log" and asked) or (sub in ("diff", "show") and (asked or not quiet)
+                                              and not (sub == "show" and any(":" in a for a in w)))
         if patch:                                      # a diff, a commit's patch, or a log with patches
             return "rediff" if inline else "diff"
         if sub in ("grep", "ls-files", "ls-tree", "log"):

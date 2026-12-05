@@ -13425,13 +13425,14 @@ class TestPassReads(unittest.TestCase):
         self.assertTrue(ok("git -C . ls-files PR_DRAFT.md"))
         self.assertTrue(ok("sed -n 98,142p README.md"))
         self.assertTrue(ok("find src -name '*.ts' -type f"))
+        self.assertTrue(ok("grep -rn foo src 2>&1 | sort | uniq -c"))
         for bad in ("git diff -- a.rs", "git checkout x", "sed -i s/a/b/ f", "find . -delete", "find / -name x",
                     "cat ../x", "cat x > y", "echo $(id)", "node a.js", "curl -s http://x", "cat /etc/passwd",
                     # self-review review195: forms that write or run despite a read-only command name
                     "sed -n '1e id' f", "sed 'w out' f", "sed -n 1p -i f", "sort -o x f", "git diff HEAD --output=x",
                     "git log HEAD --output=x", "git grep -Oid x", "git grep --open-files-in-pager=id x",
                     "git diff --ext-diff HEAD", "git diff --textconv HEAD", "git -c core.pager=id show HEAD",
-                    "find . -fprintf x %p", "find . -fls x"):
+                    "find . -fprintf x %p", "find . -fls x", "cat a.rs & touch pwn", "cat a.rs &node x.js"):
             self.assertFalse(ok(bad), bad)
 
     def test_classify(self):
@@ -13444,6 +13445,11 @@ class TestPassReads(unittest.TestCase):
         self.assertEqual(c("git log -p abc1234..HEAD"), "rediff")
         self.assertEqual(c("git show --stat HEAD"), "other")
         self.assertEqual(c("git show abc1234:src/b.rs"), "other")
+        for quiet in ("git diff --name-only abc1234 HEAD", "git show -s abc1234", "git show --no-patch HEAD",
+                      "git diff --numstat abc1234 HEAD"):
+            self.assertEqual(c(quiet), "other", quiet)
+        self.assertEqual(c("git diff --stat --patch abc1234 HEAD"), "rediff")
+        self.assertEqual(c("git log -p --stat abc1234..HEAD"), "rediff")
         self.assertEqual(c("cat -n src/a.rs"), "changed")
         self.assertEqual(c("sed -n 1,9p src/b.rs"), "other")
         self.assertEqual(c("grep -rn foo src"), "search")
@@ -13467,7 +13473,8 @@ class TestPassReads(unittest.TestCase):
             self.assertEqual(mc({"tool": "Bash", "arg": "cd src && cat a.rs"}), [("changed", len("one\ntwo\nthree\n"))])
             for hostile in ({"tool": "Glob", "arg": "*.rs; touch pwn1"}, {"tool": "Glob", "arg": "$(touch pwn2)"},
                             {"tool": "Bash", "arg": "sed -n '1e touch pwn3' src/a.rs"},
-                            {"tool": "Bash", "arg": "cat src/a.rs; sort -o pwn4 src/a.rs"}):
+                            {"tool": "Bash", "arg": "cat src/a.rs; sort -o pwn4 src/a.rs"},
+                            {"tool": "Bash", "arg": "cat src/a.rs & touch pwn5"}):
                 mc(hostile)
             self.assertEqual(sorted(os.listdir(root)), ["src"])
             self.assertEqual(os.listdir(os.path.join(root, "src")), ["a.rs"])
