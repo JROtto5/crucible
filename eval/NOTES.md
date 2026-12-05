@@ -4384,3 +4384,20 @@ Printed: `--ref r8base` gives L 0 of 7, the same P/C/R. All-severity micro P 81.
   **cp-hk-s1's C**, the 9 rc 0 PRs already cost $11.34 of the $15.60 that 13 × $1.20 allows, so 192, 2, 5 and 19 must average
   **≤ $1.07** (cp-s1 spent $1.68 on them, so ≈ $1.31 after a $0.37 cut). **Reachable but unlikely.** cp-med-s1 has no stored part, so all its bars
   are reachable.
+
+### 2026-12-05 · `CRUCIBLE_RELEASE_NOTE=1` (verifier pointer to the release path), built off by default; no arm registered ($0)
+**Why.** cr-w47's one high-view false positive (above) is a claim about what a publish ships ("dist/ stale, a publish would ship the old
+code"), refuted by `.github/workflows/publish.yml`, a file the claim doesn't cite and nothing tells a verifier to open. BLAZE's 22:00Z
+read says its verifier is in the same position. **What it does:** a claim whose title, falsification test or problem names both a release
+word (publish, PyPI, twine, a release workflow or tag) and a built thing that could go out stale (`dist/`, a bundle, artifacts, a wheel or
+sdist, "ships") gets one line in its verifier prompt, single or batched. The line names the repo's publishing workflows (`.github/workflows`,
+`.gitlab`, `.circleci`, `.gitlab-ci.yml`) and `package.json` when it has a publish hook script (≤ 6 paths), and asks whether that path already
+prevents the consequence. No new verdict rule.
+**Reach, $0, local store** (`~/.crucible/**/review.json`, 1,018 reviews, 2,286 findings with a falsification test): the release word alone fired on
+24, none about a release (docs "published", a tox "wheel", an "npm package" name). Both cues together fire on **0**. It only changes the
+prompts of the rare claim it is built for. With the knob off, or on a claim that doesn't fire, the prompt and cache key are byte-identical.
+**Why off by default and no arm now:** cp-hk-s1 (resume) and cp-med-s1 are open, and cp-med-s1's image is built from main. A default-on
+verifier change would be a second knob in that arm. None of crucible's stored ReviewBench runs is known to hold a high-view false positive of this
+shape (P was 100% on the 13 in fb-s1 and cp-s1), so an arm on the 13 can't show anything. The pointer has one possible test: a crucible
+run on flatten-js #244 that raises the claim, which none has. Turn it on by default only together with another verifier change that
+gets its own arm, or after a real review shows the shape.

@@ -13510,5 +13510,87 @@ class TestPassReads(unittest.TestCase):
         self.assertEqual(m.read_chars("a\nb\nc", "2+1"), len("2\tb") + 1)
 
 
+class TestReleaseNote(unittest.TestCase):
+    """CRUCIBLE_RELEASE_NOTE=1 points a claim about what a release ships at the repo's release path (cr-w47's FP shape)."""
+    CLAIM = {"severity": "high", "file": "package.json", "line": 3, "title": "Version bump leaves dist/ stale",
+             "wrong_if": "a publish from this commit ships the new code", "problem": "p"}
+
+    def repo(self, workflows=None, scripts=None):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for name, text in (workflows or {}).items():
+            os.makedirs(os.path.join(d, ".github/workflows"), exist_ok=True)
+            with open(os.path.join(d, ".github/workflows", name), "w") as fh:
+                fh.write(text)
+        if scripts is not None:
+            with open(os.path.join(d, "package.json"), "w") as fh:
+                json.dump({"name": "x", "scripts": scripts}, fh)
+        return d
+
+    def test_off_by_default(self):
+        d = self.repo({"publish.yml": "run: npm publish"})
+        with _mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CRUCIBLE_RELEASE_NOTE", None)
+            self.assertEqual(V.release_note(self.CLAIM, d), "")
+
+    def test_fires_on_cue_with_release_files(self):
+        d = self.repo({"ci.yml": "run: npm test", "publish.yml": "on: push\n  run: npm run build && npm publish",
+                       "notes.md": "publish"}, scripts={"prepublishOnly": "npm run build", "test": "x"})
+        with _mock.patch.dict(os.environ, {"CRUCIBLE_RELEASE_NOTE": "1"}):
+            note = V.release_note(self.CLAIM, d)
+            self.assertIn(".github/workflows/publish.yml, package.json", note)
+            self.assertNotIn("ci.yml", note)                       # a workflow that doesn't publish isn't named
+            self.assertNotIn("notes.md", note)                     # nor a non-YAML file
+            # no cue in the claim, or no release file in the repo: nothing
+            plain = dict(self.CLAIM, title="Off-by-one in loop", wrong_if="the loop visits every item", problem="")
+            self.assertEqual(V.release_note(plain, d), "")
+            self.assertEqual(V.release_note(self.CLAIM, self.repo({"ci.yml": "run: npm test"}, scripts={"test": "x"})), "")
+            # a package.json with no publish hook, or one that isn't JSON, adds nothing and doesn't raise
+            bad = self.repo()
+            with open(os.path.join(bad, "package.json"), "w") as fh:
+                fh.write("{not json")
+            self.assertEqual(V.release_files(bad), [])
+
+    def test_cue(self):
+        cue = lambda x: bool(V.RELEASE_CUE.search(x) and V.RELEASE_ARTIFACT_CUE.search(x))
+        hit = ("npm publish ships the old bundle", "a publish leaves the stale dist output", "the wheel built for PyPI",
+               "the release workflow uploads stale artifacts", "lib/dist/index.js is not rebuilt before publishing")
+        miss = ("the user is redirected to a distant host", "release the lock", "the docs published for this API are stale",
+                "TOML tab: pyproject needs the wheel env", "the bundle size grows", "published events are dropped")
+        for x in hit:
+            self.assertTrue(cue(x), x)
+        for x in miss:
+            self.assertFalse(cue(x), x)
+
+    def test_prompts(self):
+        d = self.repo({"release.yml": "- run: npx goreleaser"})
+        with _mock.patch.dict(os.environ, {"CRUCIBLE_RELEASE_NOTE": "1"}):
+            note = V.release_note(self.CLAIM, d)
+            self.assertTrue(note)
+            plain = V.verify_prompt(self.CLAIM, "code")
+            self.assertEqual(V.verify_prompt(self.CLAIM, "code", release=""), plain)   # "" is byte-identical
+            with_note = V.verify_prompt(self.CLAIM, "code", release=note)
+            self.assertEqual(with_note.replace(note, ""), plain)
+            both = V.verify_prompt(dict(self.CLAIM, also_at=["b.json:1"]), "code", release=note)
+            self.assertIn("only the sites where it holds. " + note, both)
+            self.assertIn(note, V.batch_verify_prompt([(self.CLAIM, "code")], repo=d))
+            self.assertNotIn(note, V.batch_verify_prompt([(self.CLAIM, "code")]))
+            self.assertEqual(V.batch_verify_prompt([(dict(self.CLAIM, title="t", wrong_if="w"), "code")], repo=d),
+                             V.batch_verify_prompt([(dict(self.CLAIM, title="t", wrong_if="w"), "code")]))
+
+    def test_tiered_passes_repo(self):
+        d = self.repo({"publish.yml": "npm publish"})
+        seen = []
+
+        def fake(prompt, model, schema, *a, **kw):
+            seen.append(prompt)
+            return {"keep": False, "severity": "high", "method": "read", "actions": "", "evidence": "e",
+                    "confidence": "high"}, 0.0
+        with _mock.patch.object(V, "claude", fake), \
+                _mock.patch.dict(os.environ, {"CRUCIBLE_CACHE_VERIFY": "0", "CRUCIBLE_RELEASE_NOTE": "1"}):
+            V.verify_tiered(self.CLAIM, "code", d, U.Budget(None), ["m"])
+        self.assertIn(".github/workflows/publish.yml", seen[0])
+
+
 if __name__ == "__main__":
     unittest.main()
