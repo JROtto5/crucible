@@ -34,9 +34,10 @@ FIND_OK = {"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindept
            "-a", "-and", "-print", "-size", "-newer", "-prune", "-regex", "-iregex", "-empty"}
 SED_SCRIPT_RX = re.compile(r"^\d+(,\d+)?p(;\s*\d+(,\d+)?p)*;?$")
 SEARCH = {"grep", "find", "ls"}
-# git diff/show flags that print no patch text unless -p asks (matched on the name before `=`; --stat* by prefix too)
+# git diff/show flags that print no patch text unless -p asks (matched on the name before `=`; --stat* and
+# --dirstat* by prefix too, for --stat-width and --dirstat-by-file)
 NO_PATCH = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--summary", "-s", "--no-patch",
-            "--dirstat", "--quiet", "--exit-code", "--raw", "--compact-summary", "--check"}
+            "--dirstat", "--quiet", "--exit-code", "--raw", "--compact-summary", "--check", "--cumulative"}
 # sort and uniq as pipe filters, with only these flags: sort -o/--output/--compress-program/-T and uniq's second file
 # argument write or run, and a bare one would read the replay's own stdin.
 PIPE_FLAG_RX = {"sort": re.compile(r"-[nrufbhVdgiM]+|-k\d[\d.,a-zA-Z]*|-t."), "uniq": re.compile(r"-[cdiu]+")}
@@ -132,7 +133,7 @@ def classify(pipes, changed, inline):
     if w[0] == "git":
         sub = next((a for a in w[1:] if not a.startswith("-") and a not in (".",)), "")
         asked = "-p" in w or "--patch" in w or "-u" in w
-        quiet = any(a.split("=")[0] in NO_PATCH or a.startswith("--stat") for a in w)
+        quiet = any(a.split("=")[0] in NO_PATCH or a.startswith(("--stat", "--dirstat")) for a in w)
         patch = (sub == "log" and asked) or (sub in ("diff", "show") and (asked or not quiet)
                                               and not (sub == "show" and any(":" in a for a in w)))
         if patch:                                      # a diff, a commit's patch, or a log with patches
