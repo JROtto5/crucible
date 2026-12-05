@@ -4226,5 +4226,7 @@ dropped against cp-s1's, and a hand read of every important finding dropped (tru
 on the 47 (cp-hk-w47) before any default change. C fails alone → the pass is the cost; the next arm is the pass's effort (`high` → `medium`),
 one knob. G or L fails → name the flaw lost and the verdict that dropped it; Haiku can't be the only verifier, so try Haiku-first with
 escalation only on drops. P fails → read the false positives by hand.
+Self-review of the replay and this entry: review188 (1 medium, 2 low: the last-tier rule, fixed above) → review189 (2 low) → review190
+(1 low) → review191 GREEN; suite 744 OK.
 Note: the cp-s1 pass draws again in cp-hk-s1 (no review cache across runs), so a G/L change can be pass noise as well as the verifier. The
 dropped-finding count against cp-s1's separates the two.
