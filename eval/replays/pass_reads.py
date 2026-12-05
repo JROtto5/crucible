@@ -10,8 +10,9 @@ results) before either runs:
     body, commit log). No project rules, memory or facts (not stored), so it is a floor.
   - tool results: each traced call of the review pass re-run against `git archive HEAD` (GIT_DIR = the run's checkout):
     Read by path and lines (Claude Code's numbered format, 2000 lines by default), Grep/Glob as file lists, Bash only when
-    every command is on a read-only list (cat, sed -n, grep, head, tail, wc, ls, nl, find without -exec/-delete, git
-    diff/show/log/grep/ls-files/blame with a revision, cd into the tree), capped at 30,000 chars as the Bash tool caps it.
+    every command is on a positive list (cat, grep, head, tail, wc, ls, nl; sed only as `-n` with line-number print
+    scripts; find only with FIND_OK's tests; git diff/show/log/grep/ls-files/blame, with a revision for diff/log and
+    none of GIT_BAD's output or driver flags; cd into the tree). Glob patterns are expanded by Python's glob, never a shell, capped at 30,000 chars as the Bash tool caps it.
     Anything else (Write, WebFetch, node, curl, a path outside the tree, redirection, $(...)) is counted as unmeasured.
     The trace keeps 200 chars of each command (util.TRACE_ARG_CHARS), so a cut command is re-run as cut: a floor too.
   - output: tokens_by_kind.review.output (measured).
@@ -19,13 +20,18 @@ Each measured result is put in a class: `rediff` (a git diff of files whose diff
 `changed` (reading a file the change touches), `other` (reading any other file), `search` (Grep, Glob, grep -r, find,
 ls), and the residual is cache_creation - prompt - results - output, in tokens at CHARS_PER_TOKEN (an estimate; Claude
 Code's own system prompt and tool list sit in it). Read it as a split, not as a bill. TRAIN only: refuses sealed keys."""
-import json, os, re, shlex, subprocess, sys, tarfile, tempfile, io
+import glob, io, json, os, re, shlex, subprocess, sys, tarfile, tempfile
 
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 CHARS_PER_TOKEN = 3.5
 BASH_CAP, READ_LINES, READ_LINE_CHARS = 30000, 2000, 2000
-SAFE = {"cat", "sed", "grep", "head", "tail", "wc", "ls", "nl", "find", "git", "cd", "echo", "sort", "uniq", "true"}
+SAFE = {"cat", "sed", "grep", "head", "tail", "wc", "ls", "nl", "find", "git", "cd", "true"}
 GIT_SAFE = {"diff", "show", "log", "grep", "ls-files", "blame", "ls-tree", "cat-file", "rev-parse"}
+GIT_BAD = ("--output", "-O", "--open-files-in-pager", "--ext-diff", "--textconv", "-c", "--exec", "--config-env",
+           "--git-dir", "--work-tree", "--upload-pack")
+FIND_OK = {"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindepth", "-not", "!", "(", ")", "-o", "-or",
+           "-a", "-and", "-print", "-size", "-newer", "-prune", "-regex", "-iregex", "-empty"}
+SED_SCRIPT_RX = re.compile(r"^\d+(,\d+)?p(;\s*\d+(,\d+)?p)*;?$")
 SEARCH = {"grep", "find", "ls"}
 REV_RX = re.compile(r"^(?:[0-9a-f]{7,40}|HEAD)(?:[.^~][\w.^~]*)?$")
 
@@ -73,18 +79,25 @@ def safe_segment(seg):
             return False, []
         if any((a.startswith("/") and a != "/dev/null") or a == ".." or a.startswith("../") or "/../" in a for a in w[1:]):
             return False, []
-        if w[0] == "sed" and any(a == "-i" or a.startswith("-i") or a.startswith("--in-place") for a in w[1:]):
+        if w[0] == "sed" and not _sed_print_only(w[1:]):
             return False, []
-        if w[0] == "find" and any(a in ("-exec", "-execdir", "-delete", "-ok", "-fprint") for a in w):
+        if w[0] == "find" and any(a.startswith("-") and a not in FIND_OK for a in w[1:]):
             return False, []
         if w[0] == "git":
             args = [a for a in w[1:] if a not in ("-C", ".")]
             sub = next((a for a in args if not a.startswith("-")), "")
-            if sub not in GIT_SAFE:
+            if sub not in GIT_SAFE or any(a.startswith(GIT_BAD) for a in w[1:]):
                 return False, []
             if sub in ("diff", "log") and not any(REV_RX.match(a.split("..")[0] or "x") for a in args[args.index(sub) + 1:]):
                 return False, []                       # a worktree-vs-index diff would read the run's index, not the PR
     return True, pipes
+
+
+def _sed_print_only(args):
+    """sed's arguments are exactly `-n`, one line-number print script (`12,40p`, `1,5p;9p`) and plain file names: GNU
+    sed's e and w commands run and write, so anything else is refused."""
+    return (len(args) >= 2 and args[0] == "-n" and SED_SCRIPT_RX.match(args[1]) is not None
+            and all(re.fullmatch(r"[\w./@+-]+", f) and not f.startswith("-") for f in args[2:]))
 
 
 def _split_pipes(s):
@@ -109,7 +122,9 @@ def classify(pipes, changed, inline):
     w = pipes[0]
     if w[0] == "git":
         sub = next((a for a in w[1:] if not a.startswith("-") and a not in (".",)), "")
-        if sub == "diff" and "--stat" not in w:
+        patch = "--stat" not in w and (sub == "diff" or (sub == "show" and not any(":" in a for a in w))
+                                       or (sub == "log" and ("-p" in w or "--patch" in w)))
+        if patch:                                      # a diff, a commit's patch, or a log with patches
             return "rediff" if inline else "diff"
         if sub in ("grep", "ls-files", "ls-tree", "log"):
             return "search"
@@ -161,12 +176,13 @@ def measure_call(c, root, env, changed, inline):
         path = c.get("path") or "."
         if path.startswith(".../"):
             return [("unmeasured", None)]
-        if t == "Grep":
-            cmd = ["grep", "-rlE", "--", arg, path]
-        else:
-            cmd = ["bash", "-c", "shopt -s globstar nullglob; printf '%s\\n' " + arg.replace(" ", "\\ ")]
+        if ".." in arg.split("/") or arg.startswith("/") or ".." in path.split("/") or path.startswith("/"):
+            return [("unmeasured", None)]
+        if t == "Glob":                                # expanded in Python: the pattern never reaches a shell
+            hits = glob.glob(arg, root_dir=os.path.join(root, path), recursive=True)
+            return [("search", sum(len(h) + 1 for h in hits))]
         try:
-            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=20)
+            p = subprocess.run(["grep", "-rlE", "--", arg, path], cwd=root, env=env, capture_output=True, timeout=20)
         except subprocess.TimeoutExpired:
             return [("search", None)]
         return [("search", len(p.stdout))]
@@ -200,6 +216,8 @@ def prompt_chars(repo, rev, pr):
     base, sha = rev
     files = diff_mod.parse(git(repo, "diff", "--unified=5", "--no-color", f"{base}..{sha}"))
     chunks, _ = single_chunk(files, base, sha)
+    if not chunks:                                     # nothing but binary files: no diff text went in
+        chunks = [{"text": ""}]
     draft = f"# {pr.get('title') or ''}\n\n{pr.get('body') or ''}"
     clog = git(repo, "log", "--format=%h %s", f"{base}..{sha}")
     p = single_pass_prompt(pr.get("repo", "x"), sha, base, chunks[0], "", "", "", clog, [f["path"] for f in files], draft, True)
@@ -233,7 +251,8 @@ def main():
             data = subprocess.run(["git", "-C", repo, "archive", rev["sha"]], capture_output=True, check=True).stdout
             tarfile.open(fileobj=io.BytesIO(data)).extractall(root, filter="data")
             env = {"PATH": "/usr/bin:/bin", "HOME": root, "GIT_DIR": os.path.join(repo, ".git"), "GIT_WORK_TREE": root,
-                   "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat"}
+                   "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_PAGER": "cat",
+                   "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
             for c in calls:
                 row["cut_args"] += len(c.get("arg", "")) >= 200
                 for cls, n in measure_call(c, root, env, changed, inline):

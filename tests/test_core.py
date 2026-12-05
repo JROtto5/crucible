@@ -13423,8 +13423,15 @@ class TestPassReads(unittest.TestCase):
         self.assertTrue(ok("grep -rn foo src 2>/dev/null | head -20"))
         self.assertTrue(ok("git diff d541a92be2f2 fbdecd6bd0b3 -- Cargo.toml"))
         self.assertTrue(ok("git -C . ls-files PR_DRAFT.md"))
+        self.assertTrue(ok("sed -n 98,142p README.md"))
+        self.assertTrue(ok("find src -name '*.ts' -type f"))
         for bad in ("git diff -- a.rs", "git checkout x", "sed -i s/a/b/ f", "find . -delete", "find / -name x",
-                    "cat ../x", "cat x > y", "echo $(id)", "node a.js", "curl -s http://x", "cat /etc/passwd"):
+                    "cat ../x", "cat x > y", "echo $(id)", "node a.js", "curl -s http://x", "cat /etc/passwd",
+                    # self-review review195: forms that write or run despite a read-only command name
+                    "sed -n '1e id' f", "sed 'w out' f", "sed -n 1p -i f", "sort -o x f", "git diff HEAD --output=x",
+                    "git log HEAD --output=x", "git grep -Oid x", "git grep --open-files-in-pager=id x",
+                    "git diff --ext-diff HEAD", "git diff --textconv HEAD", "git -c core.pager=id show HEAD",
+                    "find . -fprintf x %p", "find . -fls x"):
             self.assertFalse(ok(bad), bad)
 
     def test_classify(self):
@@ -13433,11 +13440,37 @@ class TestPassReads(unittest.TestCase):
         self.assertEqual(c("git diff abc1234 def5678 -- src/a.rs"), "rediff")
         self.assertEqual(c("git diff abc1234 def5678 -- src/a.rs", False), "diff")
         self.assertEqual(c("git diff --stat abc1234 def5678"), "other")
+        self.assertEqual(c("git show abc1234"), "rediff")
+        self.assertEqual(c("git log -p abc1234..HEAD"), "rediff")
+        self.assertEqual(c("git show --stat HEAD"), "other")
+        self.assertEqual(c("git show abc1234:src/b.rs"), "other")
         self.assertEqual(c("cat -n src/a.rs"), "changed")
         self.assertEqual(c("sed -n 1,9p src/b.rs"), "other")
         self.assertEqual(c("grep -rn foo src"), "search")
         self.assertEqual(c("grep -n foo src/a.rs"), "changed")
         self.assertEqual(c("ls src"), "search")
+
+    def test_measure_call_never_runs_hostile_input(self):
+        """measure_call on a real temp tree: a Read window and a Glob are sized, `cd x && cat y` follows the cd, and a
+        hostile Glob or Bash string is counted as unmeasured or expanded in Python, never run (review195)."""
+        import tempfile
+        m = self._m()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "src"))
+            with open(os.path.join(root, "src", "a.rs"), "w") as fh:
+                fh.write("one\ntwo\nthree\n")
+            env = {"PATH": "/usr/bin:/bin", "HOME": root}
+            mc = lambda c: m.measure_call(c, root, env, {"src/a.rs"}, True)
+            self.assertEqual(mc({"tool": "Read", "arg": "src/a.rs", "lines": "2+1"}), [("changed", len("2\ttwo") + 1)])
+            self.assertEqual(mc({"tool": "Read", "arg": "../etc/passwd"}), [("unmeasured", None)])
+            self.assertEqual(mc({"tool": "Glob", "arg": "**/*.rs"}), [("search", len("src/a.rs") + 1)])
+            self.assertEqual(mc({"tool": "Bash", "arg": "cd src && cat a.rs"}), [("changed", len("one\ntwo\nthree\n"))])
+            for hostile in ({"tool": "Glob", "arg": "*.rs; touch pwn1"}, {"tool": "Glob", "arg": "$(touch pwn2)"},
+                            {"tool": "Bash", "arg": "sed -n '1e touch pwn3' src/a.rs"},
+                            {"tool": "Bash", "arg": "cat src/a.rs; sort -o pwn4 src/a.rs"}):
+                mc(hostile)
+            self.assertEqual(sorted(os.listdir(root)), ["src"])
+            self.assertEqual(os.listdir(os.path.join(root, "src")), ["a.rs"])
 
     def test_read_chars(self):
         m = self._m()
