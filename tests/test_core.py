@@ -11218,6 +11218,15 @@ class TestSinglePass(unittest.TestCase):
         self.assertEqual(r["coverage"]["indexed"], ["a.py", "b.py", "c.py"])
         self.assertTrue(r["coverage"]["chunks"][0]["indexed"])
         self.assertIn("3 file(s) shown as an index", V.report(r, {}))
+        # a cache hit (a --force re-run of the same commit) keeps it: the pass's chunk is the same index
+        from unittest import mock
+        real = V.cache_hit
+        with mock.patch.object(V, "cache_hit", lambda key, budget, kind="other":
+                               {"summary": "s", "findings": []} if kind == "review" else real(key, budget, kind)):
+            r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0, repo_files=self.BIG)
+        self.assertFalse([c for c in calls if c["kind"] == "review"])
+        self.assertTrue(r["coverage"]["chunks"][0]["cached"])
+        self.assertEqual(r["coverage"]["indexed"], ["a.py", "b.py", "c.py"])
         r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0)          # a small diff is inlined
         self.assertIn("y29 = 29", [c for c in calls if c["kind"] == "review"][0]["prompt"])
         self.assertNotIn("indexed", r["coverage"])
