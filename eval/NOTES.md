@@ -4302,3 +4302,29 @@ Read on blaze-3 from `git archive HEAD` 7bb1def, stored files only.
 - **For the main session to decide:** (a) re-judge cr-w47 (one Sonnet judging of 47 PRs) so that L and P are read as registered, and
   (b) whether fb-w47 (≈ $120-235) still earns its spend, given that R failed on the 13 only. If (a) gives L ≤ 1 and P ≥ 90%, the
   weekend's cheap arms (cp-hk-s1, cp-med-s1, registered above, not yet run) are the better use of the account than fb-w47.
+
+### 2026-12-05 · where the single pass's tokens go: thinking, not reading (`pass_reads.py cp-s1`, $0, no bar)
+**Question**, from the effort entry's own falsifier: "if your pass's cost is mostly the tool results it reads (cache writes), effort won't
+move it". Within one agentic call each turn resends what came before, so the pass's cache writes are about its prompt + every tool
+result + its own earlier output. `eval/replays/pass_reads.py <run>` splits them for each stored pass: the prompt rebuilt by
+`single_pass_prompt()` from the run's checkout and pr.json (no rules, memory or facts: a floor), and every traced call of the pass re-run
+read-only against `git archive HEAD` (Read by path and window, Grep/Glob as file lists, Bash only for an allow-list of read commands,
+capped at 30k chars like the Bash tool; anything else unmeasured). Each result gets a class. Run on blaze-3 against `.try-agent-cp-s1`, 13/13 PRs.
+| mean per pass (k tokens) | prompt | re-diff of the inlined diff | diff reads (indexed PRs) | changed files | other files | search | output | residual | cache writes |
+|---|---|---|---|---|---|---|---|---|---|
+| cp-s1 | 10.6 | **0.0** | 8.4 | 16.7 | 5.0 | 2.9 | 35.6 | 36.3 | 115 |
+- **No re-reading of the inlined diff:** the 6 PRs whose diff fit in 60k chars never re-ran `git diff`. The other 7 of 13 were over the cap and
+  indexed, so the pass read those diffs itself (8.4k a pass on average across the 13). 8.4 calls a pass couldn't be measured, and 11.9 had their command cut at 200 chars.
+- **Fit over the 13 passes** (least squares): cache writes ≈ **11k + 1.0 × (prompt + measured results) + 1.7 × output**, R² 0.93 (with
+  unmeasured calls added: 1.01 / 1.79, their coefficient ≈ 0). The reconstructed reads enter at 1.0, which checks the replay. The 11k is about
+  Claude Code's own prompt and tools, written once. Each output token (thinking included) brings ~1.7 tokens of writes. n = 13 and output and
+  input are correlated (0.94 / 0.89 with writes), so take 1.7 as "at least once", not as a constant.
+- **Priced by the 12-04 fit** ($10/Mtok output, $4/Mtok write, $0.10/Mtok read; reads split like writes, an approximation): of the pass's
+  $1.00/PR, **output-driven ≈ $0.69** (output $0.36 + its writes $0.24 + its reads ≈ $0.09), **reading-driven ≈ $0.22** (prompt + tool
+  results), and fixed ≈ $0.09. Whole reads of changed files, the largest read class, come to ≈ $0.09/PR.
+- **So:** effort is the right knob for the pass, and a reading lever (windowed reads, capping the loop, inlining more) can save at most
+  ≈ $0.2/PR. No reading arm will be registered before cp-med-s1 is read.
+- **Conditional forecast for cp-med-s1 (paper only, its bars unchanged):** pass ≈ $1.00 × (1 − 0.69 r), where r is the fraction by which medium cuts the
+  pass's output, if the reading stays the same. With parent cp-hk-s1 (pass must fall ≥ 28% to ≈ $0.72) it needs **r ≥ 0.41**. With parent cp-s1 (pass ≈ $0.56)
+  it needs **r ≥ 0.64**. No stored pass ran at medium, so r is unknown. If medium also shortens the loop, the bar gets easier. If cp-med-s1
+  fails C with r < 0.41, that's the effort lever falling short, not reading. Read it with `pass_reads.py cp-med-s1` next to this table.

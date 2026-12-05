@@ -13400,5 +13400,50 @@ class TestHaikuVerifyReplay(unittest.TestCase):
         self.assertFalse(m.ties_dropped("[low] Other: x", [kept, other], [other]))        # dropped, but no tie
 
 
+class TestPassReads(unittest.TestCase):
+    """eval/replays/pass_reads.py: a traced shell command is split into segments outside quotes, only read-only
+    segments are re-run, and each one's output is put in a class (rediff/changed/other/search)."""
+    def _m(self):
+        import importlib.util
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        spec = importlib.util.spec_from_file_location("rb_pr", os.path.join(d, "pass_reads.py"))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        return m
+
+    def test_split_segments(self):
+        m = self._m()
+        self.assertEqual(m.split_segments("cd a && cat -n x; grep -n \"a;b\" y | head"),
+                         ["cd a", "cat -n x", 'grep -n "a;b" y | head'])
+        self.assertEqual(m.split_segments("sed -n 1,2p f\nls"), ["sed -n 1,2p f", "ls"])
+
+    def test_safe_segment(self):
+        m = self._m()
+        ok = lambda s: m.safe_segment(s)[0]
+        self.assertTrue(ok("cat -n src/a.rs src/b.rs"))
+        self.assertTrue(ok("grep -rn foo src 2>/dev/null | head -20"))
+        self.assertTrue(ok("git diff d541a92be2f2 fbdecd6bd0b3 -- Cargo.toml"))
+        self.assertTrue(ok("git -C . ls-files PR_DRAFT.md"))
+        for bad in ("git diff -- a.rs", "git checkout x", "sed -i s/a/b/ f", "find . -delete", "find / -name x",
+                    "cat ../x", "cat x > y", "echo $(id)", "node a.js", "curl -s http://x", "cat /etc/passwd"):
+            self.assertFalse(ok(bad), bad)
+
+    def test_classify(self):
+        m = self._m()
+        c = lambda s, inline=True: m.classify(m.safe_segment(s)[1], {"src/a.rs"}, inline)
+        self.assertEqual(c("git diff abc1234 def5678 -- src/a.rs"), "rediff")
+        self.assertEqual(c("git diff abc1234 def5678 -- src/a.rs", False), "diff")
+        self.assertEqual(c("git diff --stat abc1234 def5678"), "other")
+        self.assertEqual(c("cat -n src/a.rs"), "changed")
+        self.assertEqual(c("sed -n 1,9p src/b.rs"), "other")
+        self.assertEqual(c("grep -rn foo src"), "search")
+        self.assertEqual(c("grep -n foo src/a.rs"), "changed")
+        self.assertEqual(c("ls src"), "search")
+
+    def test_read_chars(self):
+        m = self._m()
+        self.assertEqual(m.read_chars("ab\ncd"), len("1\tab") + 1 + len("2\tcd") + 1)
+        self.assertEqual(m.read_chars("a\nb\nc", "2+1"), len("2\tb") + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
