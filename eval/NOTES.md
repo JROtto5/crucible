@@ -4259,3 +4259,22 @@ Note: the pass draws fresh (no review cache across runs). A G/L change of 1 is w
 `vs_reach`, not alone.
 Self-review of the knob and this entry: review192 (2 low: the cited split was one PR's, now the 13's; seat effort untested, now tested) →
 review193 (2 low: comment wrap, test count) → review194 GREEN; suite 750 OK.
+
+### 2026-12-05 · defect-level vs judge credit on fb-s1's high items (BLAZE 12-05 ask §6, hand read, $0)
+BLAZE asked for recall under a defect-level match rule: a finding counts only if its words name the defect, not only its place. Read by hand:
+every credited high golden item (tp) of `runs/fb-s1` (13 TRAIN PRs, none sealed: checked against heldout50/final84 SEAL.json), the golden text
+against the crediting candidate's full message. The judge (Sonnet, `match_method` llm on all 16) credited **16 of 23**.
+- **15 name the defect** in their own words: the same mechanism and the same consequence.
+- **android [2] does not:** the candidate names the mechanism (with the trimmable typemap the descriptor is gone and no pre-trim rewrite runs),
+  but its claim is "the comment describes a guarantee that does not hold", at low. It never says designer types get trimmed. Fails the rule.
+- **entebus [0] is borderline:** the gold's symptom is the edit sidebar's save. The crediting candidate is the add-company form's, with the same root
+  defect (companySchema still requires the removed ownerName). It names the defect but not this site's symptom. A sibling candidate (credited to
+  [22]/[28]) does name the sidebar.
+| rule | high recall | Wilson 95% |
+|---|---|---|
+| judge credit (place + LLM match) | 16/23 = 69.6% | 49.1-84.4% |
+| defect-level, lenient (root defect named) | 15/23 = 65.2% | 44.9-81.2% |
+| defect-level, strict (this site's symptom too) | 14/23 = 60.9% | 40.8-77.8% |
+Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), far from BLAZE's 38.4 → 23.1. n = 23, so the
+intervals overlap fully. No bar or past read changes. Where a place-led credit sits in a bar (android [2] is one of fb-s1's credited flaws in
+vs_reach), note it in that read.
