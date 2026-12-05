@@ -4257,3 +4257,5 @@ pass's output down but the loop not shorter → cost is in the reading, and the 
 G or L fails → name the flaw lost. Medium can't hold reach, so the pass stays at high, and cost has to come from elsewhere.
 Note: the pass draws fresh (no review cache across runs). A G/L change of 1 is within the cp-s1 → fb-s1 swing (10 vs 9), so read it alongside
 `vs_reach`, not alone.
+Self-review of the knob and this entry: review192 (2 low: the cited split was one PR's, now the 13's; seat effort untested, now tested) →
+review193 (2 low: comment wrap, test count) → review194 GREEN; suite 750 OK.
