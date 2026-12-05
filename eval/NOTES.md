@@ -4319,7 +4319,7 @@ output/driver flags, Glob expanded in Python. Self-review review195 showed the f
   call of those 6 traces, measured or not, that names `diff`, `git show` or `log -p`: they are `git diff --stat`, `git show <base>:<path>`
   (a file's old version) and `git show --stat HEAD`. The other 7 of 13 were over the cap and indexed, so the pass read those diffs
   itself (8.4k a pass on average across the 13). 8.8 calls a pass couldn't be measured (the positive list above), and 11.9 had their
-  command cut at 200 chars. The table was regenerated after each self-review fix (review195-199). The measured columns
+  command cut at 200 chars. The table was regenerated after each self-review fix (review195-200). The measured columns
   didn't move by 0.1k, and only the unmeasured count did (8.4 → 10.7 → 8.8), so the fit below stands.
 - **Fit over the 13 passes** (least squares): cache writes ≈ **11k + 1.0 × (prompt + measured results) + 1.7 × output**, R² 0.93 (with
   unmeasured calls added: 1.01 / 1.79, their coefficient ≈ 0). The reconstructed reads enter at 1.0, which checks the replay. The 11k is about
