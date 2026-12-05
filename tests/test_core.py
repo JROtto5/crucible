@@ -10823,7 +10823,8 @@ class TestSecondSeat(unittest.TestCase):
 
         def fake(prompt, model, schema, cwd, budget=None, *a, **kw):
             kind = kw.get("kind")
-            calls.append({"kind": kind, "model": model, "schema": schema, "prompt": prompt, "tools": kw.get("tools", "default")})
+            calls.append({"kind": kind, "model": model, "schema": schema, "prompt": prompt, "tools": kw.get("tools", "default"),
+                          "effort": kw.get("effort", "high")})
             if budget and budget.exhausted():
                 raise U.Failed(U.BUDGET_EXHAUSTED)
             if on_call is not None:                    # a test's own answer for this call, or None for the default
@@ -11254,6 +11255,77 @@ class TestSinglePass(unittest.TestCase):
                       V.stale_inputs(old, dict(old["inputs"], first_pass="single")))
         self.assertIn("CRUCIBLE_FIRST_PASS=chunked now",
                       V.stale_inputs(dict(old, inputs=dict(old["inputs"], first_pass="single")), old["inputs"]))
+
+
+class TestReviewEffort(unittest.TestCase):
+    """CRUCIBLE_REVIEW_EFFORT: the first pass's reasoning effort (default high). cp-s1's single pass at effort high was
+    $1.00 of $1.64/PR (eval/NOTES 2026-12-05); only the first-pass review calls change."""
+    _f = staticmethod(TestSecondSeat._f)
+    _run = TestSecondSeat._run
+
+    def test_unset_or_high_changes_nothing(self):
+        r0, c0 = self._run(budget=5.0, nits=True, repo_files=TestSinglePass.BIG)
+        r1, c1 = self._run(env={"CRUCIBLE_REVIEW_EFFORT": "High "}, budget=5.0, nits=True, repo_files=TestSinglePass.BIG)
+        self.assertEqual([TestRecallFirst.same(c) for c in c0], [TestRecallFirst.same(c) for c in c1])
+        for r, calls in ((r0, c0), (r1, c1)):
+            self.assertEqual(r["status"], "done")
+            self.assertNotIn("review_effort", r)
+            self.assertNotIn("review_effort", r["inputs"])
+            self.assertTrue(all(c["effort"] == "high" for c in calls if c["kind"] == "review"))
+        # the default key is the one stored before the knob: sha256(model + NUL + prompt)
+        import hashlib
+        self.assertEqual(V.pass_key("m", "p"), hashlib.sha256(b"m\0p").hexdigest()[:32])
+        self.assertEqual(V.pass_key("m", "p", "high"), V.pass_key("m", "p"))
+        self.assertNotEqual(V.pass_key("m", "p", "medium"), V.pass_key("m", "p"))
+        self.assertNotEqual(V.pass_key("m", "p", "medium"), V.pass_key("m", "p", "low"))
+
+    def test_medium_reaches_only_the_review_calls(self):
+        for env in ({"CRUCIBLE_REVIEW_EFFORT": "medium"},
+                    {"CRUCIBLE_REVIEW_EFFORT": "medium", "CRUCIBLE_FIRST_PASS": "single"}):
+            r, calls = self._run(env=env, budget=5.0, nits=True, repo_files=TestSinglePass.BIG)
+            self.assertEqual(r["status"], "done")
+            self.assertEqual(r["review_effort"], "medium")
+            self.assertEqual(r["inputs"]["review_effort"], "medium")
+            rev = [c for c in calls if c["kind"] == "review"]
+            self.assertTrue(rev)
+            self.assertTrue(all(c["effort"] == "medium" for c in rev))
+            others = [c for c in calls if c["kind"] != "review"]
+            self.assertTrue(others)                                                # verification etc. still ran
+            self.assertFalse([c for c in others if c["effort"] == "medium" and c["kind"] in ("verify", "bug_sweep")])
+
+    def test_a_cached_high_pass_does_not_serve_a_medium_run(self):
+        from unittest import mock
+        real, seen = V.pass_key, []
+
+        def spy(model, key_prompt, effort="high"):
+            seen.append((effort, real(model, key_prompt, effort), real(model, key_prompt)))
+            return seen[-1][1]
+        for env, want in ((None, "high"), ({"CRUCIBLE_REVIEW_EFFORT": "medium"}, "medium"),
+                          ({"CRUCIBLE_REVIEW_EFFORT": "low", "CRUCIBLE_FIRST_PASS": "single"}, "low")):
+            seen.clear()
+            with mock.patch.object(V, "pass_key", spy):
+                r, _ = self._run(env=env, budget=5.0)
+            self.assertEqual(r["status"], "done")
+            self.assertTrue(seen)
+            for effort, key, default_key in seen:                  # every review pass's key carries the effort
+                self.assertEqual(effort, want)
+                self.assertEqual(key == default_key, want == "high")
+
+    def test_a_bad_value_stops_the_review(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"CRUCIBLE_REVIEW_EFFORT": "mediun"}):
+            with self.assertRaises(U.Failed) as e:
+                V.review_effort()
+        self.assertIn("low, medium, high", str(e.exception))
+        with self.assertRaises(U.Failed):
+            self._run(env={"CRUCIBLE_REVIEW_EFFORT": "max"}, budget=5.0)
+
+    def test_a_stored_review_is_not_reused_across_the_knob(self):
+        old = {"status": "done", "inputs": {"base": "b", "draft": None, "draft_sha": None}}
+        self.assertIsNone(V.stale_inputs(old, dict(old["inputs"])))
+        self.assertIn("CRUCIBLE_REVIEW_EFFORT=medium now", V.stale_inputs(old, dict(old["inputs"], review_effort="medium")))
+        self.assertIn("effort medium (CRUCIBLE_REVIEW_EFFORT=high now",
+                      V.stale_inputs(dict(old, inputs=dict(old["inputs"], review_effort="medium")), old["inputs"]))
 
 
 class TestRecallFirst(unittest.TestCase):

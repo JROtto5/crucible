@@ -242,6 +242,29 @@ def first_pass_mode():
     return "single" if os.environ.get("CRUCIBLE_FIRST_PASS", "").strip().lower() == "single" else "chunked"
 
 
+# CRUCIBLE_REVIEW_EFFORT: the first pass's reasoning effort (an arm, default high). cp-s1's single pass was $1.00 of
+# $1.64/PR, one call a PR at effort high with ~35 tool calls: output ~37% of it, cache writes ~40%, reads ~23% (eval/NOTES
+# 2026-12-05). Only the first-pass review calls change; seats, sweeps and verification keep their own effort. Unset or
+# "high", every prompt, cache key and stored input is byte-identical to before. A value outside REVIEW_EFFORTS stops
+# the review rather than run an arm at the default by mistake.
+REVIEW_EFFORTS = ("low", "medium", "high")
+
+
+def review_effort():
+    """CRUCIBLE_REVIEW_EFFORT: "low", "medium" or "high" (default) for the first pass's review calls."""
+    v = os.environ.get("CRUCIBLE_REVIEW_EFFORT", "").strip().lower() or "high"
+    if v not in REVIEW_EFFORTS:
+        raise Failed(f"CRUCIBLE_REVIEW_EFFORT={v!r}: use one of {', '.join(REVIEW_EFFORTS)}")
+    return v
+
+
+def pass_key(model, key_prompt, effort="high"):
+    """A review pass's cache key: the model and the prompt, and the effort only when it is not the default (so a
+    default run's keys match those stored before the knob, and a medium-effort answer never serves a high one)."""
+    tag = "" if effort == "high" else f"effort={effort}\0"
+    return hashlib.sha256((model + "\0" + tag + key_prompt).encode()).hexdigest()[:32]
+
+
 def single_chunk(files, base, sha, inline_max=SINGLE_INLINE_CHARS):
     """-> ([chunk], uncovered): one chunk naming every non-binary changed file. Its text is the whole diff when that fits
     in inline_max chars. Otherwise it is an index of the files, riskiest first (diff.review_rank), with each one's size,
@@ -2593,6 +2616,7 @@ def review_inputs(repo, base, draft=None, no_exec=False, nits=False, lens=False,
     two |= {"recall_first": True} if recall_first() else {}
     two |= {"verify_batch": True} if verify_batch_on() else {}
     two |= {"first_pass": "single"} if first_pass_mode() == "single" else {}
+    two |= {"review_effort": review_effort()} if review_effort() != "high" else {}
     if lens:                                           # a lens never reads the draft, so it can't depend on it
         return {"base": base, "draft": None, "draft_sha": None, "lens": True,
                 **({"no_exec": True} if no_exec else {}), **({"nits": True} if nits else {}), **au, **two}
@@ -2689,6 +2713,9 @@ def stale_inputs(prev, inputs):
     if inputs.get("first_pass") != old.get("first_pass"):     # either way: another first pass, not a superset
         return ("its first pass was " + ("chunked" if inputs.get("first_pass") else "one single-context call")
                 + " (CRUCIBLE_FIRST_PASS=" + (inputs.get("first_pass") or "chunked") + " now)")
+    if inputs.get("review_effort") != old.get("review_effort"):    # either way: another first pass
+        return ("its first pass ran at effort " + (old.get("review_effort") or "high")
+                + " (CRUCIBLE_REVIEW_EFFORT=" + (inputs.get("review_effort") or "high") + " now)")
     if old.get("author") != inputs.get("author"):
         return "the --author models changed since its last review"
     return None
@@ -2996,6 +3023,11 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             log("  recall-first reporting (CRUCIBLE_RECALL_FIRST=1): no findings cap in the prompt, the description "
                 "checked as a spec"
                 + ("" if draft_text.strip() else "; no description to check"))
+        effort = review_effort()
+        if effort != "high":
+            record["review_effort"] = effort
+            log(f"  first-pass effort {effort} (CRUCIBLE_REVIEW_EFFORT; seats, sweeps and verification unchanged)")
+
         def prep_pass(a):
             """(i, ch) -> (prompt, cache key, docs) for one review pass, built before any pass runs so the budget
             forecast can leave out passes the cache answers. Runs in a worker thread."""
@@ -3006,7 +3038,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                                 nits)
                 if lens:
                     prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
-                return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], ""
+                return prompt, pass_key(review_model, key_prompt, effort), ""
             since = since_note(prev_sha, record["incremental"]["amended"], ch, full_texts, base) if prev_sha else ""
             docs = docs_note(repo, sha, dfiles if prev_sha else files, ch, files) if nits else ""
             if nits:
@@ -3022,7 +3054,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                        docs, recall, draft_text)
             if lens:
                 prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
-            return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], docs
+            return prompt, pass_key(review_model, key_prompt, effort), docs
 
         def run_pass(i, ch, pbudget):
             """One review pass -> (ch, docs, out | None, cost, status). Runs in a worker thread for passes 2..n."""
@@ -3036,7 +3068,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             log(f"  review pass {i}/{len(chunks)}: {', '.join(ch['files'])[:90]}")
             call = pbudget.slot() if isinstance(pbudget, ShareBudget) else pbudget
             try:
-                out, cost = claude(prompt, review_model, schema, repo, call, kind="review",
+                out, cost = claude(prompt, review_model, schema, repo, call, effort=effort, kind="review",
                                    label=f"pass {i}: {', '.join(ch['files'])}")
                 cache_put(key, out)
             except Failed as e:
