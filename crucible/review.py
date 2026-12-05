@@ -1593,9 +1593,17 @@ MAX_RELEASE_FILES = 6
 
 
 def release_files(repo):
-    """The repo's release path: CI workflow files that publish or release, and package.json when it has a publish
-    hook script. Paths relative to the checkout, at most MAX_RELEASE_FILES, workflows sorted by name."""
+    """The repo's release path: package.json when it has a publish hook script (first, so the cap keeps it), then CI
+    workflow files that publish or release. Paths relative to the checkout, at most MAX_RELEASE_FILES, sorted by name
+    within each directory."""
     out = []
+    try:        # first, so the cap never cuts it: a publish hook script is where an npm package's build step usually sits
+        with open(os.path.join(repo, "package.json"), encoding="utf-8") as fh:
+            scripts = (json.load(fh) or {}).get("scripts") or {}
+        if isinstance(scripts, dict) and any(k in scripts for k in RELEASE_PKG_SCRIPTS):
+            out.append("package.json")
+    except (OSError, ValueError, AttributeError):
+        pass
     for d in (".github/workflows", ".gitlab", ".circleci"):
         full = os.path.join(repo, d)
         try:
@@ -1619,13 +1627,6 @@ def release_files(repo):
                     out.append(n)
         except OSError:
             pass
-    try:
-        with open(os.path.join(repo, "package.json"), encoding="utf-8") as fh:
-            scripts = (json.load(fh) or {}).get("scripts") or {}
-        if isinstance(scripts, dict) and any(k in scripts for k in RELEASE_PKG_SCRIPTS):
-            out.append("package.json")
-    except (OSError, ValueError, AttributeError):
-        pass
     return out[:MAX_RELEASE_FILES]
 
 

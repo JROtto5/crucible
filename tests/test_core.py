@@ -13538,7 +13538,7 @@ class TestReleaseNote(unittest.TestCase):
                        "notes.md": "publish"}, scripts={"prepublishOnly": "npm run build", "test": "x"})
         with _mock.patch.dict(os.environ, {"CRUCIBLE_RELEASE_NOTE": "1"}):
             note = V.release_note(self.CLAIM, d)
-            self.assertIn(".github/workflows/publish.yml, package.json", note)
+            self.assertIn("(package.json, .github/workflows/publish.yml)", note)
             self.assertNotIn("ci.yml", note)                       # a workflow that doesn't publish isn't named
             self.assertNotIn("notes.md", note)                     # nor a non-YAML file
             # no cue in the claim, or no release file in the repo: nothing
@@ -13561,6 +13561,37 @@ class TestReleaseNote(unittest.TestCase):
             self.assertTrue(cue(x), x)
         for x in miss:
             self.assertFalse(cue(x), x)
+
+    def test_cr_w47_claim(self):
+        """The claim this was built for, as eval/NOTES 2026-12-05 quotes it (cr-w47, flatten-js #244)."""
+        f = {"title": "Hand version bump to 1.6.10 leaves dist/ stale",
+             "wrong_if": "the bundles at this commit already contain the fix",
+             "problem": "the hand bump to 1.6.10 leaves dist/ stale, so a publish from this commit would ship the old code"}
+        d = self.repo({"publish.yml": "on:\n  push:\n    tags: ['v*']\njobs:\n  p:\n    steps:\n"
+                                      "      - run: npm run -s build\n      - run: npm publish"})
+        with _mock.patch.dict(os.environ, {"CRUCIBLE_RELEASE_NOTE": "1"}):
+            self.assertIn(".github/workflows/publish.yml", V.release_note(f, d))
+
+    def test_other_ci_and_cap(self):
+        d = self.repo({f"w{i}.yml": "- name: publish test results" for i in range(7)},
+                      scripts={"prepack": "npm run build"})
+        for rel, text in ((".gitlab/release.yml", "release:\n  script: twine upload"),
+                          (".circleci/config.yml", "run: cargo publish"), (".circleci/notes.json", "publish"),
+                          (".gitlab-ci.yml", "deploy:\n  script: npm publish")):
+            os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
+            with open(os.path.join(d, rel), "w") as fh:
+                fh.write(text)
+        got = V.release_files(d)
+        self.assertEqual(len(got), V.MAX_RELEASE_FILES)
+        self.assertEqual(got[0], "package.json")                   # kept ahead of the cap
+        self.assertEqual(got[1:], [f".github/workflows/w{i}.yml" for i in range(5)])
+        os.remove(os.path.join(d, "package.json"))
+        for i in range(7):
+            os.remove(os.path.join(d, ".github/workflows", f"w{i}.yml"))
+        self.assertEqual(V.release_files(d), [".gitlab/release.yml", ".circleci/config.yml", ".gitlab-ci.yml"])
+        with open(os.path.join(d, "package.json"), "w") as fh:                       # scripts not a dict: ignored
+            json.dump({"scripts": ["prepack"]}, fh)
+        self.assertNotIn("package.json", V.release_files(d))
 
     def test_prompts(self):
         d = self.repo({"release.yml": "- run: npx goreleaser"})

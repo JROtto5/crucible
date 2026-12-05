@@ -4391,7 +4391,7 @@ code"), refuted by `.github/workflows/publish.yml`, a file the claim doesn't cit
 read says its verifier is in the same position. **What it does:** a claim whose title, falsification test or problem names both a release
 word (publish, PyPI, twine, a release workflow or tag) and a built thing that could go out stale (`dist/`, a bundle, artifacts, a wheel or
 sdist, "ships") gets one line in its verifier prompt, single or batched. The line names the repo's publishing workflows (`.github/workflows`,
-`.gitlab`, `.circleci`, `.gitlab-ci.yml`) and `package.json` when it has a publish hook script (≤ 6 paths), and asks whether that path already
+`.gitlab`, `.circleci`, `.gitlab-ci.yml`) and `package.json` when it has a publish hook script (≤ 6 paths, `package.json` first so the cap keeps it), and asks whether that path already
 prevents the consequence. No new verdict rule.
 **Reach, $0, local store** (`~/.crucible/**/review.json`, 1,018 reviews, 2,286 findings with a falsification test): the release word alone fired on
 24, none about a release (docs "published", a tox "wheel", an "npm package" name). Both cues together fire on **0**. It only changes the
