@@ -1,5 +1,5 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
-import concurrent.futures as cf, datetime as dt, difflib, fcntl, hashlib, os, re, subprocess, textwrap, threading
+import concurrent.futures as cf, datetime as dt, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, mentions, readiness, routing, style as style_mod
 from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
                    claude, crucible_build, default_base,
@@ -1574,6 +1574,77 @@ def sites_note(f):
             f"list in sites_hold, exactly as written here, only the sites where it holds.")
 
 
+
+# Release path (CRUCIBLE_RELEASE_NOTE=1, off by default): a claim whose consequence is what a publish ships ("a publish
+# from this commit would ship the stale dist/") is decided by how the repo builds and publishes, which sits in files
+# the verifier has no reason to open. cr-w47's one high-view false positive (eval/NOTES 2026-12-05) was that shape:
+# `.github/workflows/publish.yml` runs the build before `npm publish`, so the stale-dist consequence can't happen.
+# The note names those files and adds no verdict rule of its own; a claim with no release cue gets "", so its prompt and
+# cache key are unchanged. Off by default so arm images built from main carry no change while their runs are open.
+RELEASE_CUE = re.compile(r"\bpublish(?:es|ed|ing)?\b|\bpypi\b|\btwine\b|\brelease (?:build|workflow|pipeline|tag)s?\b", re.I)
+# ...and the claim must also name a built thing that could go out stale: a release word alone was 24 of 2,286 stored findings
+# (~/.crucible, 12-05), none of them about a release (docs "published", a tox "wheel"); both together, 0 of 2,286.
+RELEASE_ARTIFACT_CUE = re.compile(r"\bdist/|\bbundles?\b|\b(?:build|built) (?:files|output|artifacts?)\b|\bartifacts?\b"
+                                  r"|\bstale (?:dist|build|bundle|artifacts?|output|code)\b|\bold code\b|\bnot (?:re)?built\b"
+                                  r"|\brebuil[dt]\b|\bwheels?\b|\bsdist\b|\btarball\b|\bship(?:s|ped)?\b", re.I)
+RELEASE_WORKFLOW_CUE = re.compile(r"\bpublish\b|npm publish|twine|goreleaser|cargo publish|gh release|release:", re.I)
+RELEASE_PKG_SCRIPTS = ("prepublishOnly", "prepublish", "prepack", "prepare", "postpack")
+MAX_RELEASE_FILES = 6
+
+
+def release_files(repo):
+    """The repo's release path: CI workflow files that publish or release, and package.json when it has a publish
+    hook script. Paths relative to the checkout, at most MAX_RELEASE_FILES, workflows sorted by name."""
+    out = []
+    for d in (".github/workflows", ".gitlab", ".circleci"):
+        full = os.path.join(repo, d)
+        try:
+            names = sorted(os.listdir(full))
+        except OSError:
+            continue
+        for n in names:
+            if not n.endswith((".yml", ".yaml")):
+                continue
+            try:
+                with open(os.path.join(full, n), encoding="utf-8", errors="replace") as fh:
+                    text = fh.read(200_000)
+            except OSError:
+                continue
+            if RELEASE_WORKFLOW_CUE.search(text):
+                out.append(f"{d}/{n}")
+    for n in (".gitlab-ci.yml",):
+        try:
+            with open(os.path.join(repo, n), encoding="utf-8", errors="replace") as fh:
+                if RELEASE_WORKFLOW_CUE.search(fh.read(200_000)):
+                    out.append(n)
+        except OSError:
+            pass
+    try:
+        with open(os.path.join(repo, "package.json"), encoding="utf-8") as fh:
+            scripts = (json.load(fh) or {}).get("scripts") or {}
+        if isinstance(scripts, dict) and any(k in scripts for k in RELEASE_PKG_SCRIPTS):
+            out.append("package.json")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return out[:MAX_RELEASE_FILES]
+
+
+def release_note(f, repo):
+    """The verifier's extra instruction for a claim about what a release ships; "" when the knob is off, the claim has
+    no release cue, or the repo has no release file to point at."""
+    if os.environ.get("CRUCIBLE_RELEASE_NOTE", "0") != "1":
+        return ""
+    text = " ".join(str(f.get(k) or "") for k in ("title", "wrong_if", "problem"))
+    if not (RELEASE_CUE.search(text) and RELEASE_ARTIFACT_CUE.search(text)):
+        return ""
+    files = release_files(repo)
+    if not files:
+        return ""
+    return (f"This claim's consequence depends on what a release ships. Read how this repo builds and publishes "
+            f"({', '.join(files)}) and check whether that path already prevents the consequence (for example, it "
+            f"rebuilds the artifacts before publishing).")
+
+
 # Text-named sites (--nits, $0): a finding whose own text says the flaw is at another place too ("the same gap exists in
 # `_update_item_impl` (items.py:541)", "src/lib/schemas.ts:153 still has `ownerName`") but leaves also_at empty. On
 # the TRAIN-60 split's stored output (eval/NOTES 2026-11-24) 2 of 13 missed high items (2 repos) were named that way,
@@ -1945,19 +2016,21 @@ EXEC_NOTE_START = "Do the falsification test for real:"
 EXEC_NOTE_END = "under a fresh temp dir."
 
 
-def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=False, scope="", measured=""):
+def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=False, scope="", measured="", release=""):
     """The verifier sees the claim and its falsification test, not the reviewer's argument for it (`problem`, `fix`):
     a persuasive argument anchors the check. `argument=True` adds them back; only `crucible anchor-replay` uses it,
     to measure what withholding them costs and buys. `no_exec` swaps the "run a probe" instruction for read-only
     checking, so the verifier isn't told to run what it can't (and its verdict has its own cache key). `scope` is
-    change_scope()'s line; empty leaves the prompt as it was."""
+    change_scope()'s line; empty leaves the prompt as it was. `release` is release_note()'s line, also "" by default."""
     scope = f"{scope}\n        " if scope else ""     # empty: the prompt is byte-identical to the one before `scope`
+    sites = sites_note(f)
+    sites = f"{sites} {release}" if sites and release else (sites or release)
     prompt = textwrap.dedent(f"""\
         You are verifying ONE claim about a code change in this checkout. Try hard to DISPROVE it.
         {since}
         {scope}Claim: {f['title']} (at {f['file']}:{f['line']}, proposed severity {f['severity']})
         Falsification test: {f['wrong_if']}
-        {draft_scope(f, draft_label)}{sites_note(f)}
+        {draft_scope(f, draft_label)}{sites}
         Code around the cited line at HEAD:
         {code}
 
@@ -2070,7 +2143,7 @@ def verify_tiered(f, code, repo, budget, tiers, fresh=False, since="", draft_lab
     `since` describes later commits for a re-check, so it never replays the cached verdict of the earlier round.
     `no_exec`: the verifier gets the read-only tool set (no node/npm/python/pytest runners). `scope`: change_scope()."""
     trail, v = [], None
-    prompt = verify_prompt(f, code, since, draft_label, argument, no_exec, scope, measured)
+    prompt = verify_prompt(f, code, since, draft_label, argument, no_exec, scope, measured, release_note(f, repo))
     for i, model in enumerate(tiers):
         kind = verify_kind(model, i, tiers)
         key = "v-" + hashlib.sha256((model + prompt).encode()).hexdigest()[:32]
@@ -2167,13 +2240,15 @@ def audit_model(review_model, verify_model, authors=()):
     return next((m for m in PREFERENCE if m != verify_model and m not in authors), PREFERENCE[0])
 
 
-def batch_verify_prompt(batch, base="", added=None, no_exec=False):
+def batch_verify_prompt(batch, base="", added=None, no_exec=False, repo=None):
     """batch: [(finding, code)]. The claims are given as claim + falsification test, never the reviewer's argument (as
-    verify_prompt). `base`/`added`: change_scope()'s line once, and a mark on each claim at a line the range adds."""
+    verify_prompt). `base`/`added`: change_scope()'s line once, and a mark on each claim at a line the range adds.
+    `repo`: the checkout, for release_note(); None adds no note."""
     mark = lambda f: ", a line this change adds" if base and added is not None and f["line"] in added.get(f["file"], ()) else ""
     claims = "\n\n".join(
         f"[{i}] {f['title']} (at {f['file']}:{f['line']}{mark(f)}, proposed severity {f['severity']})\n"
         f"Falsification test: {f['wrong_if']}\n" + (f"{sites_note(f)}\n" if f.get("also_at") else "")
+        + (f"{note}\n" if (note := release_note(f, repo) if repo is not None else "") else "")
         + f"Code around the cited line at HEAD:\n{code}"
         for i, (f, code) in enumerate(batch))
     how = (NO_EXEC_NOTE if no_exec else
@@ -2228,7 +2303,7 @@ def verify_batched(items, repo, budget, model, fresh=False, base="", added=None,
     out = []
     for start in range(0, len(items), VERIFY_BATCH):
         batch = items[start:start + VERIFY_BATCH]
-        prompt = batch_verify_prompt(batch, base, added, no_exec)
+        prompt = batch_verify_prompt(batch, base, added, no_exec, repo)
         key = "vb-" + hashlib.sha256((model + prompt).encode()).hexdigest()[:32]
         res = None if fresh or os.environ.get("CRUCIBLE_CACHE_VERIFY", "1") == "0" else cache_hit(key, budget, "verify")
         err = None
