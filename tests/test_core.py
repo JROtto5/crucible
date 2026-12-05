@@ -13277,5 +13277,36 @@ class TestVanishSplit(unittest.TestCase):
             self.assertEqual(m.blob("p__q", sha, "f.py"), "a\n")
             self.assertIsNone(m.blob("p__q", sha, "gone.py"))                       # the commit is there, the file isn't
 
+
+class TestHaikuVerifyReplay(unittest.TestCase):
+    """eval/replays/haiku_verify_replay.py: Haiku's first-tier verdict read as the only tier follows run_review's
+    last-tier rule (a low-confidence or salvaged "no" is kept, as disputed or unverified), and a candidate whose
+    "[sev] title" fits two items is flagged ambiguous (self-review of 8d7801b)."""
+    def _m(self):
+        import importlib.util, sys as _sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        _sys.path.insert(0, d)
+        try:
+            spec = importlib.util.spec_from_file_location("rb_hk", os.path.join(d, "haiku_verify_replay.py"))
+            m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+        finally:
+            _sys.path.remove(d)
+        return m
+
+    def test_last_tier_rule(self):
+        m = self._m()
+        f = lambda **v: {"title": "t", "verification": {"tiers": [v]}}
+        rev = {"findings": [f(keep=False, confidence="high"), f(keep=False, confidence="medium"),
+                            f(keep=False, confidence="low"), f(keep=False, confidence="high", salvaged=True),
+                            f(keep=True, confidence="high"), {"title": "scanner", "verification": {}}]}
+        self.assertEqual([rev["findings"].index(x) for x in m.haiku_drops(rev)], [0, 1])
+
+    def test_ambiguous_title(self):
+        m = self._m()
+        a, b = {"severity": "low", "title": "Same"}, {"severity": "low", "title": "Same"}
+        self.assertTrue(m.ambiguous("[low] Same: x", [a, b]))
+        self.assertFalse(m.ambiguous("[low] Same: x", [a, {"severity": "low", "title": "Same longer"}]))
+        self.assertFalse(m.ambiguous("[low] Same: x", [a, {"severity": "medium", "title": "Same"}]))
+
 if __name__ == "__main__":
     unittest.main()

@@ -4190,17 +4190,23 @@ Read by the registered scripts (`arm_reach.py cp-s1 --cost 1.20`, `vs_reach.py`,
 
 ### 2026-12-05 · Haiku-only verification, $0 replay on stored runs (forecast, not a bar)
 `eval/replays/haiku_verify_replay.py <run> <out>`: the tiered verifier asks Haiku first and escalates to Sonnet on a blocking keep or any
-verdict short of high confidence, so `verification.tiers[0]` is Haiku's own verdict on every verified finding. The replay makes it final (the
-findings Haiku dropped move to `dropped`, their judge candidates are removed, nothing is re-judged), takes the strong-verify spend out, and
+verdict short of high confidence, so `verification.tiers[0]` is Haiku's own verdict on every verified finding. The replay makes it final as
+run_review reads a last tier (a "no" at high or medium confidence drops; a low-confidence "no" stays as disputed, a salvaged one as
+unverified; the dropped findings' judge candidates are removed, nothing is re-judged), takes the strong-verify spend out, and
 prices nit verification at the run's measured Haiku/Sonnet per-call ratio (0.16 cp-s1, 0.13 fb-s1). Not replayable: Haiku's own nit verdicts
 (none stored), so the nits are taken as unchanged. That matters because Maui [3] is reached as a nit.
 | replay | Haiku drops | flaws /15 | T | L | high-view P | all-sev P | mean $ (forecast) |
 |---|---|---|---|---|---|---|---|
-| cp-s1 → cp-s1-hk | 4 | 9 → 9 | 4 | 1 | 15/15 | 89.9 → 90.8 | 1.64 → **1.13** |
-| fb-s1 → fb-s1-hk | 10 | 10 → 10 | 4 | 1 | 16/16 | 90.2 → 90.8 (2 judged TPs lost) | 3.78 → 2.80 |
-- Neither replay loses a credited flaw. The drops are important-rated findings that Sonnet kept: the nestjs-yalc "null account/container ignored in a
-  TypeORM where" finding (dropped by Haiku in both runs, 3 phrasings in fb-s1) and two katana Prefab findings (both runs). No golden item covers them, so
-  the judge can't say whether Haiku is right there. Read them by hand after the run.
+| cp-s1 → cp-s1-hk | 1 | 9 → 9 | 4 | 1 | 15/15 | 89.9 → 89.9 | 1.64 → **1.13** |
+| fb-s1 → fb-s1-hk | 7 | 10 → 10 | 4 | 1 | 16/16 | 90.2 → 90.8 (2 judged TPs lost) | 3.78 → 2.80 |
+- Neither replay loses a credited flaw. cp-s1's one drop is a low finding (Maui, Windows non-seekable stream). fb-s1's include important findings
+  Sonnet kept: nestjs-yalc "null account/container ignored in a TypeORM where" (3 phrasings; in cp-s1 Haiku's "no" on it was low-confidence, so
+  it stays as disputed) and Maui's iOS loader buffering. No golden item covers them, so the judge can't say whether Haiku is right there. Read
+  them by hand after the run.
+- First version of the replay (8d7801b) dropped every Haiku "no" (4 / 10 drops). Self-review caught that run_review keeps a low-confidence or
+  salvaged last-tier "no", so the numbers above replace it. The bars below were written against the first version, but no bar's pass/fail
+  changes under the corrected one. The replay also prints candidates whose "[sev] title" fits two items (12 in cp-s1, 5 in fb-s1: site rows and
+  repeated titles). None of them shares a title with a dropped finding, so the forecast doesn't hinge on them.
 - Risks the replay can't see: Haiku as the nit verifier (a confident Haiku refutation drops a nit, and Maui [3] rides on one), Haiku severity
   as the final word (the judge credits by golden severity, so reach doesn't move, but the user sees it), and the nit price (the 0.16 ratio
   is per call, not per token). C's margin is $0.07.
