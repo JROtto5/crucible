@@ -4278,3 +4278,27 @@ against the crediting candidate's full message. The judge (Sonnet, `match_method
 Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), far from BLAZE's 38.4 → 23.1. n = 23, so the
 intervals overlap fully. No bar or past read changes. Where a place-led credit sits in a bar (android [2] is one of fb-s1's credited flaws in
 vs_reach), note it in that read.
+
+### 2026-12-05 · cr-w47 status: reviews done, **judge failed on 1 of 47 (no scores written)**; C passes; **R fails by arithmetic** ($0)
+Read on blaze-3 from `git archive HEAD` 7bb1def, stored files only.
+- **Reviews:** 47/47 rc 0, all `claude-fable-5-2`, no fallback. PR 163 failed once (rc 1, $0.18) and its re-run passed (rc 0, $1.00).
+  Spend **$16.02**, so **C = $0.34/PR** (the last row per PR: $0.337), against the $2.71 cap: **PASS**.
+- **Judge:** `JUDGED rc 1`. `[12/47] burglekitt_worktree_17-276940da: FAILED: matcher returned invalid JSON response`, and strict mode
+  refused to write a partial leaderboard, so `scoring/results.details.json` is missing for all 47 and wide_reach can't read L or P.
+  The candidate file is well-formed (10 plain `[important]` findings, the adapter's usual fields). None of the other 24 judge logs on
+  blaze-3 has a failure (`grep -c FAILED runs/*/judge.log`), so it's read as a judge flake, not an arm fault. The no-row rule
+  (charge $5, credit nothing) is meant for a missing review, not this case. The judge has no per-PR option, so the only registered way
+  to read L and P is a full re-judge (main session, lanes don't run ReviewBench):
+  `SET=train60 TOK=tok<NN> ~/rb-work/rb-run-set.sh cr-w47 judge-only`. Read the bars from that one judging only, with no partial merge.
+- **R can't pass, decided at $0 (a registration error, stated here, bars unchanged):** R adds cr-fable's credits on the 13 to
+  cr-w47's on the 47. Stored `runs/cr-fable` credits **13 of the 13's 23** high items (fb-s1 16, cp-s1 16), and the 47 hold only
+  7, so cr-w47's ceiling is **20/30 < 21**. R was unpassable at registration: it re-tests cr-fable's known 13, and the 47 can't
+  move it. By the registered outcome rule, "L or R fails" means **fb-w47 runs as registered**. That consequence carries no new
+  information about the 47. The informative bars are L and P, which wait for the re-judge.
+- **Printed only, provisional, no bar** (place, not credit: a cr-w47 candidate in the golden item's file within ±3 lines, with its
+  claim read by hand): **6 of the 47's 7 high flaws have a candidate at the line, and each names the flaw's defect** (capawesome [0],
+  hm-cupano [0], DAISy [16], feirb [2] (claim is the innerHTML/delta bypass), ProxmoxMCP [0], whispr [0]). saasquatch [0] has a
+  candidate in the file only. If the judge agrees, L would be ≤ 1 and the built-in keeps what crucible-Opus credits on the 47.
+- **For the main session to decide:** (a) re-judge cr-w47 (one Sonnet judging of 47 PRs) so that L and P are read as registered, and
+  (b) whether fb-w47 (≈ $120-235) still earns its spend, given that R failed on the 13 only. If (a) gives L ≤ 1 and P ≥ 90%, the
+  weekend's cheap arms (cp-hk-s1, cp-med-s1, registered above, not yet run) are the better use of the account than fb-w47.
