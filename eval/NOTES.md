@@ -4333,3 +4333,10 @@ output/driver flags, Glob expanded in Python. Self-review review195 showed the f
   pass's output, if the reading stays the same. With parent cp-hk-s1 (pass must fall ≥ 28% to ≈ $0.72) it needs **r ≥ 0.41**. With parent cp-s1 (pass ≈ $0.56)
   it needs **r ≥ 0.64**. No stored pass ran at medium, so r is unknown. If medium also shortens the loop, the bar gets easier. If cp-med-s1
   fails C with r < 0.41, that's the effort lever falling short, not reading. Read it with `pass_reads.py cp-med-s1` next to this table.
+
+### 2026-12-05 09:3x ET · main session: cr-w47 re-judge launched, cp-hk-s1 launched
+- cr-w47 `judge-only` on #18. **Deviation, stated before the read:** the judge resumed from its own `results.checkpoint.json`, so 46 PRs keep
+  the judgments from the first judging (same judge, same config, same run) and only PR [12] is judged again. It's not a fresh full re-judge. A
+  full re-judge would cost a second Sonnet pass over 47 PRs on an account that's near its cap. L and P are read from this result, with this caveat.
+- cp-hk-s1 launched on #28 (`IMG=cphk`), as registered. Read: `arm_reach.py cp-hk-s1 --cost 1.20`.
+- fb-w47 stays **deferred** until cr-w47's L/P are in (the shift's (b)): if L ≤ 1 and P ≥ 90%, the cheap arms are the better spend.
