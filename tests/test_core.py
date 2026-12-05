@@ -11291,7 +11291,18 @@ class TestReviewEffort(unittest.TestCase):
             self.assertTrue(all(c["effort"] == "medium" for c in rev))
             others = [c for c in calls if c["kind"] != "review"]
             self.assertTrue(others)                                                # verification etc. still ran
-            self.assertFalse([c for c in others if c["effort"] == "medium" and c["kind"] in ("verify", "bug_sweep")])
+            self.assertFalse([c["kind"] for c in others if c["effort"] == "medium" and c["kind"] != "nit_sweep"])
+
+    def test_seats_sweeps_and_verification_keep_their_effort(self):
+        for env in ({"CRUCIBLE_REVIEW_EFFORT": "low", "CRUCIBLE_SEATS": "2", "CRUCIBLE_NITS_SWEEP": "1"},
+                    {"CRUCIBLE_REVIEW_EFFORT": "low", "CRUCIBLE_SEATS": "2", "CRUCIBLE_FIRST_PASS": "single",
+                     "CRUCIBLE_BUG_SWEEP": "1", "CRUCIBLE_NITS_SWEEP": "1"}):
+            r, calls = self._run(env=env, budget=5.0, nits=True, repo_files=TestSinglePass.BIG)
+            self.assertEqual(r["status"], "done")
+            kinds = {c["kind"] for c in calls}
+            self.assertTrue({"review", "seat2", "nit_sweep", "verify"} <= kinds, kinds)   # the bug sweep yields to a seat
+            self.assertTrue(all(c["effort"] == "low" for c in calls if c["kind"] == "review"))
+            self.assertFalse([c["kind"] for c in calls if c["kind"] != "review" and c["effort"] == "low"])
 
     def test_a_cached_high_pass_does_not_serve_a_medium_run(self):
         from unittest import mock
