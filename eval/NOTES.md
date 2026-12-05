@@ -4373,3 +4373,8 @@ Printed: `--ref r8base` gives L 0 of 7, the same P/C/R. All-severity micro P 81.
   the replay forecast −$0.51 on 13). Nit verification fell $0.19 → $0.04/PR. PR 86 rose $1.44 → $2.30 (the pass draws again). If the other
   4 save the same $0.37, the 13-PR mean is **≈ $1.27, above C's $1.20**. That is arithmetic on a partial run, not a bar. If it holds and
   G/L/P pass, the registered next arm is cp-med-s1 on parent cp-hk-s1 (C ≤ $0.85), so the resume is still needed to name the parent.
+- **Bar ceilings, checked from stored files (crucible check-in 09:00 ET (c), done late at ~13:3x ET):** G (≥ 3 of 8) and L (≤ 2 of 6)
+  can both pass for cp-hk-s1 and cp-med-s1. No stored part fixes them, and each arm runs all 13 PRs fresh. P can pass. For
+  **cp-hk-s1's C**, the 9 rc 0 PRs already cost $11.34 of the $15.60 that 13 × $1.20 allows, so 192, 2, 5 and 19 must average
+  **≤ $1.07** (cp-s1 spent $1.68 on them, so ≈ $1.31 after a $0.37 cut). **Reachable but unlikely.** cp-med-s1 has no stored part, so all its bars
+  are reachable.
