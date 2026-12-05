@@ -47,6 +47,15 @@ def ambiguous(msg, items):
     return len(hits) > 1 and sum(len(y["title"].strip()) == max(len(h["title"].strip()) for h in hits) for y in hits) > 1
 
 
+def ties_dropped(msg, items, drops):
+    """True when the candidate's join is ambiguous and the tied title is a dropped finding's: the forecast hinges on it."""
+    if not ambiguous(msg, items):
+        return False
+    y = item_of(msg, items)
+    return (y.get("severity", "medium"), y["title"].strip()) in {
+        (d.get("severity", "medium"), (d.get("title") or "").strip()) for d in drops}
+
+
 def per_call(rev, kind):
     t = (rev.get("tokens_by_kind") or {}).get(kind) or {}
     return t.get("cost_usd", 0), t.get("calls", 0)
@@ -85,10 +94,8 @@ def replay(run, out):
         items = (rev.get("findings") or []) + (rev.get("nits") or [])
         amb = [c for c in p["candidate_findings"] if ambiguous(c.get("message") or "", items)]
         amb_n += len(amb)
-        dropped_titles = {(d.get("severity", "medium"), (d.get("title") or "").strip()) for d in drops}
         for c in amb:
-            y = item_of(c.get("message") or "", items)
-            if (y.get("severity", "medium"), y["title"].strip()) in dropped_titles:
+            if ties_dropped(c.get("message") or "", items, drops):
                 amb_drop += 1
                 print(f"  ambiguous join to a dropped title {key[:34]:34} {(c.get('message') or '')[:90]}")
         p["candidate_findings"] = [c for c in p["candidate_findings"]
