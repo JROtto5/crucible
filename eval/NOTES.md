@@ -4311,7 +4311,7 @@ result + its own earlier output. `eval/replays/pass_reads.py <run>` splits them 
 read-only against `git archive HEAD` (Read by path and window, Grep/Glob as file lists, Bash only for an allow-list of read commands,
 capped at 30k chars like the Bash tool; anything else unmeasured). Each result gets a class. The re-run strings come from a model that read
 untrusted PRs, so the list is positive: sed only as `-n` with line-number print scripts, find only with plain tests, git without its
-output/driver flags, Glob expanded in Python. Self-review review195 showed the first version's denylist let `sed e`/`w` and `sort -o` run, and review196 a lone `&`; both closed and tested. Run on blaze-3 against `.try-agent-cp-s1`, 13/13 PRs.
+output/driver flags, Glob expanded in Python. Self-review review195 showed the first version's denylist let `sed e`/`w` and `sort -o` run, review196 a lone `&`, review197 `uniq`'s output argument and `sort -fo`; all closed and tested. Run on blaze-3 against `.try-agent-cp-s1`, 13/13 PRs.
 | mean per pass (k tokens) | prompt | re-diff of the inlined diff | diff reads (indexed PRs) | changed files | other files | search | output | residual | cache writes |
 |---|---|---|---|---|---|---|---|---|---|
 | cp-s1 | 10.6 | **0.0** | 8.4 | 16.7 | 5.0 | 2.9 | 35.6 | 36.3 | 115 |
@@ -4319,7 +4319,7 @@ output/driver flags, Glob expanded in Python. Self-review review195 showed the f
   call of those 6 traces, measured or not, that names `diff`, `git show` or `log -p`: they are `git diff --stat`, `git show <base>:<path>`
   (a file's old version) and `git show --stat HEAD`. The other 7 of 13 were over the cap and indexed, so the pass read those diffs
   itself (8.4k a pass on average across the 13). 8.8 calls a pass couldn't be measured (the positive list above), and 11.9 had their
-  command cut at 200 chars. The table was regenerated after each self-review fix (review195, review196). The measured columns
+  command cut at 200 chars. The table was regenerated after each self-review fix (review195-197). The measured columns
   didn't move by 0.1k, and only the unmeasured count did (8.4 → 10.7 → 8.8), so the fit below stands.
 - **Fit over the 13 passes** (least squares): cache writes ≈ **11k + 1.0 × (prompt + measured results) + 1.7 × output**, R² 0.93 (with
   unmeasured calls added: 1.01 / 1.79, their coefficient ≈ 0). The reconstructed reads enter at 1.0, which checks the replay. The 11k is about

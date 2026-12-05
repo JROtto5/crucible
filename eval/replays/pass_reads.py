@@ -10,7 +10,8 @@ results) before either runs:
     body, commit log). No project rules, memory or facts (not stored), so it is a floor.
   - tool results: each traced call of the review pass re-run against `git archive HEAD` (GIT_DIR = the run's checkout):
     Read by path and lines (Claude Code's numbered format, 2000 lines by default), Grep/Glob as file lists, Bash only when
-    every command is on a positive list (cat, grep, head, tail, wc, ls, nl; sed only as `-n` with line-number print
+    every command is on a positive list (cat, grep, head, tail, wc, ls, nl, echo; sort and uniq only as pipe filters
+    with plain flags; sed only as `-n` with line-number print
     scripts; find only with FIND_OK's tests; git diff/show/log/grep/ls-files/blame, with a revision for diff/log and
     none of GIT_BAD's output or driver flags; cd into the tree). Glob patterns are expanded by Python's glob, never a shell, capped at 30,000 chars as the Bash tool caps it.
     Anything else (Write, WebFetch, node, curl, a path outside the tree, redirection, $(...)) is counted as unmeasured.
@@ -34,7 +35,8 @@ FIND_OK = {"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindept
 SED_SCRIPT_RX = re.compile(r"^\d+(,\d+)?p(;\s*\d+(,\d+)?p)*;?$")
 SEARCH = {"grep", "find", "ls"}
 NO_PATCH = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--summary", "-s", "--no-patch",
-            "--dirstat", "--quiet", "--exit-code"}   # git diff/show flags that print no patch text unless -p asks
+            "--dirstat", "--quiet", "--exit-code", "--raw", "--compact-summary", "--check"}
+PIPE_FLAG_RX = {"sort": re.compile(r"-[nrufbhVdgiM]+|-k\d[\d.,a-zA-Z]*|-t."), "uniq": re.compile(r"-[cdiu]+")}   # git diff/show flags that print no patch text unless -p asks
 REV_RX = re.compile(r"^(?:[0-9a-f]{7,40}|HEAD)(?:[.^~][\w.^~]*)?$")
 
 
@@ -81,8 +83,8 @@ def safe_segment(seg):
             return False, []
         if any((a.startswith("/") and a != "/dev/null") or a == ".." or a.startswith("../") or "/../" in a for a in w[1:]):
             return False, []
-        if w[0] == "sort" and any(a.startswith(("-o", "--output", "--compress-program")) for a in w[1:]):
-            return False, []
+        if w[0] in ("sort", "uniq") and not all(PIPE_FLAG_RX[w[0]].fullmatch(a) for a in w[1:]):
+            return False, []                           # pipe filters only: no file argument (uniq writes its second)
         if w[0] == "sed" and not _sed_print_only(w[1:]):
             return False, []
         if w[0] == "find" and any(a.startswith("-") and a not in FIND_OK for a in w[1:]):
@@ -127,7 +129,7 @@ def classify(pipes, changed, inline):
     if w[0] == "git":
         sub = next((a for a in w[1:] if not a.startswith("-") and a not in (".",)), "")
         asked = "-p" in w or "--patch" in w or "-u" in w
-        quiet = any(a in NO_PATCH for a in w)
+        quiet = any(a.split("=")[0] in NO_PATCH or a.startswith("--stat") or a.startswith("--dirstat") for a in w)
         patch = (sub == "log" and asked) or (sub in ("diff", "show") and (asked or not quiet)
                                               and not (sub == "show" and any(":" in a for a in w)))
         if patch:                                      # a diff, a commit's patch, or a log with patches
