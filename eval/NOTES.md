@@ -4158,6 +4158,13 @@ Printed, no bar: `vs_reach.py cp-s1 cr-fable` and `vs_reach.py fb-s1 cp-s1` (fla
 probably pass at the margin, and entebus [32] (sweep) is probably lost. Cost: the pass at about $0.6 if it behaves like the built-in, plus verification
 at fb-s1's $0.066 per finding × ≤ 10, plus nits at $0.01 each ≈ **$1.3-1.4/PR, so C is at risk**. If C fails while G/L/P pass, the next arm
 targets verification cost alone (one knob), not the pass.
+**Built (2026-12-05 ~02:40Z):** knob in main 81de601..8cf9501 (self-review review185 1 medium + 6 low, fixed → review186 1 medium, fixed →
+review187 GREEN; suite 741 OK on blaze-3). Image **`crucible-rb:cp`** on blaze-3 (`~/rb-work/img11cp`, git archive of 8cf9501, the r10 harness
+and Claude Code 2.1.319, `CRUCIBLE_FIRST_PASS=single`, Fable reviewer, Sonnet verifier as r10fb), smoke-checked: `first_pass_mode()` =
+single. Confound, stated before the run: fb-s1's image is main a71451b, so cp-s1 also carries the main commits since then (prior_open,
+`crucible answer`, stats, eval). None of them changes a fresh single-round review's passes, verifier or nits. Launch (main session):
+`SET=train60 IMG=cp TOK=tok<NN> PRS="7 8 13 25 29 86 90 92 151 192 2 5 19" ~/rb-work/rb-run-set.sh cp-s1` (it judges at the end), as fb-s1;
+then `arm_reach.py cp-s1 --cost 1.20`.
 **What each outcome leads to.** All five pass → crucible on this setting gives fb-s1-level reach at about a third of the cost.
 Register it on the 47 (cp-w47) before any default change. G or L fails → the chunked pass or the sweeps buy reach the single
 context can't: name which flaws were lost. P fails → read the false positives by hand.
