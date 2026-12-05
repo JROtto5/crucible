@@ -4115,6 +4115,12 @@ round, so the first tie was a lucky draw; ≥ 12 (with P likewise) → the built
 review185: the first wording said "within 2 ... that is ≥ 9", which is two different rules and has no upper end.) Report beside it, with no bar: loss (flaws of r8train's 6 not credited, `arm_reach.py cr-fable2` L), mean $/PR, and
 `vs_reach.py cr-fable cr-fable2` (the built-in against itself; a gap of 2 or more there means one round of anything on the 13 is too noisy to rank).
 If a limit stops the run, log the PRs done and the stop line, and read no rule.
+**Settled (2026-12-05 ~17:3x ET, COMMITMENTS:810): run on 2026-12-06, account #29** (7d 22% at 17:2x ET, 5h 3%; resets 12-07 06:00, so ≈ $7.40 + the judge fits
+under the 85% borrowed cap). The main session launches it, after cp-hk-s1's resume on #28 (`SET=train60 IMG=crfb TOK=tok29 PRS="7 8 13 25 29 86 90 92 151 192 2 5 19"
+~/rb-work/rb-run-set.sh cr-fable2`). Why run, not retire: three single rounds on the 13 now sit within one flaw (fb-s1 10, cr-fable 9, cp-s1 9), and
+every weekend arm (cp-hk-s1, cp-med-s1) is read against a 2-flaw margin. `vs_reach.py cr-fable cr-fable2` is the only stored-or-cheap measure of
+one arm's round-to-round swing, and if the built-in reaches ≥ 12 the cheap-crucible question changes. If blaze-3 or #29 is unavailable on 12-06, the line
+here says so with the stop reason; a second re-date retires it.
 
 ### 2026-12-04 · where fb-s1's $3.78/PR goes (per-stage cost, $0, stored review.json)
 Read from `.try-agent-fb-s1/out/*/review.json` (13/13), `tokens_by_kind` and the sweeps' own `cost_usd`. The review-pass cost has the
