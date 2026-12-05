@@ -10862,7 +10862,7 @@ class TestSecondSeat(unittest.TestCase):
                 mock.patch.dict(os.environ, dict(base_env, **(env or {}))):
             for k in ("CRUCIBLE_SEATS", "CRUCIBLE_SEAT2_MODEL", "CRUCIBLE_SEAT2_ORDER", "CRUCIBLE_SEAT2_SHARE",
                       "CRUCIBLE_REVIEW_MODEL", "CRUCIBLE_BUG_SWEEP", "CRUCIBLE_RECALL_FIRST", "CRUCIBLE_VERIFY_BATCH",
-                      "CRUCIBLE_DROP_AUDIT_MODEL"):
+                      "CRUCIBLE_DROP_AUDIT_MODEL", "CRUCIBLE_FIRST_PASS", "CRUCIBLE_NITS_SWEEP"):
                 if k not in (env or {}):
                     os.environ.pop(k, None)
             dpath = None
@@ -11112,6 +11112,100 @@ class TestSecondSeat(unittest.TestCase):
         self.assertIsNone(V.stale_inputs(prev, dict(prev["inputs"])))
         self.assertIn("one seat", V.stale_inputs(prev, dict(prev["inputs"], seats=2)))
         self.assertIsNone(V.stale_inputs(dict(prev, inputs=dict(prev["inputs"], seats=2)), dict(prev["inputs"])))
+
+
+class TestSinglePass(unittest.TestCase):
+    """CRUCIBLE_FIRST_PASS=single: the first pass is one review call over the whole change, with SINGLE_ANGLES and no
+    house-style section, and both sweeps are off unless forced. fb-s1 spent 54% of $3.78/PR in the chunked pass
+    against $0.57 for a whole plain single-context review (eval/NOTES 2026-12-04, per-stage cost)."""
+    _f = staticmethod(TestSecondSeat._f)
+    _run = TestSecondSeat._run
+    DRAFT = "# Retry uploads on 503\n\nUploads now retry up to 3 times on a 503, with backoff.\n"
+    # three files whose diff is over one 45k-char chunk, so the default review makes more than one pass
+    BIG = ({"a.py": "x = 1\n", "b.py": "y = 1\n", "c.py": "z = 1\n"},
+           {"a.py": "".join(f"a{i} = {i}  # {'p' * 60}\n" for i in range(400)),
+            "b.py": "".join(f"b{i} = {i}  # {'q' * 60}\n" for i in range(400)),
+            "c.py": "z = 2\n"})
+
+    @staticmethod
+    def _files(n, size, binary=()):
+        return [{"path": f"src/f{i}.py" if i % 2 else f"tests/test_f{i}.py", "text": f"diff {i}\n" + "+" * size,
+                 "binary": i in binary, "added": i == 0} for i in range(n)]
+
+    def test_single_chunk_inlines_a_small_diff_and_indexes_a_big_one(self):
+        files = self._files(3, 100, binary=(2,))
+        chunks, unc = V.single_chunk(files, "b" * 40, "h" * 40)
+        self.assertEqual(unc, [])
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(chunks[0]["files"], ["tests/test_f0.py", "src/f1.py"])       # the binary file is left out
+        self.assertIn("diff 0", chunks[0]["text"]); self.assertIn("diff 1", chunks[0]["text"])
+        big = self._files(4, 30000)
+        (ch,), unc = V.single_chunk(big, "b" * 40, "h" * 40)
+        self.assertEqual(unc, [])
+        self.assertEqual(len(ch["files"]), 4)                                          # every file is in the one pass
+        self.assertNotIn("+" * 1000, ch["text"])                                       # but no diff text is inlined
+        self.assertIn("git diff bbbbbbbbbbbb hhhhhhhhhhhh -- <path>", ch["text"])
+        order = [ln.split(" ")[1] for ln in ch["text"].splitlines() if ln.startswith("- ")]
+        self.assertEqual(order, sorted((f["path"] for f in big), key=V.diff_mod.review_rank))
+        self.assertIn("new file", ch["text"])
+        self.assertEqual(V.single_chunk(self._files(1, 10, binary=(0,)), "b" * 40, "h" * 40), ([], []))
+
+    def test_off_by_default_nothing_changes(self):
+        for nits in (None, True):
+            r0, c0 = self._run(budget=5.0, nits=nits, draft=self.DRAFT, repo_files=self.BIG)
+            r1, c1 = self._run(env={"CRUCIBLE_FIRST_PASS": "chunked"}, budget=5.0, nits=nits, draft=self.DRAFT,
+                               repo_files=self.BIG)
+            self.assertEqual([TestRecallFirst.same(c) for c in c0], [TestRecallFirst.same(c) for c in c1])
+            for r, calls in ((r0, c0), (r1, c1)):
+                self.assertNotIn("first_pass", r)
+                self.assertNotIn("first_pass", r["inputs"])
+                rev = [c for c in calls if c["kind"] == "review"]
+                self.assertGreater(len(rev), 1)                                        # chunked: several passes
+                self.assertTrue(all("House style." in c["prompt"] for c in rev))
+            if nits:
+                self.assertTrue([c for c in c0 if c["kind"] == "bug_sweep"])          # the sweeps run by default
+
+    def test_on_one_call_with_the_angles_and_no_sweeps(self):
+        r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0, nits=True, draft=self.DRAFT,
+                             repo_files=self.BIG)
+        self.assertEqual(r["first_pass"], "single")
+        self.assertEqual(r["inputs"]["first_pass"], "single")
+        rev = [c for c in calls if c["kind"] == "review"]
+        self.assertEqual(len(rev), 1)
+        p = rev[0]["prompt"]
+        self.assertIn(V.SINGLE_ANGLES, p)
+        self.assertIn(V.CAP_SENTENCE, p)
+        self.assertIn("Retry uploads on 503", p)
+        self.assertIn('Second tier, "nits"', p)                                        # --nits still asks for nits
+        self.assertNotIn("House style.", p)
+        self.assertNotIn("Repeat mistakes to watch for", p)
+        self.assertIs(rev[0]["schema"], V.FINDINGS_NITS_SCHEMA)
+        self.assertEqual(r["coverage"]["files"], 3); self.assertTrue(r["coverage"]["complete"])
+        self.assertEqual([c["files"] for c in r["coverage"]["chunks"]], [["a.py", "b.py", "c.py"]])
+        self.assertFalse([c for c in calls if c["kind"] in ("bug_sweep", "nit_sweep")])
+        self.assertIn("single-context first pass", r["bug_sweep"]["skipped"])
+        self.assertIn("single-context first pass", r["nit_sweep"]["skipped"])
+        self.assertTrue(r["findings"] + r["dropped"])                                  # its findings were verified
+        self.assertTrue([c for c in calls if c["kind"] not in ("review",)])
+        # without --nits the prompt has no nit tier and the plain schema
+        _, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single"}, budget=5.0, repo_files=self.BIG)
+        rev = [c for c in calls if c["kind"] == "review"]
+        self.assertEqual(len(rev), 1)
+        self.assertNotIn('Second tier, "nits"', rev[0]["prompt"])
+        self.assertIs(rev[0]["schema"], V.FINDINGS_SCHEMA)
+
+    def test_a_forced_sweep_still_runs(self):
+        r, calls = self._run(env={"CRUCIBLE_FIRST_PASS": "single", "CRUCIBLE_BUG_SWEEP": "1",
+                                  "CRUCIBLE_NITS_SWEEP": "1"}, budget=5.0, nits=True, repo_files=self.BIG)
+        self.assertTrue([c for c in calls if c["kind"] == "bug_sweep"])
+        self.assertTrue([c for c in calls if c["kind"] == "nit_sweep"])
+
+    def test_a_stored_review_is_not_reused_across_the_knob(self):
+        old = {"status": "done", "inputs": {"base": "b", "draft": None, "draft_sha": None}}
+        self.assertIn("CRUCIBLE_FIRST_PASS=single now",
+                      V.stale_inputs(old, dict(old["inputs"], first_pass="single")))
+        self.assertIn("CRUCIBLE_FIRST_PASS=chunked now",
+                      V.stale_inputs(dict(old, inputs=dict(old["inputs"], first_pass="single")), old["inputs"]))
 
 
 class TestRecallFirst(unittest.TestCase):

@@ -214,6 +214,96 @@ def recall_first():
     return os.environ.get("CRUCIBLE_RECALL_FIRST", "").strip().lower() in ("1", "true", "yes")
 
 
+# ---------- single-context first pass (CRUCIBLE_FIRST_PASS=single): an arm, off by default ----------
+# fb-s1 (eval/NOTES 2026-12-04, per-stage cost) spent 54% of $3.78/PR in the chunked first pass, against $0.57 for a
+# whole plain single-context review on the same model and PRs, which reached 9 of 15 flaws to fb-s1's 10. Cache writes
+# were 52% of the pass's spend: every 45k-char chunk is its own agentic call that writes its prompt and every file it
+# reads to the cache, so even a 3-file PR took 2 calls. This arm makes the first pass one call over the whole change,
+# with a short brief (angles to check, no house-style section, no context notes), and turns both sweeps off unless
+# forced. Verification, nits and checks are unchanged. A full review only: an incremental round keeps its chunks.
+# Off, every prompt, schema and cache key is byte-identical to before.
+SINGLE_INLINE_CHARS = 60000          # the diff goes in the prompt up to this; above it the reviewer reads it itself
+SINGLE_INDEX_FILES = 400             # files named in the index of a diff too big to inline
+SINGLE_ANGLES = """\
+        1. Logic: does each changed branch, condition, loop bound, return value and default do what the change needs?
+        2. Error and edge paths: failures, retries, timeouts, empty input, cleanup on every exit path.
+        3. Absent vs empty: a missing key, None/null/undefined treated like "", [] or 0, or the reverse.
+        4. Security: a concrete path from untrusted input to a sink, a guard that a different spelling of the
+           input slips past (case, trailing dot or slash, encoding), authn/authz missing on a new entry point.
+        5. API and compatibility: a changed signature, default, error, wire or file format; callers and other
+           files that rely on what the changed code returns or guarantees and were not updated.
+        6. State and concurrency: shared state, ordering, caching, a value read before it is set.
+        7. Tests: changed behaviour with no test, or a test that cannot fail.
+        8. The PR's promises: what the title and description say the change does, checked against the code."""
+
+
+def first_pass_mode():
+    """CRUCIBLE_FIRST_PASS: "single" (one review call over the whole change, see SINGLE_ANGLES) or "chunked" (default)."""
+    return "single" if os.environ.get("CRUCIBLE_FIRST_PASS", "").strip().lower() == "single" else "chunked"
+
+
+def single_chunk(files, base, sha, inline_max=SINGLE_INLINE_CHARS):
+    """-> ([chunk], uncovered): one chunk naming every non-binary changed file. Its text is the whole diff when that fits
+    in inline_max chars. Otherwise it is an index of the files, riskiest first (diff.review_rank), with each one's size,
+    and the command to read its diff, so no file is left out of the pass and nothing is truncated."""
+    shown = [f for f in files if not f["binary"]]
+    if not shown:
+        return [], []
+    text = "\n".join(f["text"] for f in shown) + "\n"
+    if len(text) <= inline_max:
+        return [{"files": [f["path"] for f in shown], "text": text}], []
+    ranked = sorted(shown, key=lambda f: diff_mod.review_rank(f["path"]))
+    lines = [f"[The diff is {len(text):,} chars over {len(shown)} files, too big to show here. Read each file's diff with "
+             f"`git diff {base[:12]} {sha[:12]} -- <path>`, in this order (riskiest first), and open the files around it.]"]
+    for f in ranked[:SINGLE_INDEX_FILES]:
+        lines.append(f"- {f['path']} ({len(f['text']):,} chars of diff{', new file' if f['added'] else ''})")
+    if len(ranked) > SINGLE_INDEX_FILES:
+        lines.append(f"- ... and {len(ranked) - SINGLE_INDEX_FILES} more: `git diff --stat {base[:12]} {sha[:12]}`")
+    return [{"files": [f["path"] for f in shown], "text": "\n".join(lines) + "\n"}], []
+
+
+def single_pass_prompt(project, sha, base, ch, rules, facts, log, all_files, draft="", nits=False):
+    """The review brief of the single-context first pass (CRUCIBLE_FIRST_PASS=single): review_prompt's role, output
+    rules, severities, facts and project rules, with SINGLE_ANGLES in place of the per-hunk reading recipe, and no
+    house-style section or context notes. The description goes in as the change's claims (angle 8)."""
+    p = textwrap.dedent(f"""\
+        You are a strict senior maintainer of {project.replace('__', '/')} reviewing an outside contributor's change
+        BEFORE it is submitted upstream. The checkout is at the change's HEAD ({sha[:10]}); the base is {base[:10]}.
+
+        Review the whole change in this one pass. Read the diff below, then open only the code you need to confirm
+        or rule out a problem (an enclosing function, a caller, a test). Check every changed file against each angle:
+{SINGLE_ANGLES}
+
+        {CAP_SENTENCE}
+        Every finding needs a concrete file and line in the NEW file, and a "wrong_if": the specific observation
+        that would prove it false. Set caused_by_this_change / reachable_in_real_use honestly. When a finding is
+        about something missing (no test, no docs), cite the code it is about and list in "anchor_files" where the
+        missing piece would go. Don't report style or the description's wording.
+
+        {SEVERITY_DEFS}
+
+        The PR's title and description, as it will be submitted:
+        {draft[:5000] or '(none)'}
+
+        Facts from running the project's own checks (treat as true):
+        {facts}
+
+        Project rules:
+        {rules}
+
+        Commits in this change:
+        {log}
+
+        All files in the change: {', '.join(all_files)}
+        Diff:
+        {ch['text']}
+        """)
+    if not nits:
+        return p
+    anchor = "missing piece would go."
+    return p.replace(anchor, anchor + "\n" + textwrap.dedent(NITS_NOTE).rstrip("\n"), 1)
+
+
 def _uncapped(schema):
     """`schema` with no maxItems on its findings list (the RECALL_FINDINGS_MAX guard is applied to the output)."""
     items = {k: v for k, v in schema["properties"]["findings"].items() if k != "maxItems"}
@@ -516,6 +606,8 @@ def sweep_skip_reason(limit, spent, remaining):
     mode = sweep_mode()
     if mode == "off":
         return "off (CRUCIBLE_NITS_SWEEP=0)"
+    if mode == "auto" and first_pass_mode() == "single":
+        return "off with the single-context first pass (CRUCIBLE_FIRST_PASS=single; CRUCIBLE_NITS_SWEEP=1 runs it anyway)"
     if sweep_cap_usd() < SWEEP_MIN_USD:
         return f"its cap (CRUCIBLE_NITS_SWEEP_USD) is under ${SWEEP_MIN_USD:.2f}"
     if limit is None:
@@ -625,6 +717,8 @@ def bug_sweep_skip_reason(limit, spent, remaining, seat_ran=False):
     mode = bug_sweep_mode()
     if mode == "off":
         return "off (CRUCIBLE_BUG_SWEEP=0)"
+    if mode == "auto" and first_pass_mode() == "single":
+        return "off with the single-context first pass (CRUCIBLE_FIRST_PASS=single; CRUCIBLE_BUG_SWEEP=1 runs it anyway)"
     if mode == "auto" and seat_ran:
         return "off: the second review seat took its budget (CRUCIBLE_SEATS=2; CRUCIBLE_BUG_SWEEP=1 runs it anyway)"
     if bug_sweep_cap_usd() < SWEEP_MIN_USD:
@@ -2490,6 +2584,7 @@ def review_inputs(repo, base, draft=None, no_exec=False, nits=False, lens=False,
     two = {"seats": 2} if seats() > 1 else {}          # recorded only when on, like no_exec and nits
     two |= {"recall_first": True} if recall_first() else {}
     two |= {"verify_batch": True} if verify_batch_on() else {}
+    two |= {"first_pass": "single"} if first_pass_mode() == "single" else {}
     if lens:                                           # a lens never reads the draft, so it can't depend on it
         return {"base": base, "draft": None, "draft_sha": None, "lens": True,
                 **({"no_exec": True} if no_exec else {}), **({"nits": True} if nits else {}), **au, **two}
@@ -2583,6 +2678,9 @@ def stale_inputs(prev, inputs):
     if bool(inputs.get("verify_batch")) != bool(old.get("verify_batch")):   # either way: another keep rule
         return ("it was verified " + ("one finding per call" if inputs.get("verify_batch") else "in batches, kept unless disproved")
                 + " (CRUCIBLE_VERIFY_BATCH=" + ("1" if inputs.get("verify_batch") else "0") + " now)")
+    if inputs.get("first_pass") != old.get("first_pass"):     # either way: another first pass, not a superset
+        return ("its first pass was " + ("chunked" if inputs.get("first_pass") else "one single-context call")
+                + " (CRUCIBLE_FIRST_PASS=" + (inputs.get("first_pass") or "chunked") + " now)")
     if old.get("author") != inputs.get("author"):
         return "the --author models changed since its last review"
     return None
@@ -2809,6 +2907,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         # nor across the verify-batch knob: carried verdicts were reached under the other keep rule
         if prev_rev is not None and bool((prev_rev.get("inputs") or {}).get("verify_batch")) != verify_batch_on():
             prev_sha, prev_rev = None, None
+        # nor across the first-pass knob: the single pass is a full review's shape (an incremental round is chunked)
+        if prev_rev is not None and ((prev_rev.get("inputs") or {}).get("first_pass") == "single") != (
+                first_pass_mode() == "single"):
+            prev_sha, prev_rev = None, None
         carried, carried_dropped, reverify = [], [], []
         if prev_sha:
             delta = git(repo, "diff", "--unified=5", "--no-color", f"{prev_sha}..HEAD")
@@ -2841,7 +2943,12 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                      "reverified": len(reverify), "amended": amended, "prior_dropped": prior_dropped}
         else:
             digested = catalog.digest_files(files, lambda p: git_blob(repo, base, p), lambda p: git_blob(repo, sha, p))
-            chunks, uncovered = diff_mod.chunk(files)
+            single = first_pass_mode() == "single"
+            chunks, uncovered = single_chunk(files, base, sha) if single else diff_mod.chunk(files)
+            if single:
+                record["first_pass"] = "single"
+                log("  single-context first pass (CRUCIBLE_FIRST_PASS=single): one review call over the whole change, "
+                    "no bug or nit sweep unless forced")
             pprev, reverify = prior_open(repo, project, sha) if prior_open_on() else (None, [])
             for f in reverify:
                 f["stage"] = stage_of(f)
@@ -2887,6 +2994,12 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             if nits:
                 docs = "\n".join(x for x in (callers_note(repo, base, sha, files, ch), fields_note(repo, sha, files, ch),
                                               mentions_note(repo, sha, files, ch), docs) if x)
+            if record.get("first_pass") == "single":
+                prompt = single_pass_prompt(project, sha, base, ch, rules, facts, clog, all_files, draft_text, nits)
+                key_prompt = single_pass_prompt(project, sha, base, ch, rules, fkey, clog, all_files, draft_text, nits)
+                if lens:
+                    prompt, key_prompt = lens_prompt(prompt), lens_prompt(key_prompt)
+                return prompt, hashlib.sha256((review_model + "\0" + key_prompt).encode()).hexdigest()[:32], ""
             prompt = review_prompt(project, sha, base, ch, rules, mem, facts, clog, all_files, house,
                                    draft_text if i == 1 else "(reviewed in pass 1)", dlabel, measured, since, nits, docs,
                                    recall, draft_text)

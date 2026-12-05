@@ -1,4 +1,4 @@
-"""arm_reach.py <run> [--ref r8train] : the pre-registered bars of a one-knob arm on the 13 stage-1 TRAIN PRs (eval/NOTES
+"""arm_reach.py <run> [--ref r8train] [--cost 1.20] : the pre-registered bars of a one-knob arm on the 13 stage-1 TRAIN PRs (eval/NOTES
 2026-12-03 "Fable 5.2 as the reviewer ... pre-registered"), read off a stored ReviewBench run at $0. TRAIN only: refuses
 any key of the sealed held-out 50 or FINAL 84. Written and committed before the arm's run exists.
 
@@ -10,7 +10,8 @@ Bars:
   G  the arm reaches >= 3 of T                         (the gate every lever since 11-30 was held to)
   L  of the flaws ref credits on the 13, the arm loses <= 2   (seat-s1 and rf-s1 each lost 2: round noise)
   P  high-view micro precision over the 13 >= 90%     (stage1.HIGH_P_MIN)
-  C  mean cost_usd over the 13 <= 4.05                (the amended stage-1 cap, eval/NOTES 11-29)
+  C  mean cost_usd over the 13 <= 4.05                (the amended stage-1 cap, eval/NOTES 11-29); --cost sets another
+     cap registered for the arm (cp-s1: 1.20, eval/NOTES 2026-12-04 "cheap-pass arm")
 Printed only: each miss's where()-cell with the near titles, a miss whose file is in the arm's coverage.missing but
 not ref's re-classed `budget` (still not reached), review_model per PR, and the gained/lost flaws.
 RB: the ReviewBench checkout (default ~/rb-work/ReviewBench)."""
@@ -39,7 +40,7 @@ def budget_reclass(cell, files, rev, rev0):
     return "budget" if cell in ("none", "file") and files & (miss(rev) - miss(rev0)) else cell
 
 
-def main(arm, ref="r8train"):
+def main(arm, ref="r8train", c_max=C_MAX):
     sealed = set()
     for name in ("heldout50", "final84"):
         sealed |= set(json.load(open(f"{B}/corpus/{name}/SEAL.json"))["keys"])
@@ -88,7 +89,7 @@ def main(arm, ref="r8train"):
     bars = [("G", f"reaches >= {G_MIN} of {len(T)} T flaws", len(reached) >= G_MIN, len(reached)),
             ("L", f"loses <= {L_MAX} of {len(ref_cred)} {ref} flaws", len(lost) <= L_MAX, len(lost)),
             ("P", f"high-view micro P >= {HIGH_P_MIN}%", p >= HIGH_P_MIN, f"{p:.1f} ({tp}/{n})"),
-            ("C", f"mean cost_usd <= {C_MAX:.2f}", mean <= C_MAX, f"{mean:.2f}")]
+            ("C", f"mean cost_usd <= {c_max:.2f}", mean <= c_max, f"{mean:.2f}")]
     print()
     for name, what, ok, val in bars:
         print(f"{name} {what}: {'PASS' if ok else 'FAIL'} ({val})")
@@ -99,4 +100,5 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if not a or a[0].startswith("-"):
         sys.exit(__doc__)
-    main(a[0], a[a.index("--ref") + 1] if "--ref" in a else "r8train")
+    main(a[0], a[a.index("--ref") + 1] if "--ref" in a else "r8train",
+         float(a[a.index("--cost") + 1]) if "--cost" in a else C_MAX)
