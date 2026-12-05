@@ -4104,3 +4104,57 @@ C ≤ $2.71, R ≥ 21/30 TRAIN-60 with cr-fable on the 13). Also printed, with n
 - **L or R fails:** the built-in drops credits that crucible-Opus holds, so crucible's harness is buying reach on the 47. fb-w47 then
   runs as registered.
 - **P fails alone:** read the false positive by hand, then decide.
+
+### 2026-12-04 · cr-fable2 (a second `/code-review high` Fable round on the 13): pass rule pre-registered (before the run)
+**Why.** The Fable tie above (fb-s1 10 vs cr-fable 9 of 15) is one round of each. A second built-in round on the same 13 shows
+whether the 9 is the built-in's level or a lucky draw. Same image (`crucible-rb:crfb`), harness and PRS as cr-fable, run `cr-fable2`, about $7.40
+plus the judge. The main session launches it (lanes don't run ReviewBench).
+**Rule, read by `eval/replays/vs_reach.py fb-s1 cr-fable2`:** the tie **holds** if cr-fable2's reach is within 2 of fb-s1's 10 of 15
+flaws, that is ≥ 9 (vs_reach's margin 2: fb-s1 does not beat it). If cr-fable2 reaches ≤ 8, fb-s1 beats that round, so the tie was a
+lucky draw. Report beside it, with no bar: loss (flaws of r8train's 6 not credited, `arm_reach.py cr-fable2` L), mean $/PR, and
+`vs_reach.py cr-fable cr-fable2` (the built-in against itself; a gap of 2 or more there means one round of anything on the 13 is too noisy to rank).
+If a limit stops the run, log the PRs done and the stop line, and read no rule.
+
+### 2026-12-04 · where fb-s1's $3.78/PR goes (per-stage cost, $0, stored review.json)
+Read from `.try-agent-fb-s1/out/*/review.json` (13/13), `tokens_by_kind` and the sweeps' own `cost_usd`. The review-pass cost has the
+sweeps taken out (the 12-03 cost gotcha).
+| stage | model | mean $/PR | share |
+|---|---|---|---|
+| first pass (chunked, 1-8 calls) | Fable | 2.05 | 54% |
+| bug sweep | Fable | 0.37 | 10% |
+| nit sweep | Fable | 0.15 | 4% |
+| verify (strong tier) | Sonnet | 0.69 | 18% |
+| verify (cheap tier) | Haiku | 0.16 | 4% |
+| nit verification | Sonnet | 0.34 | 9% |
+| total | | 3.78 | |
+- **Why the first pass costs 3.6× the whole built-in run** ($2.05 against cr-fable's $0.57 on the same PRs and model): a least-squares fit over
+  the Fable review/sweep calls gives $10/Mtok output, $4/Mtok cache write and $0.10/Mtok cache read, and **cache writes are 52%** of that spend,
+  output 35%, cache reads 13%. Every chunk is its own agentic call (17-35 tool calls each: "read the whole enclosing function, grep its
+  callers, open the test file"). Each one writes its own prompt and every tool result to the cache. The 45k-char chunking splits even a
+  3-file PR (ia-dev, 2 calls, $1.59 against the built-in's $0.49).
+- **What each stage bought (credit_source.py fb-s1, high items):** of 16 credited high items, the first pass raised 13 (10 alone, 3 with the bug
+  sweep restating them). The bug sweep alone raised 1 (entebus [32]), the nit pass 1 (Maui [3]) and the nit sweep 1 (android [2]). The two flaws
+  fb-s1 credits and cr-fable doesn't (entebus [32], Maui [3]) come from the sweep and the nit route, not the first pass.
+- **Cheapest stage to cut: the bug sweep** ($0.37/PR, 10%) costs the least per flaw lost: 1 sole high credit on 13 PRs, and that
+  credit is one of crucible's two edges over the built-in. The **biggest saving is the first pass's shape** (one context instead
+  of chunks, and less tool reading), not any single stage. That is the arm below.
+
+### 2026-12-04 · cheap-pass arm (`CRUCIBLE_FIRST_PASS=single`, Fable): bars pre-registered (before the build and the run)
+**Why.** johnr 12-04: "/code-review (Fable) 9 / $0.57 ... maybe we cheapen our part." The table above puts 54% of the cost in the chunked first
+pass. The arm swaps **only the first pass**: **one** review call over the whole change (the diff inline up to a char cap; above it the
+file list riskiest first, and the reviewer reads each diff itself), with a short crucible-written brief. That brief lists eight
+angles (logic, error/edge paths, absent vs empty, security, API/compat, state/concurrency, tests, what the title/description promises), at most 10 findings, and no
+house-style section or context notes. The bug sweep and the nit sweep are off with it. Unchanged: crucible's tiered verifier, nit
+verification of the pass's own nits, scanner, checks and budget ($5). Ideas only: no text from the built-in's prompt (never read).
+Run `cp-s1`, image built from the main SHA that adds the knob, the same 13 TRAIN PRs as fb-s1 (indices 7 8 13 25 29 86 90 92 151 192 2 5 19),
+`CRUCIBLE_REVIEW_MODEL=claude-fable-5-2`, harness as fb-s1. The main session runs it.
+**Bars: fb-s1's four plus cost, read by `eval/replays/arm_reach.py cp-s1`** (the same script and reading as fb-s1):
+G ≥ 3 of the 8 T flaws, L ≤ 2 of r8train's 6 lost, high-view P ≥ 90%, and **C ≤ $1.20/PR** (johnr's bar, replacing fb-s1's $4.05).
+Printed, no bar: `vs_reach.py cp-s1 cr-fable` and `vs_reach.py fb-s1 cp-s1` (flaws /15), all-severity micro P (fb-s1 90.2, cr-fable 85.5).
+**$0 forecast (not a bar).** Reach should sit near cr-fable's (9/15, T 3), because the verifier dropped ≤ 1 finding per PR in fb-s1. So G and L
+probably pass at the margin, and entebus [32] (sweep) is probably lost. Cost: the pass at about $0.6 if it behaves like the built-in, plus verification
+at fb-s1's $0.066 per finding × ≤ 10, plus nits at $0.01 each ≈ **$1.3-1.4/PR, so C is at risk**. If C fails while G/L/P pass, the next arm
+targets verification cost alone (one knob), not the pass.
+**What each outcome leads to.** All five pass → crucible on this setting gives fb-s1-level reach at about a third of the cost.
+Register it on the 47 (cp-w47) before any default change. G or L fails → the chunked pass or the sweeps buy reach the single
+context can't: name which flaws were lost. P fails → read the false positives by hand.
