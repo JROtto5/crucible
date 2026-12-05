@@ -13453,7 +13453,8 @@ class TestPassReads(unittest.TestCase):
                       "git diff --stat-width=80 abc1234 HEAD", "git diff --dirstat=files abc1234 HEAD",
                       "git diff --shortstat abc1234 HEAD", "git diff --name-status abc1234 HEAD",
                       "git diff --summary abc1234 HEAD", "git diff --compact-summary abc1234 HEAD",
-                      "git diff --check abc1234 HEAD", "git diff --quiet abc1234 HEAD", "git diff --exit-code abc1234 HEAD"):
+                      "git diff --check abc1234 HEAD", "git diff --quiet abc1234 HEAD", "git diff --exit-code abc1234 HEAD",
+                      "git diff --dirstat-by-file abc1234 HEAD", "git diff --cumulative abc1234 HEAD"):
             self.assertEqual(c(quiet), "other", quiet)
         self.assertEqual(c("git diff --stat --patch abc1234 HEAD"), "rediff")
         self.assertEqual(c("git log -p --stat abc1234..HEAD"), "rediff")
@@ -13487,6 +13488,21 @@ class TestPassReads(unittest.TestCase):
                 mc(hostile)
             self.assertEqual(sorted(os.listdir(root)), ["src"])
             self.assertEqual(os.listdir(os.path.join(root, "src")), ["a.rs"])
+
+    def test_reruns_close_stdin(self):
+        """A re-run reader with no file (`wc`, `cat -`, a Grep) must not read the replay's own stdin (review199)."""
+        import tempfile
+        from unittest import mock
+        m = self._m()
+        seen = []
+        real = m.subprocess.run
+        def spy(*a, **kw):
+            seen.append(kw.get("stdin"))
+            return real(*a, **kw)
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(m.subprocess, "run", spy):
+            m.measure_call({"tool": "Bash", "arg": "wc"}, root, {"PATH": "/usr/bin:/bin"}, set(), True)
+            m.measure_call({"tool": "Grep", "arg": "x"}, root, {"PATH": "/usr/bin:/bin"}, set(), True)
+        self.assertEqual(seen, [m.subprocess.DEVNULL] * 2)
 
     def test_read_chars(self):
         m = self._m()
