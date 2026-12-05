@@ -3031,7 +3031,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             if hit:
                 if isinstance(pbudget, ShareBudget):
                     pbudget.skip()
-                return ch, docs, hit, 0, {"files": ch["files"], "status": "reviewed", "cached": True}
+                return ch, docs, hit, 0, {"files": ch["files"], "status": "reviewed", "cached": True,
+                                          **({"indexed": True} if ch.get("indexed") else {})}
             log(f"  review pass {i}/{len(chunks)}: {', '.join(ch['files'])[:90]}")
             call = pbudget.slot() if isinstance(pbudget, ShareBudget) else pbudget
             try:
