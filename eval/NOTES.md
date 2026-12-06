@@ -4550,8 +4550,7 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
 - **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys at the first count. **Every count in this entry is the first count.** The committed `.out`
   is a later snapshot that holds this change's own self-review rounds, so its store-size counts (reviews, rows, keys, multi-head keys and rows, pairs, carries,
   same-id carries, kept) are higher. What the read rests on is the same in both: the flagged 46 (34 keys, the same seeded 40), the 6 repeats, the
-  2 id-only carries, the 1 changed decision, 0 unjoined and 0 unmapped. `publish_claims.py`'s 122 is its deduped cue-hit count; the `.out` prints
-  the cue-hit keys before that dedupe (a key per (repo, id), all rounds), and the 7 R rows. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
+  2 id-only carries, the 1 changed decision, 0 unjoined and 0 unmapped. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
   claim re-raised across rounds. Ids repeated inside one review.json: 6 (the `REPEAT` lines), all `CR-fa08d0bc` "No PR description", dropped twice in the same
   round (two passes raised it). Dropped rows are never answerable, so it's harmless. Consecutive cross-head pairs: 3,965. **Flagged: 46.** The rule
   gives a seeded 40 for the hand read:
@@ -4561,7 +4560,8 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
   | **different claim** | **14** | 11 fixed-title style checks ("Over-commented compared with this file" ×10, "Large new logic with no comments") measuring other added code; 2 "test class after `unittest.main()`" naming another class; 1 "Possible secret" on another token |
   | same title, other change | 4 | "No PR description" on different crucible PRs (the draft is untracked, carry is per branch) |
   So the collisions are **fixed titles**: the scanner and house-style checks, whose title never names the code. None of the 34 flagged keys
-  (all 46 pairs, not only the sample) is one of `publish_claims.py`'s 122 cue hits (the `P1 flagged keys` line), so its 7 R rows and refuted share stand.
+  (all 46 pairs, not only the sample) is a cue-hit key (the `P1 flagged keys` line: 127 keys with a cue in any round, against
+  `publish_claims.out`'s 12-05 snapshot of 122, deduped to the last round), so `publish_claims.py`'s 7 R rows and refuted share stand.
 - **P2:** 139 carried answers, all joined. **2 id-only** (same id, |Δline| > 3), both read by hand. **three-gpu-pathtracer `CR-04624edc`**
   (deferred, 823 → 829): **same claim**, identical text. Mapped through the real diff (object store `work/next/pathtracer-aniso`), 823 → 829
   exactly, so it carries under the new rule too. **crucible `CR-681ff842`** (refuted, "Over-commented", L99 → L492): **different**.
