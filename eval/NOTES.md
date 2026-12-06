@@ -4580,3 +4580,6 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
   which is the 22-of-40 common case. The 14 different-claim pairs only matter where an id is trusted as identity across heads,
   and carry-over is the only such place in crucible (stats and anchoring count per round). `publish_claims.py`'s (repo, id) dedupe
   keeps the last round, and none of its rows is in a collided key.
+- Self-review review216 (1 critical: the `.out` quoted a fake `ghp_` fixture token from a stored finding, now redacted; 3 low: the docstring
+  missed the untracked exception, figures in NOTES the script didn't print, no CHANGELOG self-review record) → 217 (2 low: repeats counted
+  from the printed line, REPEAT titles unredacted) → 218-221 (4 low, NOTES' snapshot accounting) → review222 GREEN; suite 776 OK.
