@@ -12068,6 +12068,49 @@ class TestStage1Claims(unittest.TestCase):
 
 
 
+class TestListPrice(unittest.TestCase):
+    """eval/replays/list_price.py: stored tokens priced at 2.1.319's OAuth rates reproduce the logged cost, and at list
+    a Fable call costs 4x its logged output/input/write and 2x its cache read (eval/NOTES 2026-12-06, the cost probe)."""
+
+    def setUp(self):
+        import importlib.util, tempfile
+        self.t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "list_price.py")
+        spec = importlib.util.spec_from_file_location("list_price", p); self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+
+    def put(self, run, key, doc):
+        d = os.path.join(self.t, f".try-agent-{run}", "out", key); os.makedirs(d, exist_ok=True)
+        json.dump(doc, open(os.path.join(d, "review.json"), "w"))
+
+    def test_reprices_fable_and_leaves_opus_and_lists_missing(self):
+        import contextlib, io
+        fab = {"input": 54, "output": 46823, "cache_read": 2470726, "cache_creation": 121861}   # cp-s1's first stored pass
+        son = {"input": 18, "output": 2218, "cache_read": 200500, "cache_creation": 9619}
+        self.put("f", "o_r_1-a", {"cost_usd": 1.2836, "tokens_review": {"by_model": {"claude-fable-5-2": fab}},
+                                  "tokens_verify": {"by_model": {"claude-sonnet-5-5": son}}})
+        self.put("f", "o_r_2-b", {"cost_usd": 1.0, "tokens_review": {"by_model": {"claude-fable-5-2": fab}, "cached_calls": 1}})
+        self.put("f", "o_r_3-c", {"cost_usd": 1.0, "tokens_review": {"by_model": {"gpt-x": fab}}})
+        self.put("f", "sealed_1", {"cost_usd": 1.0})
+        self.put("o", "o_r_1-a", {"cost_usd": 2.4057, "tokens_review": {"by_model": {"claude-opus-5-5": fab}}})
+        rows, missing = self.m.read_run(self.t, "f", {"sealed_1"})
+        self.assertEqual(missing, ["o_r_2-b", "o_r_3-c", "sealed"])          # cached, unknown model, sealed: never 0
+        pr, logged, cli, lst, fable = rows[0]
+        self.assertAlmostEqual(cli, logged, places=3)                          # the CHECK: CLI rates give the logged $
+        self.assertAlmostEqual(fable, (54 * 8 + 46823 * 40 + 121861 * 16 + 2470726 * 0.2) / 1e6, places=6)
+        self.assertAlmostEqual(lst - fable, 0.0807, places=3)                  # Sonnet's share doesn't move
+        (_, logged, cli, lst, _), = self.m.read_run(self.t, "o")[0]
+        self.assertAlmostEqual(cli, lst); self.assertAlmostEqual(cli, logged, places=3)   # Opus is priced right already
+        os.makedirs(os.path.join(self.t, "corpus", "heldout50"))
+        json.dump({"keys": ["sealed_1"]}, open(os.path.join(self.t, "corpus", "heldout50", "SEAL.json"), "w"))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.m.main(["f", "o", "none", "--root", self.t])
+        s = buf.getvalue()
+        self.assertIn("0/1", s); self.assertIn("missing", s); self.assertIn("none ", s)
+        self.assertNotIn("sealed_1", s); self.assertIn("o_r_3-c,sealed", s)
+
+
 class TestCreditSourceTag(unittest.TestCase):
     """eval/replays/credit_source.py tag(): the review.json `stage` field first, the old flags for stored runs."""
     def test_stage_first_flags_for_older_runs(self):
