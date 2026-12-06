@@ -4415,7 +4415,7 @@ The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which BLAZE asked for too (12
   over the R rows, with a Wilson 95% interval. Also reported: how many R rows the knob's two-cue rule (`release_note`) would fire on.
 - **No bar.** It's a baseline. What it decides: if R is < 5, the store can't test the knob (only a run that raises the shape can), and that's
   the line we give BLAZE.
-**Read** (`eval/replays/publish_claims.py`, output committed as `publish_claims.out`; local store, $0): 2,421 deduped claims, **122 cue
+**Read** (`eval/replays/publish_claims.py`, output committed as `publish_claims.out`; local store, $0): 2,424 deduped claims (the store grows with each review, so the `.out` is a snapshot; 2,421 at b0d1534, same hits), **122 cue
 hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine version", "shipped in v0.9.18" API-compat claims, PR-text
 "published"). **Refuted 6 of 7 = 85.7%, Wilson 95% 48.7-97.4**. In the last 14 days, n = 1 (refuted). **The two-cue rule fires on 0 of 7.**
 - Why the 6 were refuted, from each verdict's evidence: 4 on the code at HEAD (not caused by this change ×2, no entry-point guard in the
