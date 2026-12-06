@@ -23,7 +23,7 @@ findings file out.
   (`RB_CONFIG_MAX_FINDINGS=N` caps it; the first run capped at 60). PR-text findings and findings
   without a line are left out.
 
-- `effort_probe/`: a $0 check of what an image's CLI sends (reasoning effort, `max_tokens`) per model and `--effort`, against a local stub that answers 400 (`docker run --rm --network none -v "$PWD/bench/reviewbench/effort_probe:/p:ro" --entrypoint sh IMAGE /p/probe.sh`). Re-run it when an image's CLI changes: without `--effort` the default depends on the model (eval/NOTES 2026-12-06).
+- `effort_probe/`: a $0 check of what an image's CLI sends (reasoning effort, `max_tokens`) per model and `--effort`, against a local stub that answers 400 (`docker run --rm --network none -v "$PWD/bench/reviewbench/effort_probe:/p:ro" --entrypoint sh IMAGE /p/probe.sh`; `-e PROMPT="/code-review high" -e ALL=1` shows the built-in's own requests). Re-run it when an image's CLI changes: without `--effort` the default depends on the model and on the command (eval/NOTES 2026-12-06).
 
 `RB_CONFIG_KEEP_REVIEW=1` also leaves crucible's `review.json` next to `findings.json` (private runs: it is how
 nits are told apart from findings when reading the judge's output).
