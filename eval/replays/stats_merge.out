@@ -1,0 +1,166 @@
+Q1: flagged keys 34; with a row stats counts 27
+  KEY JROtto5__crucible CR-06b09d3d counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-0d289488 counted=True pairs=2 source/method={'review/read': 3, 'review/executed': 1}
+  KEY JROtto5__crucible CR-13985fa6 counted=False pairs=1 source/method={'style/None': 2}
+  KEY JROtto5__crucible CR-1d571d2b counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-1ea8bcb2 counted=True pairs=1 source/method={'review/read': 1, 'review/executed': 1}
+  KEY JROtto5__crucible CR-38d022d8 counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-3d7bcb4b counted=False pairs=3 source/method={'style/None': 6}
+  KEY JROtto5__crucible CR-3f6d066f counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-5acece37 counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-5ceebe73 counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-5e01acf5 counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-622a4a65 counted=True pairs=2 source/method={'review/executed': 4}
+  KEY JROtto5__crucible CR-681ff842 counted=False pairs=6 source/method={'style/None': 12}
+  KEY JROtto5__crucible CR-6979334b counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-81246b74 counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-82507ada counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-aa6dae05 counted=True pairs=1 source/method={'review/read': 1, 'review/executed': 1}
+  KEY JROtto5__crucible CR-b44c2b04 counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-b79d6c4a counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-c0507ed2 counted=False pairs=1 source/method={'style/None': 2}
+  KEY JROtto5__crucible CR-c6e09eee counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-ccfdc99e counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-d2094e6a counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-d418df2c counted=False pairs=1 source/method={'scanner/None': 2}
+  KEY JROtto5__crucible CR-e7d473d5 counted=True pairs=1 source/method={'review/read': 1, 'review/executed': 1}
+  KEY JROtto5__crucible CR-f1276727 counted=True pairs=1 source/method={'review/executed': 2}
+  KEY JROtto5__crucible CR-f579916d counted=True pairs=1 source/method={'review/read': 2}
+  KEY JROtto5__crucible CR-fa08d0bc counted=True pairs=2 source/method={'review/executed': 2, 'review/read': 2}
+  KEY ValveSoftware__gamescope CR-4f7c40e9 counted=True pairs=1 source/method={'review/read': 2}
+  KEY colyseus__schema CR-94c1584b counted=False pairs=1 source/method={'style/None': 2}
+  KEY colyseus__schema CR-fa08d0bc counted=True pairs=3 source/method={'review/executed': 6}
+  KEY gkjohnson__three-mesh-bvh CR-5e668a41 counted=True pairs=1 source/method={'review/read': 2}
+  KEY gkjohnson__three-mesh-bvh CR-94c1584b counted=False pairs=1 source/method={'style/None': 2}
+  KEY gkjohnson__three-mesh-bvh CR-f325f9fd counted=True pairs=1 source/method={'review/executed': 2}
+  PAIR JROtto5__crucible CR-06b09d3d crucible/review.py L1562->L1587 dropped->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: Per-call cap of remaining/3 is tighter than the old serial cap, so passes can now fail that used to succeed
+    A: A serial pass could use everything above the nit hold. A parallel pass is now limited to a third of that, and the CLI aborts a pass that crosses --max-budget-usd. The pass's spend is lost and it fails with a generic CLI error, not HELD_PASS_REASON. Review pass
+    B: A serial pass could use everything above the nit hold. A parallel pass is now limited to a third of that, and the CLI aborts a pass that crosses --max-budget-usd. The pass's spend is lost and it fails with a generic CLI error, not HELD_PASS_REASON. Review pass
+  PAIR JROtto5__crucible CR-0d289488 PR_DRAFT.md L1->L1 dropped->dropped 9d1db233->3e10c1e4 jac=0.10
+    title: No PR description supplied
+    A: The draft is "(none)". The reviewer is not told what was tested, that older reviews without `inputs` will all be redone once, or that previously failed reviews are now retried without `--force`. The CHANGELOG line also bundles two changes (the rerun fix and th
+    B: The change alters what the review flags as length and testing evidence. It has no description covering the trade-off. `body_words` errs toward not flagging length, and the regex gets looser, in this case with a regression. It also gives no before/after numbers
+  PAIR JROtto5__crucible CR-0d289488 PR_DRAFT.md L1->L1 dropped->dropped a7f7f75b->1b908856 jac=0.22
+    title: No PR description supplied
+    A: The change alters what the review flags as length and testing evidence. It has no description covering the trade-off. `body_words` errs toward not flagging length, and the regex gets looser, in this case with a regression. It also gives no before/after numbers
+    B: The draft is empty, so there are no reviewer call-outs: before/after numbers (the $19.45 → $1.92 figures exist only in the CHANGELOG), the risky line (the digest replacing `f["text"]` and bypassing hunk splitting), the opt-out, or how it was tested. Readiness 
+  PAIR JROtto5__crucible CR-1d571d2b crucible/review.py L1615->L1642 findings->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: `calls` counts chunks that never take a slot, and the wiring is untested
+    A: `calls=len(chunks)-1` assumes every later chunk calls `slot()`. A cache hit returns in `run_pass` before `pbudget.slot()` (line 1593), so `taken` never reaches `calls` when any later pass is cached. The real tail pass then still divides by more than 1. This is
+    B: `calls=len(chunks)-1` assumes every later chunk calls `slot()`. A cache hit returns in `run_pass` before `pbudget.slot()` (line 1593), so `taken` never reaches `calls` when any later pass is cached. The real tail pass then still divides by more than 1. This is
+  PAIR JROtto5__crucible CR-1ea8bcb2 crucible/modelreplay.py L331->L360 findings->dropped d19a2833->af2ea891 jac=1.00
+    title: "This run spent" omits the cost of an arm that was paid for and then rejected
+    A: `spent` is only incremented after run_arm returns. run_arm raises Failed for an incomplete review, a wrong review model, or an unfinished status. Those reviews were already billed but add nothing to `spent`. The report line and the changelog both claim the fig
+    B: `spent` is only incremented after run_arm returns. run_arm raises Failed for an incomplete review, a wrong review model, or an unfinished status. Those reviews were already billed but add nothing to `spent`. The report line and the changelog both claim the fig
+  PAIR JROtto5__crucible CR-38d022d8 tests/test_core.py L6945->L6979 findings->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: No test covers the `_Slot` clamp or the double release
+    A: `_Slot.remaining()` clamps to `min(cap - own, parent remaining)`, and `release()` is made idempotent with `done`. `test_share_budget` never exercises either: the parent never runs out before a slot's own cap, and `release()` is never called twice. The threaded
+    B: `_Slot.remaining()` clamps to `min(cap - own, parent remaining)`, and `release()` is made idempotent with `done`. `test_share_budget` never exercises either: the parent never runs out before a slot's own cap, and `release()` is never called twice. The threaded
+  PAIR JROtto5__crucible CR-3f6d066f tests/test_core.py L4115->L4174 dropped->dropped 70f93fb6->5ef0732c jac=1.00
+    title: Stats merge of `no_tools` across reviews has no test for the False case
+    A: The stats aggregation in collect() ANDs `no_tools` across reviews and skips reviews where `calls` is 0. test_stats_by_call_kind only feeds `no_tools=True` kinds, so the AND and the calls==0 guard are never exercised. A kind that is no-tools in one review and t
+    B: The stats aggregation in collect() ANDs `no_tools` across reviews and skips reviews where `calls` is 0. test_stats_by_call_kind only feeds `no_tools=True` kinds, so the AND and the calls==0 guard are never exercised. A kind that is no-tools in one review and t
+  PAIR JROtto5__crucible CR-5acece37 crucible/modelreplay.py L288->L316 dropped->dropped d19a2833->af2ea891 jac=1.00
+    title: Cached rounds go first in plain newest-first order, so the project-balanced sample is lost
+    A: `done` takes the first n fully-cached rounds from `have` (sorted by start time only). pick(), which exists so one busy project doesn't fill the sample, is applied only to the remainder. Once enough rounds are cached, a larger run is a newest-first sample domin
+    B: `done` takes the first n fully-cached rounds from `have` (sorted by start time only). pick(), which exists so one busy project doesn't fill the sample, is applied only to the remainder. Once enough rounds are cached, a larger run is a newest-first sample domin
+  PAIR JROtto5__crucible CR-5ceebe73 tests/test_core.py L6948->L6982 findings->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: Parallel-pass test never checks that passes actually overlap
+    A: test_parallel_passes_keep_chunk_order_and_the_budget says early passes finish last so that chunk-order merging is exercised. Nothing asserts that two review calls were ever in flight together (no concurrency counter or max-in-flight check). The assertions on c
+    B: test_parallel_passes_keep_chunk_order_and_the_budget says early passes finish last so that chunk-order merging is exercised. Nothing asserts that two review calls were ever in flight together (no concurrency counter or max-in-flight check). The assertions on c
+  PAIR JROtto5__crucible CR-5e01acf5 tests/test_core.py L3324->L7493 dropped->findings 3a669388->a3992766 jac=0.29
+    title: New test class is defined after the `unittest.main()` guard
+    A: `TestLengthLeftToHouseCheck` comes after `if __name__ == "__main__": unittest.main()`. Running the file directly (`python tests/test_core.py`) executes main() before the class exists, so none of the five new tests run. The CHANGELOG entry for 11-07 lists exact
+    B: TestLensMode was appended below the `if __name__ == "__main__": unittest.main()` block. Discover imports the whole module, so CI is fine. Running `python3 tests/test_core.py` calls main() before the class exists and silently runs none of the new tests. Every o
+  PAIR JROtto5__crucible CR-622a4a65 tests/test_core.py L3262->L3295 dropped->dropped 719838fc->81558a25 jac=1.00
+    title: The UTF-8 write is untested; the only new test replaces keep_draft with a mock
+    A: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSError, ValueError)`. If encoding="utf-8" 
+    B: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSError, ValueError)`. If encoding="utf-8" 
+  PAIR JROtto5__crucible CR-622a4a65 tests/test_core.py L3295->L3317 dropped->dropped 81558a25->4fdc54ed jac=1.00
+    title: The UTF-8 write is untested; the only new test replaces keep_draft with a mock
+    A: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSError, ValueError)`. If encoding="utf-8" 
+    B: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSError, ValueError)`. If encoding="utf-8" 
+  PAIR JROtto5__crucible CR-6979334b crucible/modelreplay.py L369->L398 dropped->dropped d19a2833->af2ea891 jac=1.00
+    title: "this run spent" omits arms paid for on rounds that were left out
+    A: The figure sums `cost` only over arms in `rows`. When a round is dropped because a later arm failed, any arm already paid for on that round is saved but absent from rows. Failed arms add nothing either. The report states exactly what this run spent when it was
+    B: The figure sums `cost` only over arms in `rows`. When a round is dropped because a later arm failed, any arm already paid for on that round is saved but absent from rows. Failed arms add nothing either. The report states exactly what this run spent when it was
+  PAIR JROtto5__crucible CR-81246b74 tests/test_core.py L3715->L4964 dropped->findings 003b1a22->2591de54 jac=0.54
+    title: New test class is defined after the `if __name__ == "__main__"` block
+    A: `TestTokenMetering` was appended after `unittest.main()`'s guard. `python3 tests/test_core.py` runs `unittest.main()` before the class exists, so the new tests are silently skipped. They only run under discover or pytest.
+    B: TestMigrationOrder is appended below `unittest.main()`. Under `python -m unittest discover` or pytest it is collected. Under `python tests/test_core.py` the guard runs `unittest.main()` before the class exists, so these tests are silently skipped.
+  PAIR JROtto5__crucible CR-82507ada crucible/modelreplay.py L273->L301 dropped->dropped d19a2833->af2ea891 jac=1.00
+    title: Opened file handle is never closed
+    A: `h.update(... + open(f, "rb").read() ...)` leaves closing the handle to the garbage collector. Under `-W error` or PyPy this gives ResourceWarnings. Elsewhere in the project, read_json or `with open` is used.
+    B: `h.update(... + open(f, "rb").read() ...)` leaves closing the handle to the garbage collector. Under `-W error` or PyPy this gives ResourceWarnings. Elsewhere in the project, read_json or `with open` is used.
+  PAIR JROtto5__crucible CR-aa6dae05 crucible/readiness.py L1425->L1456 findings->dropped 7ab3777b->9da6c468 jac=1.00
+    title: Combined hand-edit + stale fixes read as a repeated instruction
+    A: When both `hand` and `stale` are set, `fixes` holds "if so, change the input and run `X` and commit what it writes" and "run `X` and commit what it writes". `dict.fromkeys` dedupes only identical strings. The message becomes "If so, change the input and run `X
+    B: When both `hand` and `stale` are set, `fixes` holds "if so, change the input and run `X` and commit what it writes" and "run `X` and commit what it writes". `dict.fromkeys` dedupes only identical strings. The message becomes "If so, change the input and run `X
+  PAIR JROtto5__crucible CR-b44c2b04 PR_DRAFT.md L1->L1 dropped->dropped 77d736f7->a5a336e7 jac=0.23
+    title: No PR description drafted
+    A: Nothing will be submitted as the PR body. A reviewer gets no note on the trade-off: per-line quote state, where apostrophes and lifetimes can hide churn. They also get no word on how the change was tested, e.g. the GitPython 7386a157 case or the test count. Th
+    B: The PR description that will be submitted is empty. A reviewer gets no summary of what an eval case can now carry, no note that no case uses draft.md yet (so eval numbers can't have changed), and no record of how it was tested (two unit tests, with the draft o
+  PAIR JROtto5__crucible CR-b79d6c4a crucible/readiness.py L1371->L1397 dropped->dropped 7ab3777b->9da6c468 jac=1.00
+    title: Legitimate regeneration is reported as a hand edit when the output's dependency changed, not its named source
+    A: A generated file counts as hand-edited when its single named or stem-matched input is unchanged. Generated output also legitimately changes when something else it depends on changes. Examples: an imported common.proto, an sqlc schema or migration (the header n
+    B: A generated file counts as hand-edited when its single named or stem-matched input is unchanged. Generated output also legitimately changes when something else it depends on changes. Examples: an imported common.proto, an sqlc schema or migration (the header n
+  PAIR JROtto5__crucible CR-c6e09eee crucible/catalog.py L191->L213 findings->dropped 1b908856->788dd0ad jac=1.00
+    title: A large digest is never split or truncated by chunk()
+    A: `digest_files` replaces `f["text"]` with text that has no `@@` hunk markers. `diff.chunk` handles a file over 45,000 chars by splitting on `\n@@`. For the digest, `header = t.split("\n@@",1)[0]` is the whole digest and `parts` is empty, so the whole digest is 
+    B: `digest_files` replaces `f["text"]` with text that has no `@@` hunk markers. `diff.chunk` handles a file over 45,000 chars by splitting on `\n@@`. For the digest, `header = t.split("\n@@",1)[0]` is the whole digest and `parts` is empty, so the whole digest is 
+  PAIR JROtto5__crucible CR-ccfdc99e tests/test_core.py L6927->L6955 dropped->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: New parallel test checks neither chunk order nor the budget bound it names
+    A: The order assertion compares chunk files against the same list sorted by files. With passes=5, every chunk has the identical `files` list, so the assertion is a tautology. Nothing forces calls to finish out of order, so a bug that appended results in completio
+    B: The order assertion compares chunk files against the same list sorted by files. With passes=5, every chunk has the identical `files` list, so the assertion is a tautology. Nothing forces calls to finish out of order, so a bug that appended results in completio
+  PAIR JROtto5__crucible CR-d2094e6a crucible/readiness.py L1408->L1439 dropped->dropped 7ab3777b->9da6c468 jac=1.00
+    title: CI-only warning tells the user to run the codegen command
+    A: When the only problem is two CI writers, `fix` still starts with "Run `<cmd>` and commit what it writes", which does not address the problem.
+    B: When the only problem is two CI writers, `fix` still starts with "Run `<cmd>` and commit what it writes", which does not address the problem.
+  PAIR JROtto5__crucible CR-e7d473d5 tests/test_core.py L8827->L8849 findings->dropped 475a8049->c82040b5 jac=1.00
+    title: `cmd_doctor`'s `--live` branch is never exercised
+    A: The test calls `cli.main(["doctor"])` only without `--live`, and tests `doctor.live` directly. Nothing covers `cmd_doctor` running `live()` after a clean check, exiting 1 when a model call fails, or skipping `live()` when a required check failed. The last case
+    B: The test calls `cli.main(["doctor"])` only without `--live`, and tests `doctor.live` directly. Nothing covers `cmd_doctor` running `live()` after a clean check, exiting 1 when a model call fails, or skipping `live()` when a required check failed. The last case
+  PAIR JROtto5__crucible CR-f1276727 tests/test_core.py L6920->L6948 dropped->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: Parallel-pass test cannot fail on ordering, and the budgeted case never runs the parallel path
+    A: `test_parallel_passes_keep_chunk_order_and_the_budget` is the only run_review-level test of the new threaded path. Its order check compares chunk file lists to the same lists sorted. `_run` builds every chunk from the same `a.py` (`chunk()` repeats each chunk 
+    B: `test_parallel_passes_keep_chunk_order_and_the_budget` is the only run_review-level test of the new threaded path. Its order check compares chunk file lists to the same lists sorted. `_run` builds every chunk from the same `a.py` (`chunk()` repeats each chunk 
+  PAIR JROtto5__crucible CR-f579916d tests/test_core.py L7030->L7074 dropped->dropped 6eb31791->ec23bdf5 jac=1.00
+    title: Floor patches are started/stopped by hand without try/finally
+    A: test_share_budget (floor.start()/floor.stop()) and test_share_budget_under_threads_never_overspends (share_floor.start() inside a loop, stop() after it) patch V.PASS_SLOT_FLOOR_USD manually. If an assertion or exception fires between start and stop, the patch 
+    B: test_share_budget (floor.start()/floor.stop()) and test_share_budget_under_threads_never_overspends (share_floor.start() inside a loop, stop() after it) patch V.PASS_SLOT_FLOOR_USD manually. If an assertion or exception fires between start and stop, the patch 
+  PAIR JROtto5__crucible CR-fa08d0bc PR_DRAFT.md L1->L1 dropped->findings 1d752fe0->046ebb0c jac=0.16
+    title: No PR description
+    A: No description is provided. Reviewers need the failure rate (5 of 415), the trade-off of trusting a cheap-model transcription, the extra haiku call and its cost, and how it was tested.
+    B: The PR has no description. A reviewer isn't told which lines are risky: the 20,000-character cap, the catalog exclusion, or the cache-key change that invalidates every cached incremental review. There are also no before and after numbers and no account of how 
+  PAIR JROtto5__crucible CR-fa08d0bc PR_DRAFT.md L1->L1 dropped->dropped 8e1df2b0->e681d65d jac=0.13
+    title: No PR description
+    A: The PR has no description. A reviewer isn't told which lines are risky: the 20,000-character cap, the catalog exclusion, or the cache-key change that invalidates every cached incremental review. There are also no before and after numbers and no account of how 
+    B: There is no PR description. Reviewers get no call-outs on the risky parts: the new heuristic regexes, the strong 'drop only on misquote' rule, the eval being skipped because evalrun lacks drafts, and the 842-finding replay numbers. The CHANGELOG line carries a
+  PAIR ValveSoftware__gamescope CR-4f7c40e9 tests/test_process.cpp L280->L309 dropped->dropped 9c9bb549->b9266841 jac=1.00
+    title: Reaper test does not cover the reaper itself being signalled
+    A: In real use, gamescope shuts down by SIGTERMing the reaper, either directly or through the PDEATHSIG set by SetDeathSignal. The reaper's handler then SIGTERMs the children, and the reaper must still return the primary child's status. That is the path the new `
+    B: In real use, gamescope shuts down by SIGTERMing the reaper, either directly or through the PDEATHSIG set by SetDeathSignal. The reaper's handler then SIGTERMs the children, and the reaper must still return the primary child's status. That is the path the new `
+  PAIR colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 dropped->dropped 29a1b2cf->9c6eca6a jac=0.23
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: a new hot-path check, the first-instance
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of how it was tested (the tests use Object.d
+  PAIR colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 dropped->dropped 9c6eca6a->65491463 jac=0.23
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: a new hot-path check, the first-instance
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of how it was tested (the tests use Object.d
+  PAIR colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 dropped->dropped 65491463->555a1eee jac=0.23
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: a new hot-path check, the first-instance
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of how it was tested (the tests use Object.d
+  PAIR gkjohnson__three-mesh-bvh CR-5e668a41 src/webgpu/shapecastFns/getClosestPointToPointFn.js L37->L37 findings->findings 7f2a658d->412c4630 jac=0.24
+    title: closestPointToPoint decodes both child boxes twice per internal node
+    A: `getShapecastFn` already decodes `leftBounds`/`rightBounds` for `intersectsBoundsFn` at getShapecastFn.js:238-239. `cppBoundsOrder` then decodes both boxes again from `node.bounds`. That is four extra unpack-and-multiply-add operations for every internal node 
+    B: getShapecastFn.js:235-236 already decodes `leftBounds` / `rightBounds` for `intersectsBoundsFn`. `cppBoundsOrder` then repeats both decodes from `node` and the frame: 12 int-to-float conversions and multiply-adds per internal node. That partly cancels the band
+  PAIR gkjohnson__three-mesh-bvh CR-f325f9fd src/webgpu/shapecastFns/getVertexFn.js L81->L119 dropped->dropped d86b2ce3->ddea945b jac=1.00
+    title: Missing or unusable position gives a null-call crash, not a BVHComputeData error
+    A: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, whose setup() runs `this.proxyNode.proxy
+    B: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, whose setup() runs `this.proxyNode.proxy
+Q2 window since 2026-12-01, as shipped: unique 323, kept 223, dropped 100, fixed 96, deferred 8, refuted 1, unanswered 118
+Q2 with 5 key(s) split per round: unique 323, kept 223, dropped 100, fixed 96, deferred 8, refuted 1, unanswered 118
+context: unique findings in the window 323; holding >= 2 distinct (file, title) 0
