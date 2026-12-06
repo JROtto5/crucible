@@ -13942,5 +13942,48 @@ class TestEffortProbeStub(unittest.TestCase):
                          {"model": "m", "output_config": {"effort": "low"}, "path": "/v1/messages"})
 
 
+
+class TestCostProbeStub(unittest.TestCase):
+    """bench/reviewbench/cost_probe/stub.py: the stand-in API cost_probe points a CLI at. The model under test gets the
+    probe's usage, every other model zero (so the CLI's side calls add $0), on the streamed and the plain path alike."""
+
+    def setUp(self):
+        import importlib.util, threading
+        from http.server import HTTPServer
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bench", "reviewbench",
+                         "cost_probe", "stub.py")
+        spec = importlib.util.spec_from_file_location("cost_probe_stub", p)
+        self.m = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.m)
+        self.m.USAGE.update(input_tokens=1, output_tokens=2, cache_creation_input_tokens=3, cache_read_input_tokens=4)
+        srv = HTTPServer(("127.0.0.1", 0), self.m.Handler)
+        self.addCleanup(srv.server_close)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.url = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def post(self, path, body):
+        import io, urllib.request
+        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), headers={"content-type": "application/json"})
+        with _mock.patch("sys.stdout", io.StringIO()), urllib.request.urlopen(req, timeout=10) as r:
+            return r.headers.get("content-type"), r.read().decode()
+
+    def test_target_model_gets_the_usage_and_others_get_zero(self):
+        want = {"input_tokens": 1, "output_tokens": 2, "cache_creation_input_tokens": 3, "cache_read_input_tokens": 4}
+        with _mock.patch.dict(os.environ, {"TARGET": "claude-fable-5-2"}):
+            ctype, out = self.post("/v1/messages", {"model": "claude-fable-5-2"})
+            self.assertEqual((ctype, json.loads(out)["usage"]), ("application/json", want))
+            _, out = self.post("/v1/messages", {"model": "claude-haiku-5-5"})
+            self.assertEqual(set(json.loads(out)["usage"].values()), {0})
+            ctype, out = self.post("/v1/messages?beta=true", {"model": "claude-fable-5-2", "stream": True})
+            self.assertEqual(ctype, "text/event-stream")
+            events = [json.loads(l[6:]) for l in out.splitlines() if l.startswith("data: ")]
+            self.assertEqual([e["type"] for e in events][0], "message_start")
+            start, delta = events[0]["message"]["usage"], next(e for e in events if e["type"] == "message_delta")["usage"]
+            # the CLI takes input and cache fields from message_start and output from message_delta
+            self.assertEqual({**start, "output_tokens": delta["output_tokens"]}, want)
+            self.assertEqual(start["output_tokens"], 0)
+            self.assertEqual(json.loads(self.post("/v1/messages/count_tokens", {"model": "x"})[1]), {"input_tokens": 1})
+
+
 if __name__ == "__main__":
     unittest.main()

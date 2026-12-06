@@ -4646,7 +4646,7 @@ So an unknown model falls back to a default price that depends on how the CLI is
 on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn't read here.)
 **Re-pricing the stored runs (`eval/replays/list_price.py`, output `list_price.out`):** per PR, the per-model tokens of `tokens_review` +
 `tokens_verify` are priced at 2.1.319's OAuth table (which must give back the logged `cost_usd`: the CHECK column) and at list.
-**CHECK: 0 of 256 PRs off by more than $0.02**, so the tokens are complete and the cause is the price table alone.
+**CHECK: 0 of 232 priced PRs off by more than $0.02** (the 73 built-in PRs carry no per-model tokens, so they aren't checked), so the tokens are complete and the cause is the price table alone.
 | run | n | logged $/PR | list $/PR | × | Fable's share at list |
 |---|---|---|---|---|---|
 | cp-s1 (single pass, Fable) | 13 | 1.64 | **4.29** | 2.61 | 3.64 |
