@@ -1,5 +1,12 @@
-P1: 1041 reviews, 6433 rows, 2462 keys; 1781 keys span >= 2 heads (5752 rows); ids repeated inside one review.json: 6
+P1: 1042 reviews, 6441 rows, 2470 keys; 1781 keys span >= 2 heads (5752 rows); ids repeated inside one review.json: 6
+  REPEAT flightlessmango__MangoHud 09b785b0d3 CR-fa08d0bc dropped+dropped No PR description
+  REPEAT flightlessmango__MangoHud 3f05119ac5 CR-fa08d0bc dropped+dropped No PR description
+  REPEAT colyseus__schema 654914637a CR-fa08d0bc dropped+dropped No PR description
+  REPEAT colyseus__schema 29a1b2cf57 CR-fa08d0bc dropped+dropped No PR description
+  REPEAT colyseus__schema 555a1eee44 CR-fa08d0bc dropped+dropped No PR description
+  REPEAT colyseus__schema 9c6eca6ad5 CR-fa08d0bc dropped+dropped No PR description
 P1 pairs (consecutive rounds, different head): 3965; flagged 46
+P1 flagged keys 34; in publish_claims cue hits []; R rows []
   FLAG JROtto5__crucible CR-06b09d3d crucible/review.py L1562->L1587 jac=1.00 dropped->dropped
     title: Per-call cap of remaining/3 is tighter than the old serial cap, so passes can now fail that used to succeed
     A: A serial pass could use everything above the nit hold. A parallel pass is now limited to a third of that, and the CLI aborts a pass that crosses --max-budget-usd. The pass's spend is lost and it fails with a generic CLI 
@@ -118,8 +125,8 @@ P1 pairs (consecutive rounds, different head): 3965; flagged 46
     B: When the only problem is two CI writers, `fix` still starts with "Run `<cmd>` and commit what it writes", which does not address the problem.
   FLAG JROtto5__crucible CR-d418df2c tests/test_core.py L762->L186 jac=0.07 findings->findings
     title: Possible secret in added line
-    A: "const tokenHint = 'ghp_abcdefghijklmnopqrstuvwxyz0123';"] + [f"step{i}( n );" for i in range(8)]
-    B: '+    let key = "AKIAIOSFODNN7EXAMPLE1";\n')
+    A: "const tokenHint = '<redacted>';"] + [f"step{i}( n );" for i in range(8)]
+    B: '+    let key = "<redacted>1";\n')
   FLAG JROtto5__crucible CR-e7d473d5 tests/test_core.py L8827->L8849 jac=1.00 findings->dropped
     title: `cmd_doctor`'s `--live` branch is never exercised
     A: The test calls `cli.main(["doctor"])` only without `--live`, and tests `doctor.live` directly. Nothing covers `cmd_doctor` running `live()` after a clean check, exiting 1 when a model call fails, or skipping `live()` whe
@@ -167,3 +174,5 @@ P2: carried answers 139; id-only (same id, |dline| > 3) 2; unjoined 0
   ID-ONLY JROtto5__crucible CR-681ff842 disp=refuted from=29f71b5c77 crucible/review.py L99->L492
     old: Over-commented compared with this file | added code has 42.4 comment lines/100 vs the file's 7.8
     new: Over-commented compared with this file | added code has 50.0 comment lines/100 vs the file's 8.4
+  CHANGED JROtto5__crucible CR-681ff842 29f71b5c77->19396cf4e6 crucible/review.py L99 maps to 99, new L492
+P2 replay of the shipped rule on 131 same-id carries: kept 130, changed 1, unmapped 0

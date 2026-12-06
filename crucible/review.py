@@ -3577,8 +3577,11 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
 
 def carry_forward(repo, project, sha, record):
     """Carry answers from the previous reviewed commit of this branch when the finding is the same and its code region
-    was not touched since then. "The same" is the same id at the old line as mapped through the diff (±3), or a
-    loosely similar title there; an id match alone isn't enough, because the id is file + title (eval/NOTES 2026-12-06). An absence finding has a second anchor, where the missing piece would land: a FIXED
+    was not touched since then. "The same" means the old line, mapped through the diff, is within 3 lines of the new
+    one and the id matches or the titles are loosely similar. In an untracked file (the PR draft: no hunks to map)
+    the id alone decides. Elsewhere it doesn't: the id is file + title, and a fixed-title check raised on other code
+    shares it (eval/NOTES 2026-12-06).
+    An absence finding has a second anchor, where the missing piece would land: a FIXED
     answer isn't carried when that anchor changed and the re-check (split_prev's `anchor_changed`) still holds the
     finding, so an incomplete fix is re-answered instead of passing as fixed (BLAZE's two-anchor rule, 2026-11-18).
     Deferred and refuted answers still carry. A deferral doesn't depend on the anchor; a refutation can ("the test

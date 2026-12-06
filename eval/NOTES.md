@@ -4547,8 +4547,9 @@ normalised title (a generic title in a big file) would then share an answer: a n
 ### 2026-12-06 · finding-id collisions, read: **d = 1** (a "refuted" passed to other code), carry-over now needs the line too ($0)
 Read by the rule above (`eval/replays/id_collisions.py`, output `id_collisions.out`, local store snapshot). Correction to the rule's text: the
 carry function is `review.carry_forward`, not `carry_answers`. Nothing else about the rule changed.
-- **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
-  claim re-raised across rounds. Ids repeated inside one review.json: 6, all `CR-fa08d0bc` "No PR description", dropped twice in the same
+- **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys at the first count. The committed `.out` is a later snapshot (1,042 reviews, 2,470 keys;
+  the store grows with each review, and every figure below is the same in both). **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
+  claim re-raised across rounds. Ids repeated inside one review.json: 6 (the `REPEAT` lines), all `CR-fa08d0bc` "No PR description", dropped twice in the same
   round (two passes raised it). Dropped rows are never answerable, so it's harmless. Consecutive cross-head pairs: 3,965. **Flagged: 46.** The rule
   gives a seeded 40 for the hand read:
   | label | n | what |
@@ -4556,8 +4557,8 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
   | same claim | 22 | 18 with identical problem text, line moved by edits above; 4 colyseus draft rows of one PR |
   | **different claim** | **14** | 11 fixed-title style checks ("Over-commented compared with this file" ×10, "Large new logic with no comments") measuring other added code; 2 "test class after `unittest.main()`" naming another class; 1 "Possible secret" on another token |
   | same title, other change | 4 | "No PR description" on different crucible PRs (the draft is untracked, carry is per branch) |
-  So the collisions are **fixed titles**: the scanner and house-style checks, whose title never names the code. No flagged key is one of
-  `publish_claims.py`'s 122 cue hits, so its 7 R rows and refuted share stand.
+  So the collisions are **fixed titles**: the scanner and house-style checks, whose title never names the code. None of the 34 flagged keys
+  (all 46 pairs, not only the sample) is one of `publish_claims.py`'s 122 cue hits (the `P1 flagged keys` line), so its 7 R rows and refuted share stand.
 - **P2:** 139 carried answers, all joined. **2 id-only** (same id, |Δline| > 3), both read by hand. **three-gpu-pathtracer `CR-04624edc`**
   (deferred, 823 → 829): **same claim**, identical text. Mapped through the real diff (object store `work/next/pathtracer-aniso`), 823 → 829
   exactly, so it carries under the new rule too. **crucible `CR-681ff842`** (refuted, "Over-commented", L99 → L492): **different**.
@@ -4566,8 +4567,10 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
   it on. **d = 1.**
 - **Decision (registered: d ≥ 1 → fix):** `carry_forward` now treats an id match as the same finding only when the old line, mapped
   through the new diff, is within ±3 of the new one (the text branch's tolerance), or when the file isn't tracked at HEAD (the PR draft:
-  no hunks to map, and its draft-edit rules are unchanged). Replay on the store: of 139 carries, **1 decision changes** (29f71b5c →
-  19396cf4), and with it the next link of its chain. The other id-only carry and every line-agreeing carry stay. Tests:
+  no hunks to map, and its draft-edit rules are unchanged). Replay on the store (the script's last line: every same-id carry's old line mapped through the real diff in a local clone):
+  of the 131 same-id carries, **130 kept, 1 changed** (29f71b5c → 19396cf4), 0 unmapped, and with it the next link of its chain. The other 8 of 139
+  went through the text branch, which is unchanged. The registered rule also allowed "or the titles agree loosely". With the same id the titles
+  always agree (the id is the normalised title), so that clause alone would change no carry, and only the line clause was built. The other id-only carry and every line-agreeing carry stay. Tests:
   `test_carry_forward_same_id_needs_the_line_to_agree` (inserted lines above → carried at the moved line, not at another line;
   fails on the old code) and a draft row whose line moved (still carries; fails if the untracked exemption is removed).
 - **Not changed, stated:** the id itself. Folding the line into it would break cross-round identity for every claim whose line moves,
