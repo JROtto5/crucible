@@ -47,13 +47,14 @@ KNOBS = {
     "CRUCIBLE_SEATS": ("int",), "CRUCIBLE_PASS_JOBS": ("int",),
     "CRUCIBLE_NITS_MAX_USD": ("usd",), "CRUCIBLE_NITS_SWEEP_USD": ("usd",), "CRUCIBLE_BUG_SWEEP_USD": ("usd",),
     "CRUCIBLE_PASS_USD_EST": ("usd",), "CRUCIBLE_SEAT2_SHARE": ("share",),
-    # models: "" is the default (or off) where the parser reads `get(...) or default`; where it reads
-    # `get(..., default)`, "" would go to the CLI as the model's name, so it is refused there
-    "CRUCIBLE_REVIEW_MODEL": ("model", True), "CRUCIBLE_VERIFY_MODEL": ("model", True),
-    "CRUCIBLE_SEAT2_MODEL": ("model", True), "CRUCIBLE_DROP_AUDIT_MODEL": ("model", True),
-    "CRUCIBLE_VERIFY_CHEAP": ("model", True), "CRUCIBLE_FABLE_FALLBACK": ("model", True),   # "" turns these two off
-    "CRUCIBLE_NITS_VERIFY_MODEL": ("model", False), "CRUCIBLE_ROUTE_DOCS_MODEL": ("model", False),
-    "CRUCIBLE_ASSIST_MODEL": ("model", False),
+    # models: what a blank value means depends on the parser. "raw": `get() or default` reads only the exact "" as the
+    # default, and " " goes to the CLI as the model's name. "strip": the parser strips first, so a blank is the
+    # default (or off). None: `get(..., default)` sends even "" to the CLI as the model
+    "CRUCIBLE_REVIEW_MODEL": ("model", "raw"), "CRUCIBLE_VERIFY_MODEL": ("model", "raw"),
+    "CRUCIBLE_SEAT2_MODEL": ("model", "raw"), "CRUCIBLE_VERIFY_CHEAP": ("model", "raw"),   # VERIFY_CHEAP "" is off
+    "CRUCIBLE_DROP_AUDIT_MODEL": ("model", "strip"), "CRUCIBLE_FABLE_FALLBACK": ("model", "strip"),
+    "CRUCIBLE_NITS_VERIFY_MODEL": ("model", None), "CRUCIBLE_ROUTE_DOCS_MODEL": ("model", None),
+    "CRUCIBLE_ASSIST_MODEL": ("model", None),
 }
 # read, but any value is a path or a name
 PLAIN = frozenset({"CRUCIBLE_HOME", "CRUCIBLE_CACHE", "CRUCIBLE_CLAUDE_DIR", "CRUCIBLE_GH_USER"})
@@ -77,7 +78,8 @@ def problem(name, value):
     if kind in ("int", "usd", "share") and not v:
         return None                                 # every number knob reads "" as its default
     # numbers: the parsers clamp what is out of range (SEATS=0 is one seat, a negative USD is 0, a share of 1.5 is 1), so
-    # any number keeps its meaning; only what doesn't parse as one (they fell back to the default) and NaN are refused
+    # any finite number keeps its meaning. Refused: what doesn't parse as a number (the parsers fell back to the
+    # default) and inf/NaN, which pass through the clamps (PASS_USD_EST=inf made the forecast say "--budget nan")
     if kind == "int":
         try:
             int(v)
@@ -89,13 +91,14 @@ def problem(name, value):
             x = float(v)
         except ValueError:
             x = math.nan
-        return None if not math.isnan(x) else "use a number"
+        return None if math.isfinite(x) else "use a finite number"
     if kind == "model":
         # model names are an open set (aliases like opus[1m], Bedrock and Vertex ids), and the CLI refuses an unknown
-        # one loudly; only the empty name, which some parsers would pass on as the model, is caught here
-        if v or (rule[1] and value == ""):        # only the exact "" is the default: " " reaches the CLI as a model
+        # one loudly, so only a blank the parser would pass on as the model's name is caught here
+        blank_ok = {"raw": value == "", "strip": True, None: False}[rule[1]]
+        if v or blank_ok:
             return None
-        return f"empty: name a model (a family name such as {', '.join(MODELS)}, or a model id) or leave it unset"
+        return f"blank: name a model (a family name such as {', '.join(MODELS)}, or a model id) or leave it unset"
     return None
 
 
