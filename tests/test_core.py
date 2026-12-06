@@ -9588,9 +9588,9 @@ class TestCodeReviewBaselineAdapter(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(pvb.main(["cp", "cr"]), 0)
         s = buf.getvalue()
-        self.assertIn("1 paired of 7 common PRs", s)
+        self.assertIn("1 paired of 7 common PRs", s); self.assertIn("missing tokens: o_r_2-b (cr)", s)
         for k in ("o_r_5-d", "o_r_6-d", "o_r_7-d"):          # failed, no transcript, no token counts
-            self.assertIn(f"missing tokens: {k} (cr)", s); self.assertIn("missing tokens: o_r_2-b (cr)", s)
+            self.assertIn(f"missing tokens: {k} (cr)", s)
         self.assertIn("missing tokens: o_r_3-c (cp)", s); self.assertIn("missing tokens: o_r_4-c (cp)", s)
         self.assertIn("40 / 0", s)                     # the review pass's tool calls only; the fixture's transcript has none
         self.assertIn("ratio output: 3.00x", s); self.assertIn("ratio cache_read: 3.00x", s)
