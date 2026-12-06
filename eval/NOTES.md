@@ -4467,7 +4467,7 @@ the assistant turns (one per message id; usage is never summed from transcripts,
 tool calls by name. On both stored fixtures the old and new `convert()` give identical findings rows, review fields and failure
 reason (checked by script against `git show HEAD~:…`). `eval/replays/pass_vs_builtin.py <crucible run> <code-review run>` puts a
 crucible pass's `tokens_by_kind.review` + review-pass tool calls next to the built-in's per PR, with means and ratios; a run converted
-before today is listed as missing, never 0 (`cp-s1 cr-fable`: 0 paired of 13, as expected). Refuses sealed keys. 2 tests.
+before today is listed as missing, never 0 (`cp-s1 cr-fable`: 0 paired of 13, as expected). Refuses sealed keys. 3 tests (tokens and turns, the reader, `TOKEN_FIELDS` parity).
 **Image `crucible-rb:crfbu`** (`~/rb-work/img14crfbu`, blaze-3) = imgcr (REF bea6088) with only `cr_to_findings.py` replaced; `claude`
 sha256 dabafec82ca1319f… = crfb's, agent.sh and Dockerfile byte-identical, `RB_CONFIG_MODEL=claude-fable-5-2`, smoke-checked (2.1.319).
 **For the main session (cr-fable2, registered on `crfb`):** launching it on `crfbu` instead changes no reviewer input and no findings
