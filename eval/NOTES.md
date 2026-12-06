@@ -4625,3 +4625,7 @@ totals grow from run to run (the first run's window had 323 unique). The deltas,
   (the 11-09 class answered "fixed" at c5f6a01e; the 11-10 class, a different class, has no answer and was counted under that "fixed").
   No fixed, deferred or refuted count moves. The module's "undercounts, it never inflates" holds for unique and kept. On the answer side,
   the union lent one group's "fixed" to another claim **once** on this store, none in the window.
+- Self-review review223 (5 low: the split printed no per-key rows and no args, the whole-store run wasn't in the `.out`, the docstring said
+  `KEY_ID`, "moves no answer" ignored unanswered +2, "0 rows in the window" was inferred from equal totals), all fixed in 380b5fe →
+  review224 (1 low: the lent "fixed" was a hand read the `.out` couldn't show; 1 low: no self-review record), fixed in 2418221 →
+  review225 (1 low: the docstring didn't name the ANSWER lines; the record again), fixed → review226.
