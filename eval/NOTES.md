@@ -4548,8 +4548,10 @@ normalised title (a generic title in a big file) would then share an answer: a n
 Read by the rule above (`eval/replays/id_collisions.py`, output `id_collisions.out`, local store snapshot). Correction to the rule's text: the
 carry function is `review.carry_forward`, not `carry_answers`. Nothing else about the rule changed.
 - **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys at the first count. **Every count in this entry is the first count.** The committed `.out`
-  is a later snapshot that holds this change's own self-review rounds, so every count it prints is higher except four: the flagged 46, the 6 repeats, the
-  2 id-only carries and the 1 changed decision, which are the same in both. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
+  is a later snapshot that holds this change's own self-review rounds, so its store-size counts (reviews, rows, keys, multi-head keys and rows, pairs, carries,
+  same-id carries, kept) are higher. What the read rests on is the same in both: the flagged 46 (34 keys, the same seeded 40), the 6 repeats, the
+  2 id-only carries, the 1 changed decision, 0 unjoined and 0 unmapped. `publish_claims.py`'s 122 is its deduped cue-hit count; the `.out` prints
+  the cue-hit keys before that dedupe (a key per (repo, id), all rounds), and the 7 R rows. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
   claim re-raised across rounds. Ids repeated inside one review.json: 6 (the `REPEAT` lines), all `CR-fa08d0bc` "No PR description", dropped twice in the same
   round (two passes raised it). Dropped rows are never answerable, so it's harmless. Consecutive cross-head pairs: 3,965. **Flagged: 46.** The rule
   gives a seeded 40 for the hand read:
