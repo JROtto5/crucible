@@ -56,7 +56,7 @@ def load(store):
 
 
 def p1(revs, out):
-    groups, inside = {}, []
+    groups, inside, repeats = {}, [], 0
     for d, r in revs.items():
         ids = []
         for k in ("findings", "dropped"):
@@ -70,8 +70,9 @@ def p1(revs, out):
             seen.setdefault(fid, []).append(k)
         for fid, ks in seen.items():
             if len(ks) > 1:
+                repeats += len(ks) - 1
                 inside.append(f"  REPEAT {r.get('repo')} {str(r.get('sha'))[:10]} {fid} {'+'.join(ks)} "
-                              f"{next(t for i, _, t in ids if i == fid)[:70]}")
+                              f"{red(next(t for i, _, t in ids if i == fid))[:70]}")
     multi = {key: rows for key, rows in groups.items() if len({s for _, s, _, _ in rows}) >= 2}
     pairs = []
     for key, rows in multi.items():
@@ -81,7 +82,7 @@ def p1(revs, out):
                 pairs.append((key, a, b))
     flagged = [p for p in pairs if dline(p[1][3], p[2][3]) > 20 or jaccard(p[1][3].get("problem"), p[2][3].get("problem")) < 0.25]
     out(f"P1: {len(revs)} reviews, {sum(len(v) for v in groups.values())} rows, {len(groups)} keys; "
-        f"{len(multi)} keys span >= 2 heads ({sum(len(v) for v in multi.values())} rows); ids repeated inside one review.json: {sum(x.count('+') for x in inside)}")
+        f"{len(multi)} keys span >= 2 heads ({sum(len(v) for v in multi.values())} rows); ids repeated inside one review.json: {repeats}")
     for x in inside:
         out(x)
     out(f"P1 pairs (consecutive rounds, different head): {len(pairs)}; flagged {len(flagged)}")

@@ -1,11 +1,11 @@
-P1: 1042 reviews, 6441 rows, 2470 keys; 1781 keys span >= 2 heads (5752 rows); ids repeated inside one review.json: 6
+P1: 1043 reviews, 6449 rows, 2474 keys; 1785 keys span >= 2 heads (5760 rows); ids repeated inside one review.json: 6
   REPEAT flightlessmango__MangoHud 09b785b0d3 CR-fa08d0bc dropped+dropped No PR description
   REPEAT flightlessmango__MangoHud 3f05119ac5 CR-fa08d0bc dropped+dropped No PR description
   REPEAT colyseus__schema 654914637a CR-fa08d0bc dropped+dropped No PR description
   REPEAT colyseus__schema 29a1b2cf57 CR-fa08d0bc dropped+dropped No PR description
   REPEAT colyseus__schema 555a1eee44 CR-fa08d0bc dropped+dropped No PR description
   REPEAT colyseus__schema 9c6eca6ad5 CR-fa08d0bc dropped+dropped No PR description
-P1 pairs (consecutive rounds, different head): 3965; flagged 46
+P1 pairs (consecutive rounds, different head): 3969; flagged 46
 P1 flagged keys 34; in publish_claims cue hits []; R rows []
   FLAG JROtto5__crucible CR-06b09d3d crucible/review.py L1562->L1587 jac=1.00 dropped->dropped
     title: Per-call cap of remaining/3 is tighter than the old serial cap, so passes can now fail that used to succeed
@@ -167,7 +167,7 @@ P1 flagged keys 34; in publish_claims cue hits []; R rows []
     title: Missing or unusable position gives a null-call crash, not a BVHComputeData error
     A: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, 
     B: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, 
-P2: carried answers 139; id-only (same id, |dline| > 3) 2; unjoined 0
+P2: carried answers 140; id-only (same id, |dline| > 3) 2; unjoined 0
   ID-ONLY gkjohnson__three-gpu-pathtracer CR-04624edc disp=deferred from=076e3cf527 src/webgpu/shadingModels/GLTFShadingModel.js L823->L829
     old: CHANGELOG's list of compiled-out features not updated for transmission | CHANGELOG.md line 36 reads 'The fog, clearcoat, sheen, iridescence and anisotropy code is only compiled into the kernels when a material uses it'. This change adds transmission to that set, so the ent
     new: CHANGELOG's list of compiled-out features not updated for transmission | CHANGELOG.md line 36 reads 'The fog, clearcoat, sheen, iridescence and anisotropy code is only compiled into the kernels when a material uses it'. This change adds transmission to that set, so the ent
@@ -175,4 +175,4 @@ P2: carried answers 139; id-only (same id, |dline| > 3) 2; unjoined 0
     old: Over-commented compared with this file | added code has 42.4 comment lines/100 vs the file's 7.8
     new: Over-commented compared with this file | added code has 50.0 comment lines/100 vs the file's 8.4
   CHANGED JROtto5__crucible CR-681ff842 29f71b5c77->19396cf4e6 crucible/review.py L99 maps to 99, new L492
-P2 replay of the shipped rule on 131 same-id carries: kept 130, changed 1, unmapped 0
+P2 replay of the shipped rule on 132 same-id carries: kept 131, changed 1, unmapped 0
