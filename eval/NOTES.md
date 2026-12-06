@@ -4543,3 +4543,34 @@ normalised title (a generic title in a big file) would then share an answer: a n
 - **What it decides:** **d ≥ 1** → carry-over needs more than the id: the line must map within the text branch's ±3 or the titles must
   agree loosely, with a test; then re-count. **d = 0** → a NOTES line ("id unique enough in practice, k of n"), no code change. Any
   *different* pair in P1 that falls in one of `publish_claims.py`'s 122 cue hits is named, and the 7 R rows are re-checked.
+
+### 2026-12-06 · finding-id collisions, read: **d = 1** (a "refuted" passed to other code), carry-over now needs the line too ($0)
+Read by the rule above (`eval/replays/id_collisions.py`, output `id_collisions.out`, local store snapshot). Correction to the rule's text: the
+carry function is `review.carry_forward`, not `carry_answers`. Nothing else about the rule changed.
+- **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
+  claim re-raised across rounds. Ids repeated inside one review.json: 6, all `CR-fa08d0bc` "No PR description", dropped twice in the same
+  round (two passes raised it). Dropped rows are never answerable, so it's harmless. Consecutive cross-head pairs: 3,965. **Flagged: 46.** The rule
+  gives a seeded 40 for the hand read:
+  | label | n | what |
+  |---|---|---|
+  | same claim | 22 | 18 with identical problem text, line moved by edits above; 4 colyseus draft rows of one PR |
+  | **different claim** | **14** | 11 fixed-title style checks ("Over-commented compared with this file" ×10, "Large new logic with no comments") measuring other added code; 2 "test class after `unittest.main()`" naming another class; 1 "Possible secret" on another token |
+  | same title, other change | 4 | "No PR description" on different crucible PRs (the draft is untracked, carry is per branch) |
+  So the collisions are **fixed titles**: the scanner and house-style checks, whose title never names the code. No flagged key is one of
+  `publish_claims.py`'s 122 cue hits, so its 7 R rows and refuted share stand.
+- **P2:** 139 carried answers, all joined. **2 id-only** (same id, |Δline| > 3), both read by hand. **three-gpu-pathtracer `CR-04624edc`**
+  (deferred, 823 → 829): **same claim**, identical text. Mapped through the real diff (object store `work/next/pathtracer-aniso`), 823 → 829
+  exactly, so it carries under the new rule too. **crucible `CR-681ff842`** (refuted, "Over-commented", L99 → L492): **different**.
+  Round 29f71b5c refuted the comments on the prompt paragraph at L99 ("per-paragraph rationale"). The next head 19396cf4 measured other added code
+  at L492 (50.0 vs 42.4 comment lines/100) and inherited "refuted" on the id alone (L99 maps to 99, untouched). 70592008 then carried
+  it on. **d = 1.**
+- **Decision (registered: d ≥ 1 → fix):** `carry_forward` now treats an id match as the same finding only when the old line, mapped
+  through the new diff, is within ±3 of the new one (the text branch's tolerance), or when the file isn't tracked at HEAD (the PR draft:
+  no hunks to map, and its draft-edit rules are unchanged). Replay on the store: of 139 carries, **1 decision changes** (29f71b5c →
+  19396cf4), and with it the next link of its chain. The other id-only carry and every line-agreeing carry stay. Tests:
+  `test_carry_forward_same_id_needs_the_line_to_agree` (inserted lines above → carried at the moved line, not at another line;
+  fails on the old code) and a draft row whose line moved (still carries; fails if the untracked exemption is removed).
+- **Not changed, stated:** the id itself. Folding the line into it would break cross-round identity for every claim whose line moves,
+  which is the 22-of-40 common case. The 14 different-claim pairs only matter where an id is trusted as identity across heads,
+  and carry-over is the only such place in crucible (stats and anchoring count per round). `publish_claims.py`'s (repo, id) dedupe
+  keeps the last round, and none of its rows is in a collided key.

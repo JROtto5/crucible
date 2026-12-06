@@ -1,0 +1,169 @@
+P1: 1041 reviews, 6433 rows, 2462 keys; 1781 keys span >= 2 heads (5752 rows); ids repeated inside one review.json: 6
+P1 pairs (consecutive rounds, different head): 3965; flagged 46
+  FLAG JROtto5__crucible CR-06b09d3d crucible/review.py L1562->L1587 jac=1.00 dropped->dropped
+    title: Per-call cap of remaining/3 is tighter than the old serial cap, so passes can now fail that used to succeed
+    A: A serial pass could use everything above the nit hold. A parallel pass is now limited to a third of that, and the CLI aborts a pass that crosses --max-budget-usd. The pass's spend is lost and it fails with a generic CLI 
+    B: A serial pass could use everything above the nit hold. A parallel pass is now limited to a third of that, and the CLI aborts a pass that crosses --max-budget-usd. The pass's spend is lost and it fails with a generic CLI 
+  FLAG JROtto5__crucible CR-0d289488 PR_DRAFT.md L1->L1 jac=0.22 dropped->dropped
+    title: No PR description supplied
+    A: The change alters what the review flags as length and testing evidence. It has no description covering the trade-off. `body_words` errs toward not flagging length, and the regex gets looser, in this case with a regressio
+    B: The draft is empty, so there are no reviewer call-outs: before/after numbers (the $19.45 → $1.92 figures exist only in the CHANGELOG), the risky line (the digest replacing `f["text"]` and bypassing hunk splitting), the o
+  FLAG JROtto5__crucible CR-13985fa6 crucible/diff.py L12->L181 jac=0.59 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 21.9 comment lines/100 vs the file's 1.5
+    B: added code has 39.4 comment lines/100 vs the file's 4.3
+  FLAG JROtto5__crucible CR-1ea8bcb2 crucible/modelreplay.py L331->L360 jac=1.00 findings->dropped
+    title: "This run spent" omits the cost of an arm that was paid for and then rejected
+    A: `spent` is only incremented after run_arm returns. run_arm raises Failed for an incomplete review, a wrong review model, or an unfinished status. Those reviews were already billed but add nothing to `spent`. The report l
+    B: `spent` is only incremented after run_arm returns. run_arm raises Failed for an incomplete review, a wrong review model, or an unfinished status. Those reviews were already billed but add nothing to `spent`. The report l
+  FLAG JROtto5__crucible CR-38d022d8 tests/test_core.py L6945->L6979 jac=1.00 findings->dropped
+    title: No test covers the `_Slot` clamp or the double release
+    A: `_Slot.remaining()` clamps to `min(cap - own, parent remaining)`, and `release()` is made idempotent with `done`. `test_share_budget` never exercises either: the parent never runs out before a slot's own cap, and `releas
+    B: `_Slot.remaining()` clamps to `min(cap - own, parent remaining)`, and `release()` is made idempotent with `done`. `test_share_budget` never exercises either: the parent never runs out before a slot's own cap, and `releas
+  FLAG JROtto5__crucible CR-3d7bcb4b crucible/style.py L378->L9 jac=0.86 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 21.4 comment lines/100 vs the file's 4.6
+    B: added code has 20.6 comment lines/100 vs the file's 4.6
+  FLAG JROtto5__crucible CR-3d7bcb4b crucible/style.py L9->L60 jac=0.80 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 20.6 comment lines/100 vs the file's 4.6
+    B: added code has 36.4 comment lines/100 vs the file's 6.0
+  FLAG JROtto5__crucible CR-3d7bcb4b crucible/style.py L60->L191 jac=0.69 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 42.9 comment lines/100 vs the file's 6.0
+    B: added code has 50.0 comment lines/100 vs the file's 8.0
+  FLAG JROtto5__crucible CR-3f6d066f tests/test_core.py L4115->L4174 jac=1.00 dropped->dropped
+    title: Stats merge of `no_tools` across reviews has no test for the False case
+    A: The stats aggregation in collect() ANDs `no_tools` across reviews and skips reviews where `calls` is 0. test_stats_by_call_kind only feeds `no_tools=True` kinds, so the AND and the calls==0 guard are never exercised. A k
+    B: The stats aggregation in collect() ANDs `no_tools` across reviews and skips reviews where `calls` is 0. test_stats_by_call_kind only feeds `no_tools=True` kinds, so the AND and the calls==0 guard are never exercised. A k
+  FLAG JROtto5__crucible CR-5acece37 crucible/modelreplay.py L288->L316 jac=1.00 dropped->dropped
+    title: Cached rounds go first in plain newest-first order, so the project-balanced sample is lost
+    A: `done` takes the first n fully-cached rounds from `have` (sorted by start time only). pick(), which exists so one busy project doesn't fill the sample, is applied only to the remainder. Once enough rounds are cached, a l
+    B: `done` takes the first n fully-cached rounds from `have` (sorted by start time only). pick(), which exists so one busy project doesn't fill the sample, is applied only to the remainder. Once enough rounds are cached, a l
+  FLAG JROtto5__crucible CR-5ceebe73 tests/test_core.py L6948->L6982 jac=1.00 findings->dropped
+    title: Parallel-pass test never checks that passes actually overlap
+    A: test_parallel_passes_keep_chunk_order_and_the_budget says early passes finish last so that chunk-order merging is exercised. Nothing asserts that two review calls were ever in flight together (no concurrency counter or m
+    B: test_parallel_passes_keep_chunk_order_and_the_budget says early passes finish last so that chunk-order merging is exercised. Nothing asserts that two review calls were ever in flight together (no concurrency counter or m
+  FLAG JROtto5__crucible CR-5e01acf5 tests/test_core.py L3324->L7493 jac=0.29 dropped->findings
+    title: New test class is defined after the `unittest.main()` guard
+    A: `TestLengthLeftToHouseCheck` comes after `if __name__ == "__main__": unittest.main()`. Running the file directly (`python tests/test_core.py`) executes main() before the class exists, so none of the five new tests run. T
+    B: TestLensMode was appended below the `if __name__ == "__main__": unittest.main()` block. Discover imports the whole module, so CI is fine. Running `python3 tests/test_core.py` calls main() before the class exists and sile
+  FLAG JROtto5__crucible CR-622a4a65 tests/test_core.py L3295->L3317 jac=1.00 dropped->dropped
+    title: The UTF-8 write is untested; the only new test replaces keep_draft with a mock
+    A: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSE
+    B: This round's claimed fix is "the copy is written as UTF-8 (the locale codec could fail to encode it)". The added test replaces keep_draft with a mock that raises UnicodeEncodeError, so it only checks the new `except (OSE
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L99->L492 jac=0.75 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 42.4 comment lines/100 vs the file's 7.8
+    B: added code has 50.0 comment lines/100 vs the file's 8.4
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L454->L198 jac=0.62 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 20.0 comment lines/100 vs the file's 3.1
+    B: added code has 21.4 comment lines/100 vs the file's 4.4
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L492->L2094 jac=0.69 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 45.8 comment lines/100 vs the file's 8.4
+    B: added code has 77.8 comment lines/100 vs the file's 9.3
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L126->L1397 jac=0.65 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 20.4 comment lines/100 vs the file's 5.1
+    B: added code has 23.5 comment lines/100 vs the file's 6.9
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L198->L126 jac=0.73 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 21.4 comment lines/100 vs the file's 4.4
+    B: added code has 20.4 comment lines/100 vs the file's 5.1
+  FLAG JROtto5__crucible CR-681ff842 crucible/review.py L1397->L90 jac=0.65 findings->findings
+    title: Over-commented compared with this file
+    A: added code has 27.8 comment lines/100 vs the file's 6.9
+    B: added code has 37.5 comment lines/100 vs the file's 7.6
+  FLAG JROtto5__crucible CR-6979334b crucible/modelreplay.py L369->L398 jac=1.00 dropped->dropped
+    title: "this run spent" omits arms paid for on rounds that were left out
+    A: The figure sums `cost` only over arms in `rows`. When a round is dropped because a later arm failed, any arm already paid for on that round is saved but absent from rows. Failed arms add nothing either. The report states
+    B: The figure sums `cost` only over arms in `rows`. When a round is dropped because a later arm failed, any arm already paid for on that round is saved but absent from rows. Failed arms add nothing either. The report states
+  FLAG JROtto5__crucible CR-81246b74 tests/test_core.py L3715->L4964 jac=0.54 dropped->findings
+    title: New test class is defined after the `if __name__ == "__main__"` block
+    A: `TestTokenMetering` was appended after `unittest.main()`'s guard. `python3 tests/test_core.py` runs `unittest.main()` before the class exists, so the new tests are silently skipped. They only run under discover or pytest
+    B: TestMigrationOrder is appended below `unittest.main()`. Under `python -m unittest discover` or pytest it is collected. Under `python tests/test_core.py` the guard runs `unittest.main()` before the class exists, so these 
+  FLAG JROtto5__crucible CR-82507ada crucible/modelreplay.py L273->L301 jac=1.00 dropped->dropped
+    title: Opened file handle is never closed
+    A: `h.update(... + open(f, "rb").read() ...)` leaves closing the handle to the garbage collector. Under `-W error` or PyPy this gives ResourceWarnings. Elsewhere in the project, read_json or `with open` is used.
+    B: `h.update(... + open(f, "rb").read() ...)` leaves closing the handle to the garbage collector. Under `-W error` or PyPy this gives ResourceWarnings. Elsewhere in the project, read_json or `with open` is used.
+  FLAG JROtto5__crucible CR-aa6dae05 crucible/readiness.py L1425->L1456 jac=1.00 findings->dropped
+    title: Combined hand-edit + stale fixes read as a repeated instruction
+    A: When both `hand` and `stale` are set, `fixes` holds "if so, change the input and run `X` and commit what it writes" and "run `X` and commit what it writes". `dict.fromkeys` dedupes only identical strings. The message bec
+    B: When both `hand` and `stale` are set, `fixes` holds "if so, change the input and run `X` and commit what it writes" and "run `X` and commit what it writes". `dict.fromkeys` dedupes only identical strings. The message bec
+  FLAG JROtto5__crucible CR-b44c2b04 PR_DRAFT.md L1->L1 jac=0.23 dropped->dropped
+    title: No PR description drafted
+    A: Nothing will be submitted as the PR body. A reviewer gets no note on the trade-off: per-line quote state, where apostrophes and lifetimes can hide churn. They also get no word on how the change was tested, e.g. the GitPy
+    B: The PR description that will be submitted is empty. A reviewer gets no summary of what an eval case can now carry, no note that no case uses draft.md yet (so eval numbers can't have changed), and no record of how it was 
+  FLAG JROtto5__crucible CR-b79d6c4a crucible/readiness.py L1371->L1397 jac=1.00 dropped->dropped
+    title: Legitimate regeneration is reported as a hand edit when the output's dependency changed, not its named source
+    A: A generated file counts as hand-edited when its single named or stem-matched input is unchanged. Generated output also legitimately changes when something else it depends on changes. Examples: an imported common.proto, a
+    B: A generated file counts as hand-edited when its single named or stem-matched input is unchanged. Generated output also legitimately changes when something else it depends on changes. Examples: an imported common.proto, a
+  FLAG JROtto5__crucible CR-c0507ed2 crucible/util.py L165->L106 jac=0.73 findings->findings
+    title: Large new logic with no comments
+    A: 70 added lines, no comments, in a file that averages 5.0/100
+    B: 40 added lines, no comments, in a file that averages 5.6/100
+  FLAG JROtto5__crucible CR-c6e09eee crucible/catalog.py L191->L213 jac=1.00 findings->dropped
+    title: A large digest is never split or truncated by chunk()
+    A: `digest_files` replaces `f["text"]` with text that has no `@@` hunk markers. `diff.chunk` handles a file over 45,000 chars by splitting on `\n@@`. For the digest, `header = t.split("\n@@",1)[0]` is the whole digest and `
+    B: `digest_files` replaces `f["text"]` with text that has no `@@` hunk markers. `diff.chunk` handles a file over 45,000 chars by splitting on `\n@@`. For the digest, `header = t.split("\n@@",1)[0]` is the whole digest and `
+  FLAG JROtto5__crucible CR-ccfdc99e tests/test_core.py L6927->L6955 jac=1.00 dropped->dropped
+    title: New parallel test checks neither chunk order nor the budget bound it names
+    A: The order assertion compares chunk files against the same list sorted by files. With passes=5, every chunk has the identical `files` list, so the assertion is a tautology. Nothing forces calls to finish out of order, so 
+    B: The order assertion compares chunk files against the same list sorted by files. With passes=5, every chunk has the identical `files` list, so the assertion is a tautology. Nothing forces calls to finish out of order, so 
+  FLAG JROtto5__crucible CR-d2094e6a crucible/readiness.py L1408->L1439 jac=1.00 dropped->dropped
+    title: CI-only warning tells the user to run the codegen command
+    A: When the only problem is two CI writers, `fix` still starts with "Run `<cmd>` and commit what it writes", which does not address the problem.
+    B: When the only problem is two CI writers, `fix` still starts with "Run `<cmd>` and commit what it writes", which does not address the problem.
+  FLAG JROtto5__crucible CR-d418df2c tests/test_core.py L762->L186 jac=0.07 findings->findings
+    title: Possible secret in added line
+    A: "const tokenHint = 'ghp_abcdefghijklmnopqrstuvwxyz0123';"] + [f"step{i}( n );" for i in range(8)]
+    B: '+    let key = "AKIAIOSFODNN7EXAMPLE1";\n')
+  FLAG JROtto5__crucible CR-e7d473d5 tests/test_core.py L8827->L8849 jac=1.00 findings->dropped
+    title: `cmd_doctor`'s `--live` branch is never exercised
+    A: The test calls `cli.main(["doctor"])` only without `--live`, and tests `doctor.live` directly. Nothing covers `cmd_doctor` running `live()` after a clean check, exiting 1 when a model call fails, or skipping `live()` whe
+    B: The test calls `cli.main(["doctor"])` only without `--live`, and tests `doctor.live` directly. Nothing covers `cmd_doctor` running `live()` after a clean check, exiting 1 when a model call fails, or skipping `live()` whe
+  FLAG JROtto5__crucible CR-f1276727 tests/test_core.py L6920->L6948 jac=1.00 dropped->dropped
+    title: Parallel-pass test cannot fail on ordering, and the budgeted case never runs the parallel path
+    A: `test_parallel_passes_keep_chunk_order_and_the_budget` is the only run_review-level test of the new threaded path. Its order check compares chunk file lists to the same lists sorted. `_run` builds every chunk from the sa
+    B: `test_parallel_passes_keep_chunk_order_and_the_budget` is the only run_review-level test of the new threaded path. Its order check compares chunk file lists to the same lists sorted. `_run` builds every chunk from the sa
+  FLAG JROtto5__crucible CR-fa08d0bc PR_DRAFT.md L1->L1 jac=0.13 dropped->dropped
+    title: No PR description
+    A: The PR has no description. A reviewer isn't told which lines are risky: the 20,000-character cap, the catalog exclusion, or the cache-key change that invalidates every cached incremental review. There are also no before 
+    B: There is no PR description. Reviewers get no call-outs on the risky parts: the new heuristic regexes, the strong 'drop only on misquote' rule, the eval being skipped because evalrun lacks drafts, and the 842-finding repl
+  FLAG JROtto5__crucible CR-fa08d0bc PR_DRAFT.md L1->L1 jac=0.16 dropped->findings
+    title: No PR description
+    A: No description is provided. Reviewers need the failure rate (5 of 415), the trade-off of trusting a cheap-model transcription, the extra haiku call and its cost, and how it was tested.
+    B: The PR has no description. A reviewer isn't told which lines are risky: the 20,000-character cap, the catalog exclusion, or the cache-key change that invalidates every cached incremental review. There are also no before 
+  FLAG ValveSoftware__gamescope CR-4f7c40e9 tests/test_process.cpp L280->L309 jac=1.00 dropped->dropped
+    title: Reaper test does not cover the reaper itself being signalled
+    A: In real use, gamescope shuts down by SIGTERMing the reaper, either directly or through the PDEATHSIG set by SetDeathSignal. The reaper's handler then SIGTERMs the children, and the reaper must still return the primary ch
+    B: In real use, gamescope shuts down by SIGTERMing the reaper, either directly or through the PDEATHSIG set by SetDeathSignal. The reaper's handler then SIGTERMs the children, and the reaper must still return the primary ch
+  FLAG colyseus__schema CR-94c1584b PR_DRAFT.md L1->L1 jac=0.20 findings->findings
+    title: PR description: length reads as generated
+    A: 327 words vs project median 19
+    B: 326 words vs median 20 of 43 merged PRs from outside contributors
+  FLAG colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 jac=0.23 dropped->dropped
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: 
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of h
+  FLAG colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 jac=0.23 dropped->dropped
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: 
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of h
+  FLAG colyseus__schema CR-fa08d0bc PR_DRAFT.md L1->L1 jac=0.23 dropped->dropped
+    title: No PR description
+    A: The PR has no body. Merged PRs in this repo use a 1-3 sentence problem/solution body and reference the issue ("closes #N"). The change fixes #223 (named only in the commit body). It also has reviewer-relevant call-outs: 
+    B: The PR has no body. This project's outside-contributor PRs use a short problem/solution note with `closes #N`. Without it, the PR won't auto-close #223, and reviewers get no mention of the hot-path cost trade-off or of h
+  FLAG gkjohnson__three-mesh-bvh CR-f325f9fd src/webgpu/shapecastFns/getVertexFn.js L81->L119 jac=1.00 dropped->dropped
+    title: Missing or unusable position gives a null-call crash, not a BVHComputeData error
+    A: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, 
+    B: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, 
+P2: carried answers 139; id-only (same id, |dline| > 3) 2; unjoined 0
+  ID-ONLY gkjohnson__three-gpu-pathtracer CR-04624edc disp=deferred from=076e3cf527 src/webgpu/shadingModels/GLTFShadingModel.js L823->L829
+    old: CHANGELOG's list of compiled-out features not updated for transmission | CHANGELOG.md line 36 reads 'The fog, clearcoat, sheen, iridescence and anisotropy code is only compiled into the kernels when a material uses it'. This change adds transmission to that set, so the ent
+    new: CHANGELOG's list of compiled-out features not updated for transmission | CHANGELOG.md line 36 reads 'The fog, clearcoat, sheen, iridescence and anisotropy code is only compiled into the kernels when a material uses it'. This change adds transmission to that set, so the ent
+  ID-ONLY JROtto5__crucible CR-681ff842 disp=refuted from=29f71b5c77 crucible/review.py L99->L492
+    old: Over-commented compared with this file | added code has 42.4 comment lines/100 vs the file's 7.8
+    new: Over-commented compared with this file | added code has 50.0 comment lines/100 vs the file's 8.4
