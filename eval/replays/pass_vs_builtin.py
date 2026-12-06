@@ -2,13 +2,17 @@
 PR and as means (eval/NOTES 2026-12-06). $0, stored review.json only, no model call. TRAIN only: refuses sealed keys.
 
 The question: the built-in costs ~$0.57/PR on Fable and crucible's single pass alone ~$1.00. Is the gap thinking (output),
-a longer loop (turns, tool calls, and the cache reads every turn re-reads), or reading (cache writes)? Effort cuts the
+a longer loop (tool calls, and the cache reads every turn re-reads), or reading (cache writes)? Effort cuts the
 first; a reading or loop cap the others.
-  - crucible: tokens_by_kind["review"] (the pass's one agentic call) and tool_trace's review entry (n_calls).
+  - crucible: tokens_by_kind["review"] (the pass's one agentic call) and tool_trace's review entry (n_calls). A pass with
+    an unmetered call (a timeout or unreadable output: calls counted, no tokens) or a cached one (tokens spent
+    elsewhere) is listed as missing, as `crucible stats` leaves it out, rather than paired at a low count.
   - code-review: review.json "tokens" (bench/reviewbench/coderev/cr_to_findings.py since 2026-12-06): the whole run, one
     subagent task, no verifier; tool calls summed over the subagent transcript. A run converted before that has no
     "tokens" and is listed as missing, never as zero.
-Not a like-for-like bill: the built-in's figure includes its parent turn; crucible's excludes its verifier and nits."""
+Loop length is read as tool calls on both sides: crucible records no turn count for its pass, so the built-in's
+subagent_turns (in its review.json) isn't printed. Not a like-for-like bill: the built-in's figure includes its parent
+turn; crucible's excludes its verifier and nits."""
 import glob, json, os, sys
 
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
@@ -17,7 +21,7 @@ KINDS = ("output", "cache_read", "cache_creation", "input")
 
 def crucible_row(d):
     t = (d.get("tokens_by_kind") or {}).get("review")
-    if not t:
+    if not t or t.get("unmetered_calls") or t.get("cached_calls"):
         return None
     calls = sum(e.get("n_calls") or 0 for e in d.get("tool_trace") or [] if e.get("kind") == "review")
     return {**{k: t.get(k) or 0 for k in KINDS}, "cost": t.get("cost_usd"), "tools": calls}
@@ -27,8 +31,7 @@ def builtin_row(d):
     t = d.get("tokens")
     if not t:
         return None
-    return {**{k: t.get(k) or 0 for k in KINDS}, "cost": d.get("cost_usd"), "tools": sum((t.get("tool_calls") or {}).values()),
-            "turns": t.get("subagent_turns")}
+    return {**{k: t.get(k) or 0 for k in KINDS}, "cost": d.get("cost_usd"), "tools": sum((t.get("tool_calls") or {}).values())}
 
 
 def load(run, row):
