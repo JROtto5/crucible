@@ -4673,7 +4673,7 @@ on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn
   paper *if* Opus's pass used cp-s1's tokens, which is not measured. That's for the main session to register or not.
 - **The `$5` budget (`--max-budget-usd`) of every Fable arm was enforced in CLI dollars**, so a Fable pass could spend up to ≈ $14-20 of
   list before the cap. cp-s1 and cp-hk-s1 never reached it (max logged $3.05 and $2.30, `budget_exhausted` 0). **fb-s1 did on 3 of 13**
-  (max logged $5.25): at list those PRs ran past $14 before the cap cut them.
+  (logged $5.05, $5.05, $5.25): at list those three cost $16.57, $13.11 and $16.19 before the cap cut them.
 - **Images:** a CLI that knows the model (≥ 2.1.337) logs list $ but also changes the CLI under an arm (the 32k `max_tokens` cap differs, 12-06).
   So the open arms (cp-hk-s1's resume, cp-med-s1) keep 2.1.319 as registered and are re-priced with `list_price.py`. A new arm's image should
   pin a CLI that knows its model, checked with `cost_probe` before the run.
