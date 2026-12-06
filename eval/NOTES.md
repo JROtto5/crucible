@@ -4522,4 +4522,4 @@ the Opus cell did **not** run at Opus's medium default.
   --entrypoint sh IMAGE /p/probe.sh` (about 2 min for 16 cells, $0; add `-e PROMPT="/code-review high" -e ALL=1` for the built-in).
 - Self-review review212 (1 medium: the first version of this entry said the Opus cell ran at medium, inferred from a plain-prompt
   probe that never ran `/code-review`. The direct probe above showed high, so the claim was wrong and is withdrawn; 1 low: no
-  self-review line in the CHANGELOG), both fixed.
+  self-review line in the CHANGELOG), both fixed → review213 (1 low: `ALL` joined two expansions into `head -n 1001`, and `ALL=yes` broke it; now `ALL=1` or the first only), fixed.
