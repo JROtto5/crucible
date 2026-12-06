@@ -1,4 +1,4 @@
-2421 deduped claims, 122 cue hits, 7 hand-labelled R
+2424 deduped claims, 122 cue hits, 7 hand-labelled R
   2026-11-18 findings low       two-cue=False gkjohnson__three-mesh-bvh @private bvhDecodeBounds becomes part of the public webgpu export surf
       kept: the export is reachable through package.json's ./webgpu entry
   2026-11-07 dropped  low       two-cue=False lutris__lutris Regeneration drops the Chinese desktop-file Keywords
@@ -15,4 +15,127 @@
       refuted: the change itself already removed the table form
 all dates: refuted 6/7, Wilson 95% (48.7, 97.4)
 since 2026-11-21: refuted 1/1, Wilson 95% (20.7, 100.0)
-two-cue rule fires on 0 of 7 R rows
+two-cue rule fires on 0 of 7 R rows, 0 of 115 other cue hits
+every cue hit (R = hand-labelled release consequence; other = the word is incidental):
+  other dropped  DavidoTek__ProtonUp-Qt CR-b8a78691 Unlock command `steam steam://unlockh264/` doesn't work for Flatpak or Snap Stea
+  other dropped  DavidoTek__ProtonUp-Qt CR-c265074d Description reads as Steam/VRChat-only, but the tool is offered for Heroic, Bott
+  other dropped  DavidoTek__ProtonUp-Qt CR-570b7042 Checksum error dialog doesn't say which tool failed
+  other dropped  DavidoTek__ProtonUp-Qt CR-cd92780e Every app's VDF is decoded even though the index lists the appids
+  other dropped  DavidoTek__ProtonUp-Qt CR-555f4a2d No PR description explaining the user-visible bug
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-fea8ee9e Test only checks that some install dialog is open, not that it is for the reques
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-931e858e Playwright regression check isn't committed as an e2e spec
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-f75157a8 'Clean install' box is ticked for a mocked IPC test, and the body runs long
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-dd38643a Handler uses a stale `libraryStatus`, so the 'already installing' guard never fi
+  other findings Heroic-Games-Launcher__HeroicGamesLauncher CR-c8f3defe Only evidence is an IPC-level e2e test; the real heroic://launch flow is unteste
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-13084151 PR body credits #5339 with moving the install modal into useInstallGameModal, bu
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-7a31f3ad No test that the 'installing' guard keeps the dialog closed
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-fa12f65d installGame listener checks a stale libraryStatus, so its 'already installing' g
+  other findings Heroic-Games-Launcher__HeroicGamesLauncher CR-60f4e4e2 The real heroic://launch flow hasn't been run by hand; maintainers will test it 
+  other dropped  Heroic-Games-Launcher__HeroicGamesLauncher CR-e46363e5 "Already installing" check in the installGame listener uses a stale libraryStatu
+  other dropped  JROtto5__crucible CR-8e08be66 runner() silently switches package managers depending on the machine
+  other dropped  JROtto5__crucible CR-20961c0d Backtick-command branch of TESTED_RX is never exercised by its test, and is over
+  other findings JROtto5__crucible CR-25da10a4 Packaging test skips entirely on Python 3.10, which pyproject declares as suppor
+  other dropped  JROtto5__crucible CR-f31c3c6e No PR description: no call-outs for the guide move, the eval guard, or how the i
+  R     dropped  JROtto5__crucible CR-07360916 `license = {text = "MIT"}` is the deprecated table form
+  other dropped  JROtto5__crucible CR-c2892578 No PR description: no call-outs on the file move, the eval guard, or how it was 
+  other dropped  JROtto5__crucible CR-5c085a36 `python3 -c` gives a Python-only repo's verifier arbitrary shell, file-write and
+  other dropped  JROtto5__crucible CR-5738e2df Comment-only line inside a multi-line flow list becomes a version value
+  other findings JROtto5__crucible CR-512d3d29 No test for oldest-per-dependency across several dependencies, or the 3-command 
+  other findings JROtto5__crucible CR-638ece8b Matching a matrix axis to a dependency by bare name can misfire
+  other dropped  JROtto5__crucible CR-67dafc9d Evidence string is long and carries the item's own policy
+  other dropped  JROtto5__crucible CR-123e69a2 "Try the oldest" suggests the first listed untested version, not the oldest
+  other dropped  JROtto5__crucible CR-9ba0d57e No CHANGELOG.md entry for a user-visible readiness change
+  other dropped  JROtto5__crucible CR-1272ed6b Recorded eval ran an earlier prompt than the one that ships
+  other dropped  JROtto5__crucible CR-e0801c3d Price assumption for Opus cache reads looks inconsistent with the other models
+  other findings JROtto5__crucible CR-dca45ca2 Quickstart no longer reaches GREEN and leaves the failing pytest unexplained
+  other dropped  JROtto5__crucible CR-c9bc68dd Install is unpinned, so the guide is not reproducible; ROADMAP.md still describe
+  other dropped  JROtto5__crucible CR-be02a98c Roadmap item stays checked after dropping its "to GREEN" promise
+  other dropped  JROtto5__crucible CR-310dcd62 ROADMAP still says the quickstart will pin a release tag
+  other dropped  JROtto5__crucible CR-458db4ef PR description lacks reviewer call-outs and an unsourced claim
+  other dropped  JROtto5__crucible CR-0ce22266 CHANGELOG still says any other schema or migration change skips the hand-edit wa
+  other dropped  JROtto5__crucible CR-5d6ec088 gRPC runtime bumps now silence the hand-edit warning; new alternatives are untes
+  other dropped  JROtto5__crucible CR-c218aa1f Path rule quiets 768 real hits that were never hand-checked; it catches product 
+  other dropped  JROtto5__crucible CR-fa45917a Sweep numbers (732 quiet / 688 fire / 573 / 11) predate round 2's rule changes
+  other dropped  JROtto5__crucible CR-ef2a369b NOTES fix plan (c) describes the also_at design that the changelog says was drop
+  other dropped  JROtto5__crucible CR-76d1f847 Prompt change shipped without the full `crucible eval` that CONTRIBUTING require
+  other dropped  JROtto5__crucible CR-cd4acdd5 "Full eval after all three changes" ran on code that predates the final fixes
+  other dropped  JROtto5__crucible CR-9dfc592c New comment and docstring lines run past the file's wrap width, and the numbers 
+  other dropped  JROtto5__crucible CR-d75b1476 MODEL_CMDS omits anchor-replay and model-replay, which call the model
+  other dropped  JROtto5__crucible CR-a512995d The 'same commits whatever your config' claim still breaks on prepare-commit-msg
+  other dropped  JROtto5__crucible CR-14275c45 Example workflow has no concurrency group
+  other dropped  JROtto5__crucible CR-8bf9f3d6 Secrets are scrubbed from the comment but not from the step summary or the repor
+  other findings JROtto5__crucible CR-7c87775c Missing-base CI check passes on any failure of the action
+  other dropped  JROtto5__crucible CR-56592937 `CLI_FLAGS` comment overstates what is checked
+  other dropped  JROtto5__crucible CR-1f93d7c0 Prompt change shipped without a `crucible eval` run
+  other dropped  JROtto5__crucible CR-acf0da93 The id-format regex in the notes does not match the code
+  other dropped  JROtto5__crucible CR-c00d571b Mutant runner has no timeout and needs pytest, which the dev setup doesn't insta
+  other dropped  JROtto5__crucible CR-438ce46d Replay depends on uncommitted ~/.crucible stores and a first-match regex pick
+  other dropped  JROtto5__crucible CR-4b636372 Superseded figures left in the entry alongside the corrected ones
+  other findings JROtto5__crucible CR-8a2d6cb5 Verification change on the default path shipped without a `crucible eval` run
+  other dropped  JROtto5__crucible CR-d047a5e8 classify() re-implements the window rule more loosely than the shipped find_wind
+  other dropped  JROtto5__crucible CR-0c15b96e Comment treats the replay's 'untouched' share as what the shipped gate reopens
+  other dropped  JROtto5__crucible CR-dd15c455 blob() crashes without `gh` and mis-reads large files via the contents API
+  other dropped  JROtto5__crucible CR-7d87bc6c --shipped files every find_window None under 'touched', including sparse and amb
+  other dropped  JROtto5__crucible CR-b7960f1b The "27 of 80 under the shipped rule" figure has no committed way to reproduce i
+  other dropped  JROtto5__crucible CR-cb7331a8 First record is a store read with no committed script or output
+  other dropped  JROtto5__crucible CR-214b313a The 6-file cap can cut package.json, the file most likely to hold the build step
+  R     dropped  Open-Wine-Components__umu-launcher CR-a4fad30c Same 'Unmet dependencies' failure remains for the hatch-vcs <0.6.0 bound
+  other dropped  ValveSoftware__gamescope CR-6ed0a432 Reaper SIGTERM test waits a fixed 300 ms and can fail on slow machines
+  other dropped  ValveSoftware__gamescope CR-650e5b1d Test comment gives the wrong reason for waiting on `sleep`
+  other dropped  colyseus__colyseus CR-33a07411 Multi-seat error message now carries every player's options/auth to clients and 
+  other findings colyseus__schema CR-d65b27c9 $restateIfSorted discards an already-recorded sort when a later op runs while tr
+  other dropped  colyseus__schema CR-4b176ed4 Every dirty-tick sort becomes a full CLEAR + re-ADD of all children
+  other dropped  colyseus__schema CR-b59a0af8 The field JSDoc and the `$restateIfSorted` JSDoc explain the same thing
+  other findings colyseus__schema CR-8b1de109 A second sort() in the same tick now degrades to CLEAR + re-ADD (wire size and c
+  other findings colyseus__schema CR-c683b941 No SDK fixture for the new wire shapes (sort + removal, dirty-tick sort)
+  other findings colyseus__schema CR-3342830e Paused sort sets sortedThisTick from unrelated pending ops; paused branches unte
+  other dropped  colyseus__schema CR-1c0efdbb Sort-then-trim leaderboard pattern now fully re-states the array every tick
+  R     dropped  dev__upstream-card CR-b49e8966 Entry-point guard can make the installed `bin` a silent no-op
+  R     dropped  dev__upstream-card CR-b210a24a CLI does nothing when run through the npm `bin` symlink
+  other dropped  gitpython-developers__GitPython CR-1dd5157d The `:param write:` docs for `add()`/`remove()` don't say that `write=True` is i
+  other dropped  gitpython-developers__GitPython CR-c4517898 Directory-existence check silently disables publication for any index whose dire
+  other dropped  gitpython-developers__GitPython CR-500bbf77 Test does not check that pending edits can actually be published via write(file_
+  other dropped  gitpython-developers__GitPython CR-222e86de Ref-name validation launches a `git check-ref-format` process for every pushed r
+  other findings gkjohnson__three-gpu-pathtracer CR-0f209200 No CHANGELOG entry for removing a warning that shipped in v0.0.28
+  other dropped  gkjohnson__three-gpu-pathtracer CR-dbf0f3de The table says "median of 3", but the main column is a median of 2, its asterisk
+  other findings gkjohnson__three-mesh-bvh CR-8ad1238c WGSL callers that use ndcToCameraRay by name with two arguments get a shader com
+  other dropped  gkjohnson__three-mesh-bvh CR-026367f3 Revision-gate comment is inaccurate for r167–r184
+  other dropped  gkjohnson__three-mesh-bvh CR-5705cb20 Variable-specifier `@vite-ignore` import may be unnecessary indirection
+  other findings gkjohnson__three-mesh-bvh CR-8187ec45 API.md not regenerated for the changed docs and new option
+  other findings gkjohnson__three-mesh-bvh CR-feaa78c6 storage.attributes changes from a struct array to array<u32> with no compatibili
+  other dropped  gkjohnson__three-mesh-bvh CR-9f04705a PR description describes features the final commit removed
+  other dropped  gkjohnson__three-mesh-bvh CR-11ec77ed API.md not regenerated for the new behavior and `transferBuffers` option
+  other dropped  gkjohnson__three-mesh-bvh CR-4cc2a71b console.warn spy is not restored if the assertion fails
+  R     findings gkjohnson__three-mesh-bvh CR-8183ab0e @private bvhDecodeBounds becomes part of the public webgpu export surface
+  other dropped  gkjohnson__three-mesh-bvh CR-605a713a Exported bvhNodeStruct layout / boundsOrderFn change has no CHANGELOG entry and 
+  other dropped  lutris__lutris CR-cd2d8769 Launch with a missing Lutris Wine build is now a dead end; no install offer, gen
+  other findings lutris__lutris CR-17314a74 New launch-blocking error doesn't name the setting to fix and can show a mislead
+  other findings lutris__lutris CR-190b8b8f Games explicitly set to GE-Proton (Latest) are now blocked when the runner-wide 
+  other findings lutris__lutris CR-bdd2c140 New launch-blocking error shows only a path and gives no hint which setting to c
+  other findings lutris__lutris CR-9be68ffb 'custom' Wine version gets a misleading 'not installed' message that drops the p
+  other dropped  lutris__lutris CR-9d361df7 Tests depend on the developer's real Wine runner directory
+  other dropped  lutris__lutris CR-cb1a296d A missing system Wine still gets the generic message, not the new one
+  other dropped  lutris__lutris CR-726df2e4 A game set to GE-Proton (Latest) is refused when the runner-level version is mis
+  other findings lutris__lutris CR-64abdf9d Error names 'custom' as an uninstalled Wine version when the custom path is gone
+  other dropped  lutris__lutris CR-4f1d34b6 Link regex lets an unescaped '&' in href pass, which GtkLabel rejects
+  other findings lutris__lutris CR-4a785801 A one-line markup fix ships with a ~3,300-line rewrap and regeneration of zh_TW
+  other findings lutris__lutris CR-2a560a6f Refresh adds fuzzy entries with unrelated translations that a later translator m
+  other dropped  lutris__lutris CR-7392c5bb One-character markup fix bundled with a ~6,000-line msgmerge refresh
+  other dropped  lutris__lutris CR-2cb4cdd9 Fuzzy matching left wrong guesses for translators to clean up
+  R     dropped  lutris__lutris CR-3e1d6ef0 Regeneration drops the Chinese desktop-file Keywords
+  other dropped  lutris__lutris CR-56898a86 A one-line zh_CN fix is bundled with a ~2.5k-line msgmerge churn
+  other findings lutris__lutris CR-d2c86b29 Prefix folder sits outside game.directory, so 'delete files' never removes it
+  other findings lutris__lutris CR-a41bcd65 Default prefix path may already be another game's prefix or the game's own folde
+  other findings lutris__lutris CR-37566aee A game already kept in <game_path>/<slug> silently falls back to the shared pref
+  other dropped  lutris__lutris CR-d358f78a Description leaves out the "locate installed game" path and how the change was t
+  other dropped  lutris__lutris CR-db0bf4ea Keeping a named CommandLineUIDelegate reuses a leftover config name from an earl
+  other dropped  lutris__lutris CR-36f5e0e0 Launch config name from the command line is now ignored for the post-install lau
+  other dropped  lutris__lutris CR-ead23b51 Relative user links that resolve inside $HOME are still replaced, though WINE ne
+  other dropped  lutris__lutris CR-6ed0b5b7 A link to a localized XDG folder that is no longer configured is now kept
+  other dropped  lutris__lutris CR-66cefd53 Old integration links into home folders that still exist are now kept, so turnin
+  other dropped  lutris__lutris CR-673d381e Behaviour after install is hidden inside the 'xdg moved from' test
+  other dropped  lutris__lutris CR-f7f31370 get_platform() returns "" when the runner was built before the core info existed
+  other findings lutris__lutris CR-bc88fbdd Second commit reverts half of the first; squash into one conventional commit
+  other dropped  supabase__supabase CR-0efd88d5 Doesn't say the behavior depends on PostgREST's hoisted transaction settings
+  other findings supabase__supavisor CR-9596202b Description still has a PROOF_LINE placeholder, says nothing on how it was teste
+  R     dropped  tox-dev__tox CR-df22d733 Fragment name lacks `+`, so towncrier renders a bogus issue link
