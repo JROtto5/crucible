@@ -88,7 +88,8 @@ def p1(revs, out):
     out(f"P1 pairs (consecutive rounds, different head): {len(pairs)}; flagged {len(flagged)}")
     fkeys = {p[0] for p in flagged}
     cue = {key for key, rows in groups.items() if any(CUE.search(text(f)) for _, _, _, f in rows)}
-    out(f"P1 flagged keys {len(fkeys)}; in publish_claims cue hits {sorted(fkeys & cue)}; R rows {sorted(fkeys & set(R))}")
+    out(f"P1 flagged keys {len(fkeys)}; in publish_claims cue hits ({len(cue)} keys) {sorted(fkeys & cue)}; "
+        f"in its R rows ({len(R)}) {sorted(fkeys & set(R))}")
     sample = flagged if len(flagged) <= 40 else random.Random(0).sample(flagged, 40)
     for key, a, b in sorted(sample, key=lambda p: p[0]):
         out(f"  FLAG {key[0]} {key[1]} {a[3].get('file')} L{a[3].get('line')}->L{b[3].get('line')} "
