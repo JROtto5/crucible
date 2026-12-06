@@ -1,6 +1,6 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
 import concurrent.futures as cf, datetime as dt, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
-from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, mentions, readiness, routing, style as style_mod
+from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
 from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
@@ -2901,6 +2901,12 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     house-style findings, no GitHub calls, and lens.json (lens_findings) holds the code findings only.
     small_tier (None: on in lens mode, else CRUCIBLE_SMALL_TIER): a change under SMALL_LINES changed lines is
     reviewed on a budget capped at SMALL_BUDGET_USD, with no nit sweep."""
+    bad, unknown = knobs.check()                   # before any model work: a mistyped arm knob must not run the default
+    if bad:
+        raise Failed("a setting has a value crucible can't read, so the review would run something else: "
+                     + "; ".join(bad))
+    for w in unknown:
+        log(f"crucible: note: {w}")
     route = routing.enabled(route)
     nits = nits_enabled(nits)
     n_seats = seats()

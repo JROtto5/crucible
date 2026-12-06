@@ -13623,5 +13623,112 @@ class TestReleaseNote(unittest.TestCase):
         self.assertIn(".github/workflows/publish.yml", seen[0])
 
 
+class TestKnobs(unittest.TestCase):
+    """crucible/knobs.py: a review stops before any model work on a setting value its parser gives no meaning to, so an
+    eval arm can't run the default under the arm's name (BLAZE 12-06 §3, "a bad value fails closed")."""
+    _f = staticmethod(TestSecondSeat._f)
+
+    def test_table_matches_the_names_the_code_reads(self):
+        from crucible import knobs
+        src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crucible")
+        read = set()
+        for fn in os.listdir(src):
+            if fn.endswith(".py") and fn != "knobs.py":
+                with open(os.path.join(src, fn), encoding="utf-8") as fh:
+                    read |= set(re.findall(r"\bCRUCIBLE_[A-Z0-9_]+", fh.read()))
+        self.assertEqual(read, set(knobs.KNOBS) | knobs.PLAIN)    # a new knob goes in the table; a removed one leaves it
+
+    def test_values_that_used_to_run_the_default_are_refused(self):
+        from crucible import knobs
+        for name, value in (("CRUCIBLE_MENTIONS", "true"),          # parsed `== "1"`: was off
+                            ("CRUCIBLE_MENTIONS", "1 "),            # raw compare: was off
+                            ("CRUCIBLE_RECALL_FIRST", "on"),        # parsed `in ("1","true","yes")`: was off
+                            ("CRUCIBLE_FIRST_PASS", "singel"),      # was chunked
+                            ("CRUCIBLE_SEATS", "opus,sonnet"),      # the research notes' spelling: was 1 seat
+                            ("CRUCIBLE_SEATS", "0"), ("CRUCIBLE_PASS_JOBS", "two"),
+                            ("CRUCIBLE_SMALL_TIER", "true"),        # was off
+                            ("CRUCIBLE_REVIEW_EFFORT", "mediun"), ("CRUCIBLE_NITS_DROP", "all"),
+                            ("CRUCIBLE_NITS_MIN_CONFIDENCE", "low"), ("CRUCIBLE_SEAT2_ORDER", "backwards"),
+                            ("CRUCIBLE_BUG_SWEEP", "maybe"), ("CRUCIBLE_SEAT2_SHARE", "1.5"),
+                            ("CRUCIBLE_NITS_MAX_USD", "-1"), ("CRUCIBLE_BUG_SWEEP_USD", "nan"),
+                            ("CRUCIBLE_PASS_USD_EST", "inf"), ("CRUCIBLE_AI_ATTRIBUTION", "expectd"),
+                            ("CRUCIBLE_NITS_VERIFY_MODEL", ""),     # get(..., default): "" went to the CLI as the model
+                            ("CRUCIBLE_ROUTE_DOCS_MODEL", " ")):
+            self.assertIsNotNone(knobs.problem(name, value), (name, value))
+
+    def test_every_value_our_runs_set_is_accepted(self):
+        from crucible import knobs
+        for name, value in (("CRUCIBLE_SEATS", "2"), ("CRUCIBLE_SEATS", "1"), ("CRUCIBLE_RECALL_FIRST", "1"),
+                            ("CRUCIBLE_MENTIONS", "1"), ("CRUCIBLE_FIRST_PASS", "single"), ("CRUCIBLE_FIRST_PASS", ""),
+                            ("CRUCIBLE_REVIEW_EFFORT", "medium"), ("CRUCIBLE_REVIEW_EFFORT", "High "),
+                            ("CRUCIBLE_VERIFY_MODEL", "claude-haiku-5-5"), ("CRUCIBLE_NITS_VERIFY_MODEL", "claude-haiku-5-5"),
+                            ("CRUCIBLE_REVIEW_MODEL", "claude-fable-5-2"), ("CRUCIBLE_VERIFY_MODEL", "strong"),
+                            ("CRUCIBLE_SEAT2_MODEL", "opus[1m]"), ("CRUCIBLE_VERIFY_MODEL", ""),
+                            ("CRUCIBLE_VERIFY_CHEAP", "none"), ("CRUCIBLE_FABLE_FALLBACK", "off"),
+                            ("CRUCIBLE_FABLE_FALLBACK", ""), ("CRUCIBLE_NITS_SWEEP", "0"), ("CRUCIBLE_BUG_SWEEP", "1"),
+                            ("CRUCIBLE_BUG_SWEEP", "auto"), ("CRUCIBLE_VERIFY_BATCH", "1"), ("CRUCIBLE_TOOL_TRACE", "0"),
+                            ("CRUCIBLE_CATALOG_DIGEST", "0"), ("CRUCIBLE_NITS_DROP", "any"), ("CRUCIBLE_ROUTE", "false"),
+                            ("CRUCIBLE_NITS_MIN_CONFIDENCE", "medium"), ("CRUCIBLE_SEAT2_ORDER", "same"),
+                            ("CRUCIBLE_SEAT2_SHARE", "0.2"), ("CRUCIBLE_PRIOR_OPEN", "0"), ("CRUCIBLE_NO_EXEC", "1"),
+                            ("CRUCIBLE_NO_TOOLS_CACHE", "1"), ("CRUCIBLE_NO_FIELD_READS", "1"), ("CRUCIBLE_RELEASE_NOTE", "1"),
+                            ("CRUCIBLE_SMALL_TIER", " 0"), ("CRUCIBLE_CACHE_VERIFY", "0"), ("CRUCIBLE_NITS_MAX_USD", ""),
+                            ("CRUCIBLE_PASS_USD_EST", "0.4"), ("CRUCIBLE_AI_ATTRIBUTION", "expected"), ("CRUCIBLE_NITS", "yes")):
+            self.assertIsNone(knobs.problem(name, value), (name, value))
+
+    def test_an_accepted_on_off_value_parses_as_before(self):
+        """The sets only refuse: for the parsers that read on/off, an accepted value means what it meant."""
+        from unittest import mock
+        probes = ("", "0", "1", "true", "yes", "no", "false", "off", "on", " 1", "1 ", "TRUE")
+        from crucible import knobs
+        cases = (("CRUCIBLE_RECALL_FIRST", V.recall_first, lambda v: v.strip().lower() in ("1", "true", "yes")),
+                 ("CRUCIBLE_VERIFY_BATCH", V.verify_batch_on, lambda v: v.strip().lower() in ("1", "true", "yes")),
+                 ("CRUCIBLE_NITS", V.nits_enabled, lambda v: v.strip().lower() in ("1", "true", "yes")),
+                 ("CRUCIBLE_PRIOR_OPEN", V.prior_open_on, lambda v: v != "0"),
+                 ("CRUCIBLE_SMALL_TIER", V.small_tier_enabled, lambda v: v.strip() == "1"))
+        for name, fn, meant in cases:
+            for p in probes:
+                if knobs.problem(name, p) is None:
+                    with mock.patch.dict(os.environ, {name: p}):
+                        self.assertEqual(bool(fn()), meant(p), (name, p))
+        self.assertIsNotNone(knobs.problem("CRUCIBLE_RECALL_FIRST", "on"))   # the one a reader would take as on
+
+    def test_check_lists_bad_values_and_warns_on_unknown_names(self):
+        from crucible import knobs
+        bad, unknown = knobs.check({"CRUCIBLE_MENTIONS": "true", "CRUCIBLE_SEATS": "2", "CRUCIBLE_HOME": "/x",
+                                    "CRUCIBLE_URL": "https://crucible.example", "PATH": "/bin"})
+        self.assertEqual(len(bad), 1)
+        self.assertIn("CRUCIBLE_MENTIONS='true'", bad[0])
+        self.assertEqual(unknown, ["CRUCIBLE_URL is not a setting crucible reads (ignored)"])
+        self.assertEqual(knobs.check({}), ([], []))
+
+    def test_a_review_stops_before_any_model_call(self):
+        calls = []
+        orig = TestSecondSeat._run
+
+        def run(env):
+            try:
+                return orig(self, env=env, budget=5.0, on_call=lambda *a: calls.append(a))
+            except U.Failed as e:
+                return e
+        e = run({"CRUCIBLE_FIRST_PASS": "singel", "CRUCIBLE_MENTIONS": "true"})
+        self.assertIsInstance(e, U.Failed)
+        self.assertIn("CRUCIBLE_FIRST_PASS='singel'", str(e))
+        self.assertIn("CRUCIBLE_MENTIONS='true'", str(e))
+        self.assertEqual(calls, [])
+        r, _ = run({"CRUCIBLE_REVIEW_EFFORT": "medium", "CRUCIBLE_SOMETHING": "1"})   # an unknown name is only a note
+        self.assertEqual(r["status"], "done")
+        self.assertTrue(calls)
+
+    def test_doctor_names_them(self):
+        from crucible import doctor
+        rows = doctor.check(run=lambda *a, **k: (127, ""), which=lambda p: None, home=tempfile.mkdtemp(),
+                            env={"CRUCIBLE_SEATS": "opus,sonnet", "CRUCIBLE_URL": "x"})
+        got = [(s, d) for s, w, d in rows if w == "setting"]
+        self.assertEqual([s for s, _ in got], ["fail", "warn"])
+        self.assertIn("CRUCIBLE_SEATS='opus,sonnet'", got[0][1])
+        self.assertFalse([w for s, w, d in doctor.check(run=lambda *a, **k: (127, ""), which=lambda p: None,
+                                                        home=tempfile.mkdtemp(), env={}) if w == "setting"])
+
+
 if __name__ == "__main__":
     unittest.main()
