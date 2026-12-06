@@ -2,9 +2,10 @@
 rule fixed before the count; check-in 12:00 ET (c)).
 
 Q1: of id_collisions.py's flagged keys, the ones with a row stats counts (source "review", not judged by rule), and every counted
-flagged pair for a hand read. Q2: stats.collect over the window as shipped, against the same with every row of a key named on the
-command line (--split KEY_ID ...) made its own unique finding per review round. Context: unique findings in the window whose rows span
->= 2 distinct (file, normalised title). Read-only, $0."""
+flagged pair for a hand read. Q2: stats.collect as shipped, against the same with every row of a key named on the command line
+(--split REPO:ID ...; each must name a key with a counted row) made its own unique finding per review round, over the rule's window
+and, as context only, the whole store. Each split key's counted rows and rounds, in all and in the window, are printed. Context: unique
+findings whose rows span >= 2 distinct (file, normalised title). Read-only, $0."""
 import argparse, collections, glob, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,9 +90,9 @@ def multi_title(root, since=SINCE):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("store", nargs="?", default="~/.crucible")
-    ap.add_argument("--since", default=SINCE, help="window start (the rule's is %(default)s; '' = whole store, context only)")
     ap.add_argument("--split", nargs="*", default=[], help="REPO:ID keys labelled 'different' by the hand read")
     a = ap.parse_args()
+    print("args: " + " ".join(sys.argv[1:]))
     store = os.path.expanduser(a.store)
     revs = load(store)
     fl = flagged(revs)
@@ -111,16 +112,26 @@ def main():
                       f"    title: {red(x[3].get('title', ''))[:110]}\n    A: {red(x[3].get('problem'))[:260]}\n"
                       f"    B: {red(y[3].get('problem'))[:260]}")
     root = os.path.join(store, "reviews")
-    split = {tuple(s.split(":", 1)) for s in a.split}
-    since = a.since or None
-    base = S.collect(root, include_self=True, since=since)["overall"]
-    print(f"Q2 window since {since or 'the first review'}, as shipped: " + ", ".join(f"{f} {base[f]}" for f in FIELDS))
-    if split:
-        alt = collect_split(root, split, since)["overall"]
-        print(f"Q2 with {len(split)} key(s) split per round: " + ", ".join(f"{f} {alt[f]}" for f in FIELDS))
-    n, m = multi_title(root, since)
-    print(f"context: unique findings in the window {n}; holding >= 2 distinct (file, title) {m}")
-
+    split = set()
+    for arg in a.split:
+        repo, _, fid = arg.partition(":")
+        rows = [(r.get("finished") or "", r.get("sha")) for r in revs.values() if r.get("repo") == repo
+                for f in (r.get("findings") or []) + (r.get("dropped") or []) if f.get("id") == fid and counted(f)]
+        if not (repo and fid and rows):
+            sys.exit(f"--split {arg!r}: want REPO:ID naming a key with a counted row; it matches none")
+        split.add((repo, fid))
+        win = [x for x in rows if x[0] >= SINCE]
+        print(f"  SPLIT {repo}:{fid} counted rows {len(rows)} in {len({s for _, s in rows})} rounds "
+              f"(last {max(rows)[0][:10]}); since {SINCE}: rows {len(win)} in {len({s for _, s in win})} rounds")
+    for since, what in ((SINCE, "the rule's window"), (None, "whole store, context only")):
+        base = S.collect(root, include_self=True, since=since)["overall"]
+        print(f"Q2 since {since or 'the first review'} ({what}), as shipped: " + ", ".join(f"{f} {base[f]}" for f in FIELDS))
+        if split:
+            alt = collect_split(root, split, since)["overall"]
+            print(f"Q2 since {since or 'the first review'}, {len(split)} key(s) split per round: "
+                  + ", ".join(f"{f} {alt[f]}" for f in FIELDS))
+        n, m = multi_title(root, since)
+        print(f"  context: unique findings {n}; holding >= 2 distinct (file, title) {m}")
 
 if __name__ == "__main__":
     main()
