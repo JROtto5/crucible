@@ -4601,3 +4601,21 @@ superset of the id merge, and splitting by id alone could not change a stats fig
 - **What it decides:** a Q2 figure moves → the merge gets a fix with a test (a merged group must also agree on the line, as carry
   now does), then re-count. No figure moves → a NOTES line, the docstring's "undercounts, never inflates" checked against the
   answer side, no code change.
+
+### 2026-12-06 · stats' union and the flagged keys, read: 5 of 27 counted keys merge different claims; no 12-01..12-06 figure moves ($0)
+Read by the rule above (`eval/replays/stats_merge.py`, output `stats_merge.out`, local store, run with the 5 `--split` keys below).
+- **Correction to the entry before it:** "stats and anchoring count per round" is wrong for stats. `stats.collect` unions rows across
+  rounds by id and by (repo, normalised title). The carry-over conclusion above doesn't depend on that sentence.
+- **Q1:** of the 34 flagged keys, **27** have a row stats counts. The other 7 are style or scanner rows (`source` style/scanner), including
+  the 10 "Over-commented" pairs and `CR-681ff842`, which stats never counted. Hand read of every counted flagged pair: same-claim pairs are
+  the jac = 1.00 ones (identical text, line moved), plus colyseus `CR-fa08d0bc` (one PR's "No PR description", reworded) and bvh
+  `CR-5e668a41` (one decode-twice claim, reworded). **Different claims in 5 keys**, all crucible self-reviews and all fixed titles:
+  "No PR description (supplied/drafted)" on different crucible changes (`CR-0d289488`, `CR-b44c2b04`, `CR-fa08d0bc`), and "test class after
+  the `unittest.main()` guard" naming a different class (`CR-5e01acf5`, `CR-81246b74`).
+- **Q2, the window 2026-12-01..:** none of the 5 keys has a row in it. Shipped and split figures are identical: unique 323, kept 223, dropped 100,
+  fixed 96, deferred 8, refuted 1, unanswered 118. **No figure moves → by the rule, no code change.** Context (no rule attached): 0 of
+  the window's 323 unique findings hold ≥ 2 distinct (file, title).
+- **Whole store, context only** (`--since ''`, the same split): unique 2419 → 2460, dropped 752 → 791, kept 1667 → 1669, unanswered 1192 → 1194;
+  fixed 287, deferred 128 and refuted 60 are unchanged. The split is an upper bound: per round, it also splits one change's "No PR description"
+  re-raised over its own rounds. So the merge undercounts dropped (≤ 39) and kept (≤ 2) and moves **no answer**. The answer side
+  is clean too, and the module's "undercounts, it never inflates" holds on this store.
