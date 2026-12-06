@@ -5,7 +5,8 @@
 # MODELS and EFFORTS (space-separated; "none" = no --effort flag, the CLI's own default) pick the cells. PROMPT (default
 # "hi") is what -p sends: PROMPT="/code-review high" shows the request a forked skill makes, in a scratch git repo.
 # ALL=1 prints every request of a cell, not only the first (any other value: the first).
-# Prints one line per cell: the first /v1/messages request's model, thinking, output_config and max_tokens, or NO REQUEST.
+# Prints a line per cell: the first /v1/messages request's model, thinking, output_config and max_tokens (every request,
+# one per line, with ALL=1), or NO REQUEST.
 MODELS=${MODELS:-claude-fable-5-2 claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5}
 EFFORTS=${EFFORTS:-none low medium high}
 PORT=${PORT:-18080}
