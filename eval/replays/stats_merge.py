@@ -87,6 +87,36 @@ def multi_title(root, since=SINCE):
     return len(spans), sum(1 for v in spans.values() if len(v) >= 2)
 
 
+def group_answers(root, split):
+    """For each split key: the answer the shipped union gives its group (the latest over the group's ids, as stats.collect picks it),
+    and each round's own answer (answers.json beside that round's review.json), with whether the round kept the finding."""
+    reviews, answers, _ = S._load(root, True, None, None)
+    g = S._Groups()
+    for repo, rev in reviews:
+        for f in (rev.get("findings") or []) + (rev.get("dropped") or []):
+            if counted(f):
+                g.union(("id", repo, f["id"]), ("title", repo, S._norm(f.get("title"))))
+    members = collections.defaultdict(set)
+    for k in list(g.parent):
+        if k[0] == "id":
+            members[g.find(k)].add(k[2])
+    for repo, fid in sorted(split):
+        ids = members[g.find(("id", repo, fid))]
+        got = [answers[(repo, i)] for i in ids if (repo, i) in answers]
+        latest = max(got, key=lambda x: x.get("at") or "", default=None)
+        print(f"  ANSWER {repo}:{fid} group ids {len(ids)}; the union's answer: {(latest or {}).get('disposition', 'none')}")
+        for p in sorted(glob.glob(os.path.join(root, repo, "*", "review.json"))):
+            rev = S.read_json(p) or {}
+            if rev.get("status") != "done":
+                continue
+            own = (S.read_json(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}).get(fid) or {}
+            for b in ("findings", "dropped"):
+                for f in rev.get(b) or []:
+                    if f.get("id") == fid and counted(f):
+                        print(f"    {str(rev.get('sha'))[:8]} {str(rev.get('finished'))[:10]} {'kept' if b == 'findings' else 'dropped'}"
+                              f" own answer: {own.get('disposition', 'none')}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("store", nargs="?", default="~/.crucible")
@@ -123,6 +153,8 @@ def main():
         win = [x for x in rows if x[0] >= SINCE]
         print(f"  SPLIT {repo}:{fid} counted rows {len(rows)} in {len({s for _, s in rows})} rounds "
               f"(last {max(rows)[0][:10]}); since {SINCE}: rows {len(win)} in {len({s for _, s in win})} rounds")
+    if split:
+        group_answers(root, split)
     for since, what in ((SINCE, "the rule's window"), (None, "whole store, context only")):
         base = S.collect(root, include_self=True, since=since)["overall"]
         print(f"Q2 since {since or 'the first review'} ({what}), as shipped: " + ", ".join(f"{f} {base[f]}" for f in FIELDS))
