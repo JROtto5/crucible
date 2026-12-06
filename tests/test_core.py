@@ -13651,7 +13651,8 @@ class TestKnobs(unittest.TestCase):
                             ("CRUCIBLE_NITS_MIN_CONFIDENCE", "low"), ("CRUCIBLE_SEAT2_ORDER", "backwards"),
                             ("CRUCIBLE_BUG_SWEEP", "maybe"), ("CRUCIBLE_SEAT2_SHARE", "a third"),
                             ("CRUCIBLE_NITS_MAX_USD", "$1"), ("CRUCIBLE_BUG_SWEEP_USD", "nan"),
-                            ("CRUCIBLE_AI_ATTRIBUTION", "expectd"),
+                            ("CRUCIBLE_AI_ATTRIBUTION", "expectd"), ("CRUCIBLE_PASS_USD_EST", "inf"),
+                            ("CRUCIBLE_NITS_SWEEP_USD", "-inf"), ("CRUCIBLE_SEAT2_SHARE", "nan"),
                             ("CRUCIBLE_NITS_VERIFY_MODEL", ""),     # get(..., default): "" went to the CLI as the model
                             ("CRUCIBLE_ROUTE_DOCS_MODEL", " "),
                             ("CRUCIBLE_REVIEW_MODEL", " "), ("CRUCIBLE_VERIFY_MODEL", "\t"),   # `get() or default`: " " is
@@ -13677,12 +13678,19 @@ class TestKnobs(unittest.TestCase):
                             ("CRUCIBLE_PASS_USD_EST", "0.4"), ("CRUCIBLE_AI_ATTRIBUTION", "expected"), ("CRUCIBLE_NITS", "yes"),
                             # numbers the parsers clamp keep their meaning: 0 seats is one, -1 USD is 0, 1.5 is a share of 1
                             ("CRUCIBLE_SEATS", "0"), ("CRUCIBLE_PASS_JOBS", "-2"), ("CRUCIBLE_NITS_MAX_USD", "-1"),
-                            ("CRUCIBLE_SEAT2_SHARE", "1.5"), ("CRUCIBLE_PASS_USD_EST", "inf")):
+                            ("CRUCIBLE_SEAT2_SHARE", "1.5"), ("CRUCIBLE_PASS_USD_EST", "-0.5"),
+                            ("CRUCIBLE_FABLE_FALLBACK", " "), ("CRUCIBLE_DROP_AUDIT_MODEL", "  ")):   # stripped: off/default
             self.assertIsNone(knobs.problem(name, value), (name, value))
 
     def test_an_accepted_on_off_value_parses_as_before(self):
         """The sets only refuse: for the parsers that read on/off, an accepted value means what it meant."""
         from unittest import mock
+        from crucible import knobs, util as _u
+        for name, fn, meant in (("CRUCIBLE_FABLE_FALLBACK", _u.fable_fallback, None),   # blank: off / the default
+                                ("CRUCIBLE_DROP_AUDIT_MODEL", lambda: V.audit_model("r", "v"), "r")):
+            self.assertIsNone(knobs.problem(name, "  "))
+            with mock.patch.dict(os.environ, {name: "  "}):
+                self.assertEqual(fn(), meant)
         probes = ("", "0", "1", "true", "yes", "no", "false", "off", "on", " 1", "1 ", "TRUE")
         from crucible import knobs
         cases = (("CRUCIBLE_RECALL_FIRST", V.recall_first, lambda v: v.strip().lower() in ("1", "true", "yes")),
@@ -13699,7 +13707,11 @@ class TestKnobs(unittest.TestCase):
         for name, fn, want in (("CRUCIBLE_SEATS", V.seats, {"0": 1, "-1": 1, "3": 2, " 2": 2}),
                                ("CRUCIBLE_PASS_JOBS", V.pass_jobs, {"0": 1, "-2": 1, "5": 5}),
                                ("CRUCIBLE_SEAT2_SHARE", V.seat2_share, {"1.5": 1.0, "-0.1": 0.0, "0.2": 0.2}),
-                               ("CRUCIBLE_NITS_MAX_USD", V.nits_cap_usd, {"-1": 0.0, "inf": float("inf"), "0.4": 0.4})):
+                               ("CRUCIBLE_NITS_MAX_USD", V.nits_cap_usd, {"-1": 0.0, "0.4": 0.4}),
+                               ("CRUCIBLE_NITS_SWEEP_USD", V.sweep_cap_usd, {"-1": 0.0, "0.3": 0.3}),
+                               ("CRUCIBLE_BUG_SWEEP_USD", V.bug_sweep_cap_usd, {"-1": 0.0, "0.2": 0.2}),
+                               ("CRUCIBLE_PASS_USD_EST", lambda: V.pass_rate_usd("claude-opus-5-5")[0],
+                                {"-0.5": 0.0, " 0.25 ": 0.25})):
             for p, meant in want.items():         # an accepted number is clamped as before, never the fallback's guess
                 self.assertIsNone(knobs.problem(name, p), (name, p))
                 with mock.patch.dict(os.environ, {name: p}):
