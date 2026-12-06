@@ -1135,6 +1135,29 @@ class TestReviewLogic(unittest.TestCase):
         self.assertIn("CR-aaaa", ans)          # line 40 untouched → carried
         self.assertNotIn("CR-bbbb", ans)       # line 6 is within 3 of touched line 7 → re-answer
 
+    def test_carry_forward_same_id_needs_the_line_to_agree(self):
+        """eval/NOTES 2026-12-06 id collisions: the id is file + title, so "Over-commented compared with this file"
+        refuted at line 99 was carried to the same title at line 492 (other code). Three lines are inserted above
+        line 40, so a same-id finding at 43 is the moved one and carries; the same id at line 55 doesn't."""
+        src = "".join(f"line{i}\n" for i in range(1, 60))
+        d = make_repo({"a.js": src}, {"a.js": src.replace("line5\n", "LINE5\n")})
+        proj, prev = U.project_key(d), U.git(d, "rev-parse", "HEAD")
+        pd = U.review_dir(proj, prev)
+        old = {"id": "CR-cccc", "file": "a.js", "line": 40, "title": "Over-commented compared with this file", "severity": "low"}
+        U.write_json(os.path.join(pd, "review.json"), {"status": "done", "findings": [old]})
+        U.write_json(os.path.join(pd, "answers.json"), {"CR-cccc": {"disposition": "refuted", "note": "n"}})
+        U.write_json(os.path.join(U.project_dir(proj), "branches.json"), {"fix": [prev]})
+        open(os.path.join(d, "a.js"), "w").write(src.replace("line20\n", "line20\nx\ny\nz\n"))
+        sh(d, "git", "commit", "-qam", "insert three lines above")
+        new = U.git(d, "rev-parse", "HEAD")
+        for line, carried in ((43, True), (55, False)):
+            rd = U.review_dir(proj, new)
+            if os.path.exists(os.path.join(rd, "answers.json")):
+                os.remove(os.path.join(rd, "answers.json"))
+            V.carry_forward(d, proj, new, {"findings": [dict(old, line=line)]})
+            got = "CR-cccc" in (U.read_json(os.path.join(rd, "answers.json"), {}) or {})
+            self.assertEqual(got, carried, line)
+
     def _absence_round(self, disposition, touch, recheck=None, judged=None):
         """An absence finding ("no test for the retry guard", anchored in test/a.test.js) answered `disposition` on
         one commit (verified there, or `judged`); the next commit edits `touch`; split_prev decides carry vs re-check
@@ -1185,7 +1208,7 @@ class TestReviewLogic(unittest.TestCase):
         self.assertNotIn("CR-abs1", self._absence_round("fixed", "test/a.test.js", judged=failed))
         self.assertEqual(self._absence_round("fixed", "b.js", judged=failed)["CR-abs1"]["disposition"], "fixed")
 
-    def _draft_round(self, disposition, draft_changed, verification=None):
+    def _draft_round(self, disposition, draft_changed, verification=None, line=3):
         """A finding on the PR draft answered `disposition`; the next round re-verified it (draft_changed) with result
         `verification`, or the draft was unedited and it carried. -> the answers carried to the new commit."""
         d = make_repo({"a.js": "a\n"}, {"a.js": "b\n"})
@@ -1200,6 +1223,7 @@ class TestReviewLogic(unittest.TestCase):
         sh(d, "git", "commit", "-qam", "next round")
         new = U.git(d, "rev-parse", "HEAD")
         f = dict(f, verification=verification or {"status": "verified"})
+        f["line"] = line                       # a draft edit moves its lines; the untracked draft has no hunks to map them
         rec = {"findings": [dict(f, draft_changed=True) if draft_changed else f]}
         V.carry_forward(d, proj, new, rec)
         return U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"), {}) or {}
@@ -1217,6 +1241,7 @@ class TestReviewLogic(unittest.TestCase):
         self.assertEqual(self._draft_round("refuted", False)["CR-drf1"]["disposition"], "refuted")
         self.assertEqual(self._draft_round("refuted", True)["CR-drf1"]["disposition"], "refuted")
         self.assertEqual(self._draft_round("deferred", True)["CR-drf1"]["disposition"], "deferred")
+        self.assertEqual(self._draft_round("refuted", True, line=12)["CR-drf1"]["disposition"], "refuted")
         self.assertEqual(self._draft_round("fixed", True, {"status": "disputed"})["CR-drf1"]["disposition"], "fixed")
         said_no = {"status": "unverified", "tiers": ["claude-haiku-5-5"]}
         self.assertEqual(self._draft_round("fixed", True, said_no)["CR-drf1"]["disposition"], "fixed")

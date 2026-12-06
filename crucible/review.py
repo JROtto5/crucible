@@ -3577,7 +3577,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
 
 def carry_forward(repo, project, sha, record):
     """Carry answers from the previous reviewed commit of this branch when the finding is the same and its code region
-    was not touched since then. An absence finding has a second anchor, where the missing piece would land: a FIXED
+    was not touched since then. "The same" is the same id at the old line as mapped through the diff (±3), or a
+    loosely similar title there; an id match alone isn't enough, because the id is file + title (eval/NOTES 2026-12-06). An absence finding has a second anchor, where the missing piece would land: a FIXED
     answer isn't carried when that anchor changed and the re-check (split_prev's `anchor_changed`) still holds the
     finding, so an incomplete fix is re-answered instead of passing as fixed (BLAZE's two-anchor rule, 2026-11-18).
     Deferred and refuted answers still carry. A deferral doesn't depend on the anchor; a refutation can ("the test
@@ -3602,6 +3603,13 @@ def carry_forward(repo, project, sha, record):
     ranges, hunks = diff_mod.changed_old_ranges(dtext), diff_mod.hunks_old_new(dtext)
     answered = [f for f in prev_rev.get("findings", []) if f["id"] in prev_ans]
     carried, used = {}, set()
+
+    def tracked(path):
+        try:
+            git(repo, "cat-file", "-e", f"{sha}:{path}")
+            return True
+        except Failed:
+            return False
     for f in record["findings"]:
         for old in answered:
             if old["id"] in used or old["file"] != f["file"]:
@@ -3609,7 +3617,10 @@ def carry_forward(repo, project, sha, record):
             if diff_mod.region_touched(ranges.get(old["file"], []), old["line"]):
                 continue                           # the cited code changed: it must be re-answered
             moved = diff_mod.map_line(hunks.get(old["file"], []), old["line"])
-            same = old["id"] == f["id"] or (moved is not None and abs(moved - f["line"]) <= 3 and similar_loose(f["title"], old["title"]))
+            near = moved is not None and abs(moved - f["line"]) <= 3
+            # The id is file + title only, so a generic title ("Over-commented compared with this file") gives a claim
+            # about other code the same id; its line must agree too. An untracked file (the PR draft) has no hunks to map.
+            same = (old["id"] == f["id"] and (near or not tracked(f["file"]))) or (near and similar_loose(f["title"], old["title"]))
             if (same and (f.get("anchor_changed") or f.get("draft_changed")) and not cleared(f)
                     and prev_ans[old["id"]].get("disposition") == "fixed"):
                 break                              # what it answered changed and the re-check still holds it: stale
