@@ -1,0 +1,18 @@
+2421 deduped claims, 122 cue hits, 7 hand-labelled R
+  2026-11-18 findings low       two-cue=False gkjohnson__three-mesh-bvh @private bvhDecodeBounds becomes part of the public webgpu export surf
+      kept: the export is reachable through package.json's ./webgpu entry
+  2026-11-07 dropped  low       two-cue=False lutris__lutris Regeneration drops the Chinese desktop-file Keywords
+      refuted: not caused by HEAD (the earlier regeneration commit did it)
+  2026-11-23 dropped  important two-cue=False tox-dev__tox Fragment name lacks `+`, so towncrier renders a bogus issue link
+      refuted BY THE RELEASE PATH: release prep renames named fragments before towncrier build (docs/development.rst, found unaided)
+  2026-11-18 dropped  important two-cue=False dev__upstream-card Entry-point guard can make the installed `bin` a silent no-op
+      refuted: the file has no entry-point guard at all
+  2026-11-18 dropped  important two-cue=False dev__upstream-card CLI does nothing when run through the npm `bin` symlink
+      refuted: the file has no entry-point guard at all
+  2026-11-05 dropped  low       two-cue=False Open-Wine-Components__umu-launcher Same 'Unmet dependencies' failure remains for the hatch-vcs <0.6.0 bou
+      refuted: wrong citation, the pin predates the change
+  2026-11-05 dropped  low       two-cue=False JROtto5__crucible `license = {text = "MIT"}` is the deprecated table form
+      refuted: the change itself already removed the table form
+all dates: refuted 6/7, Wilson 95% (48.7, 97.4)
+since 2026-11-21: refuted 1/1, Wilson 95% (20.7, 100.0)
+two-cue rule fires on 0 of 7 R rows

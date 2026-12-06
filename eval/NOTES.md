@@ -4415,3 +4415,14 @@ The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which BLAZE asked for too (12
   over the R rows, with a Wilson 95% interval. Also reported: how many R rows the knob's two-cue rule (`release_note`) would fire on.
 - **No bar.** It's a baseline. What it decides: if R is < 5, the store can't test the knob (only a run that raises the shape can), and that's
   the line we give BLAZE.
+**Read** (`eval/replays/publish_claims.py`, output committed as `publish_claims.out`; local store, $0): 2,421 deduped claims, **122 cue
+hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine version", "shipped in v0.9.18" API-compat claims, PR-text
+"published"). **Refuted 6 of 7 = 85.7%, Wilson 95% 48.7-97.4**. In the last 14 days, n = 1 (refuted). **The two-cue rule fires on 0 of 7.**
+- Why the 6 were refuted, from each verdict's evidence: 4 on the code at HEAD (not caused by this change ×2, no entry-point guard in the
+  file ×2), 1 on the change itself (the table form was already gone), and **1 by the release path**: tox's towncrier fragment, where
+  release prep renames named fragments before `towncrier build`. The verifier found that path **unaided**, in `docs/development.rst`,
+  not CI. The one kept R row (three-mesh-bvh, a `@private` export reachable through `package.json`'s `./webgpu` entry) is decided by
+  the package entry points, which the verifier also read unaided.
+- **So, per the rule:** R = 7 (≥ 5, but no stale-artifact claim among them), and the knob's trigger fires on none. The local store can't
+  test `CRUCIBLE_RELEASE_NOTE`. Only a run that raises a stale-artifact publish claim can (flatten-js #244 is the one known case). It stays
+  off. For BLAZE's with/without test: in our store the consequence-by-release-path refutation happened once in 7, without the note.
