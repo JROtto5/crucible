@@ -4,7 +4,7 @@ Nothing here calls a model unless --live is given: then one tiny call per model 
 the account can reach it (a few cents)."""
 import json, os, re, shutil, subprocess, sys, tempfile
 
-from . import util
+from . import knobs, util
 
 OK, WARN, FAIL = "ok", "warn", "fail"
 MARK = {OK: "✅", WARN: "⚠️ ", FAIL: "❌"}
@@ -96,6 +96,9 @@ def check(run=_run, which=shutil.which, env=None, home=None):
         rows.append((OK, "state dir", home))
     except OSError as e:
         rows.append((FAIL, "state dir", f"{home} is not writable ({e.strerror}); set CRUCIBLE_HOME"))
+
+    bad, unknown = knobs.check(env)                # a review stops on these, so say so before one is started
+    rows += [(FAIL, "setting", b) for b in bad] + [(WARN, "setting", u) for u in unknown]
     return rows
 
 

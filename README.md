@@ -292,6 +292,8 @@ Environment variables:
 - `CRUCIBLE_CATALOG_DIGEST=0`: review big `.po`/`.pot` changes as a raw diff instead of the entry digest.
 - `CRUCIBLE_HOME`: where state is kept (default `~/.crucible`). `CRUCIBLE_CACHE` can point at a shared cache.
 
+A review checks every `CRUCIBLE_*` setting above before any model work and stops on a value that setting's parser gives no meaning to (`CRUCIBLE_MENTIONS=true`, `CRUCIBLE_SEATS=opus,sonnet`, `CRUCIBLE_FIRST_PASS=singel` used to run the default without a word). Model settings take any name except an empty one where empty isn't the default. A `CRUCIBLE_*` name crucible doesn't read is only noted. `crucible doctor` lists both.
+
 Run `crucible eval` (about $5–6 when there were 24 cases; on 2026-11-12, 20 of them with `--nits` cost $5.03) after changing prompts or models.
 
 Found a wrong finding, a missed bug or a crash? See [CONTRIBUTING.md](CONTRIBUTING.md): issue templates ask for exactly what's needed to turn it into a regression test.
