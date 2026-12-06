@@ -4605,8 +4605,8 @@ superset of the id merge, and splitting by id alone could not change a stats fig
 ### 2026-12-06 · stats' union and the flagged keys, read: 5 of 27 counted keys merge different claims; no 12-01..12-06 figure moves ($0)
 Read by the rule above: `python3 eval/replays/stats_merge.py --split JROtto5__crucible:CR-0d289488 JROtto5__crucible:CR-5e01acf5
 JROtto5__crucible:CR-81246b74 JROtto5__crucible:CR-b44c2b04 JROtto5__crucible:CR-fa08d0bc` on the local store (output `stats_merge.out`,
-whose `args:` line repeats it). Figures below are that `.out`'s. It was taken after this change's first self-review round, so the
-window holds a few more reviews than the first run (323 unique then, 332 now). Both runs give the same result.
+whose `args:` line repeats it). Figures below are that `.out`'s. Each self-review round of this change adds reviews to the store, so the
+totals grow from run to run (the first run's window had 323 unique). The deltas, the `SPLIT` and `ANSWER` lines and the decision were the same in every run.
 - **Correction to the entry before it:** "stats and anchoring count per round" is wrong for stats. `stats.collect` unions rows across
   rounds by id and by (repo, normalised title). The carry-over conclusion above doesn't depend on that sentence.
 - **Q1:** of the 34 flagged keys, **27** have a row stats counts. The other 7 are style or scanner rows (the `KEY … counted=False` lines),
@@ -4616,12 +4616,12 @@ window holds a few more reviews than the first run (323 unique then, 332 now). B
   (supplied/drafted)" on different crucible changes (crucible's `CR-0d289488`, `CR-b44c2b04`, `CR-fa08d0bc`), and "test class after the
   `unittest.main()` guard" naming a different class (`CR-5e01acf5`, `CR-81246b74`).
 - **Q2, the window 2026-12-01..:** the `SPLIT` lines show each of the 5 keys with **0 counted rows in the window** (their last rounds are 11-08 to
-  11-30). Shipped and split figures are identical: unique 332, kept 228, dropped 104, fixed 96, deferred 8, refuted 1, unanswered 123.
-  **No figure moves → by the rule, no code change.** Context (no rule attached): 0 of the window's 332 unique findings hold ≥ 2 distinct (file, title).
-- **Whole store, context only** (the same run's second Q2 pair): unique 2428 → 2469, dropped 756 → 795, kept 1672 → 1674, unanswered 1197 → 1199.
+  11-30). Shipped and split figures are identical: unique 335, kept 229, dropped 106, fixed 96, deferred 8, refuted 1, unanswered 124.
+  **No figure moves → by the rule, no code change.** Context (no rule attached): 0 of the window's 335 unique findings hold ≥ 2 distinct (file, title).
+- **Whole store, context only** (the same run's second Q2 pair): unique 2431 → 2472, dropped 758 → 797, kept 1673 → 1675, unanswered 1198 → 1200.
   Fixed 287, deferred 128 and refuted 60 don't move. The split is an upper bound: per round, it also splits one change's "No PR description"
-  re-raised over its own rounds. So the merge undercounts dropped (≤ 39) and hides 2 kept findings that have no answer of their own (read
-  in the store): `CR-5e01acf5` (11-08 class and 11-17 class, neither answered, so the merged group was already unanswered) and `CR-81246b74`
+  re-raised over its own rounds. So the merge undercounts dropped (≤ 39) and hides 2 kept findings that have no answer of their own (the
+  `ANSWER` lines: the union's answer per group, then each round's own): `CR-5e01acf5` (11-08 class and 11-17 class, neither answered, so the merged group was already unanswered) and `CR-81246b74`
   (the 11-09 class answered "fixed" at c5f6a01e; the 11-10 class, a different class, has no answer and was counted under that "fixed").
   No fixed, deferred or refuted count moves. The module's "undercounts, it never inflates" holds for unique and kept. On the answer side,
   the union lent one group's "fixed" to another claim **once** on this store, none in the window.

@@ -167,9 +167,60 @@ Q1: flagged keys 34; with a row stats counts 27
   SPLIT JROtto5__crucible:CR-81246b74 counted rows 5 in 5 rounds (last 2026-11-10); since 2026-12-01: rows 0 in 0 rounds
   SPLIT JROtto5__crucible:CR-b44c2b04 counted rows 7 in 7 rounds (last 2026-11-30); since 2026-12-01: rows 0 in 0 rounds
   SPLIT JROtto5__crucible:CR-fa08d0bc counted rows 16 in 16 rounds (last 2026-11-29); since 2026-12-01: rows 0 in 0 rounds
-Q2 since 2026-12-01 (the rule's window), as shipped: unique 332, kept 228, dropped 104, fixed 96, deferred 8, refuted 1, unanswered 123
-Q2 since 2026-12-01, 5 key(s) split per round: unique 332, kept 228, dropped 104, fixed 96, deferred 8, refuted 1, unanswered 123
-  context: unique findings 332; holding >= 2 distinct (file, title) 0
-Q2 since the first review (whole store, context only), as shipped: unique 2428, kept 1672, dropped 756, fixed 287, deferred 128, refuted 60, unanswered 1197
-Q2 since the first review, 5 key(s) split per round: unique 2469, kept 1674, dropped 795, fixed 287, deferred 128, refuted 60, unanswered 1199
-  context: unique findings 2428; holding >= 2 distinct (file, title) 2
+  ANSWER JROtto5__crucible:CR-0d289488 group ids 1; the union's answer: none
+    0b6e8e12 2026-11-08 dropped own answer: none
+    1b908856 2026-11-08 dropped own answer: none
+    3e10c1e4 2026-11-05 dropped own answer: none
+    65ac652e 2026-11-04 dropped own answer: none
+    788dd0ad 2026-11-08 dropped own answer: none
+    9d1db233 2026-11-04 dropped own answer: none
+    a7f7f75b 2026-11-05 dropped own answer: none
+    ab629303 2026-11-05 dropped own answer: none
+    ba208bf9 2026-11-08 dropped own answer: none
+    d57db68a 2026-11-04 dropped own answer: none
+    eb445fbd 2026-11-05 dropped own answer: none
+    ff4d167e 2026-11-05 dropped own answer: none
+  ANSWER JROtto5__crucible:CR-5e01acf5 group ids 1; the union's answer: none
+    1f6629ef 2026-11-08 kept own answer: none
+    3a669388 2026-11-08 dropped own answer: none
+    7ec9eb65 2026-11-08 dropped own answer: none
+    89e55ff4 2026-11-08 dropped own answer: none
+    a3992766 2026-11-17 kept own answer: none
+    d0446102 2026-11-08 dropped own answer: none
+  ANSWER JROtto5__crucible:CR-81246b74 group ids 1; the union's answer: fixed
+    003b1a22 2026-11-09 dropped own answer: none
+    1f81ebf9 2026-11-10 dropped own answer: none
+    2591de54 2026-11-10 kept own answer: none
+    a97c84a9 2026-11-09 dropped own answer: none
+    c5f6a01e 2026-11-09 kept own answer: fixed
+  ANSWER JROtto5__crucible:CR-b44c2b04 group ids 1; the union's answer: none
+    1dea1bb5 2026-11-30 dropped own answer: none
+    38c46c2e 2026-11-22 dropped own answer: none
+    4fa34930 2026-11-30 dropped own answer: none
+    77d736f7 2026-11-22 dropped own answer: none
+    a18671ae 2026-11-30 dropped own answer: none
+    a5a336e7 2026-11-30 dropped own answer: none
+    ecf130a8 2026-11-22 dropped own answer: none
+  ANSWER JROtto5__crucible:CR-fa08d0bc group ids 1; the union's answer: none
+    046ebb0c 2026-11-11 kept own answer: none
+    05232ddc 2026-11-29 dropped own answer: none
+    0d43302b 2026-11-29 dropped own answer: none
+    16db139a 2026-11-05 dropped own answer: none
+    1d752fe0 2026-11-05 dropped own answer: none
+    2ce63df7 2026-11-11 dropped own answer: none
+    35553567 2026-11-05 dropped own answer: none
+    8e1df2b0 2026-11-11 dropped own answer: none
+    91cc7faa 2026-11-05 dropped own answer: none
+    a8f42e58 2026-11-29 dropped own answer: none
+    ae4d5b97 2026-11-29 dropped own answer: none
+    baccd3ba 2026-11-05 dropped own answer: none
+    bb734940 2026-11-29 dropped own answer: none
+    d4f1280d 2026-11-11 dropped own answer: none
+    e681d65d 2026-11-29 dropped own answer: none
+    e8578bb8 2026-11-29 dropped own answer: none
+Q2 since 2026-12-01 (the rule's window), as shipped: unique 335, kept 229, dropped 106, fixed 96, deferred 8, refuted 1, unanswered 124
+Q2 since 2026-12-01, 5 key(s) split per round: unique 335, kept 229, dropped 106, fixed 96, deferred 8, refuted 1, unanswered 124
+  context: unique findings 335; holding >= 2 distinct (file, title) 0
+Q2 since the first review (whole store, context only), as shipped: unique 2431, kept 1673, dropped 758, fixed 287, deferred 128, refuted 60, unanswered 1198
+Q2 since the first review, 5 key(s) split per round: unique 2472, kept 1675, dropped 797, fixed 287, deferred 128, refuted 60, unanswered 1200
+  context: unique findings 2431; holding >= 2 distinct (file, title) 2
