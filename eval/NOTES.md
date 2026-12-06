@@ -4477,43 +4477,49 @@ the token question just stays open. **No bar, printed only.** What a read would 
 ≤ 0.5× the pass's at a similar tool-call count, the gap is thinking and cp-med-s1 (effort) is the right next arm; if its tool calls
 or cache reads are ≤ 0.5× at similar output, the next cheap arm is a loop cap, not effort.
 
-### 2026-12-06 · what effort the bench CLI actually sends: `/code-review` on Fable ran at **high**, like crucible's pass; the Opus cell ran at **medium** ($0, stub API, no bar)
+### 2026-12-06 · what effort the bench CLI actually sends: both `/code-review` cells ran at **high**, like crucible's passes ($0, stub API, no bar)
 **Why.** The 07:30Z entry above asks why the built-in costs ~half of crucible's single pass on the same model. One explanation could be
-checked without a run: the coderev harness calls `claude -p "/code-review high"` with **no `--effort`** (its "high" is the command's
-review level), while crucible's calls pass `--effort high`. If the CLI's default for Fable were lower, the gap would be the setting,
-and cp-med-s1 would only be copying the built-in. The 2.1.319 log line `[claude-code:unrecognized_model] {"model":"claude-fable-5-2"}`
-also raised a second worry: a CLI that doesn't know the model might drop `--effort`, and then cp-med-s1's knob would never reach the API.
+checked without a run: the coderev harness calls `claude -p "/code-review high"` with **no `--effort`**, while crucible's calls pass
+`--effort high`. If the built-in's review ran at a lower effort, the gap would be the setting, and cp-med-s1 would only be copying the
+built-in. The 2.1.319 log line `[claude-code:unrecognized_model] {"model":"claude-fable-5-2"}` also raised a second worry: a CLI that
+doesn't know the model might drop `--effort`, and then cp-med-s1's knob would never reach the API.
 **How.** `bench/reviewbench/effort_probe/probe.sh` runs inside an image with `--network none`, points the CLI at `stub.py`
-(`ANTHROPIC_BASE_URL`, a dummy key; the stub prints the request's model / thinking / `output_config` / `max_tokens` and answers 400), and
-calls `claude -p hi --model M [--effort E]` for each cell. Nothing reaches a real API. It was run on `crucible-rb:cpmed` (crucible's arm
-images) and `crucible-rb:crfb` (the built-in's), both Claude Code 2.1.319. **Both images gave identical lines in all 16 cells:**
+(`ANTHROPIC_BASE_URL`, a dummy key; the stub prints each request's model / thinking / `output_config` / `max_tokens` and answers 400),
+and calls `claude -p PROMPT --model M [--effort E]` for each cell. Nothing reaches a real API. Run on `crucible-rb:cpmed` (crucible's
+arm images) and `crucible-rb:crfb` (the built-in's), both Claude Code 2.1.319.
+**Plain prompt (`PROMPT=hi`), both images identical in all 16 cells:**
 | model | no `--effort` (CLI default) | `--effort low/medium/high` | `max_tokens` |
 |---|---|---|---|
 | claude-fable-5-2 | **high** | sent as given | **32000** |
 | claude-opus-5-5 | **medium** | sent as given | 128000 |
 | claude-sonnet-5-5 | medium | sent as given | 128000 |
 | claude-haiku-5-5 | medium | sent as given | 128000 |
-All cells: `thinking: {type: adaptive, display: omitted}`.
+**The built-in's own requests (`PROMPT="/code-review high"`, no `--effort`, as the harness runs it, `crfb`, `ALL=1`):** every request
+the command sent (6 per cell: its forked review's first call and the CLI's retries after the stub's 400) carried **`effort: high` on
+Fable 5.2 and on Opus 5.5**. The typed level sets the reasoning effort of the command's calls. In 2.1.319's code, the
+`/code-review` skill's `getEffort` maps a typed level through a per-model table whose `high` rows all say "use the typed level". So
+the Opus cell did **not** run at Opus's medium default.
 - **cp-med-s1 is a real arm.** `--effort medium` reaches the API as `output_config.effort: medium` on Fable 5.2, unknown model or not.
   The same holds for every effort crucible passes (verifier and nit calls also default to `--effort high` in `util.claude`).
-- **The built-in's Fable run was at high, the same as crucible's pass.** The main loop is shown directly. The `/code-review` subagent isn't:
-  the stub refuses the first call, so no subagent starts. The CLI's own text says an agent call "inherits the session effort" unless it sets
-  one. So the $0.57 vs $1.00 gap is **not** the effort setting. Per PR, paired from stored files (cp-s1 `tokens_by_kind.review.cost_usd`
-  vs cr-fable `cost_usd`, which covers the built-in's whole run): the pass costs 1.86× on the 7 indexed PRs ($1.22 vs $0.66) and 1.57×
-  on the 6 inlined ones ($0.74 vs $0.47). The answer itself is small: the first pass's findings as JSON (severity, file, line, title,
+- **Both built-in cells ran at high, the same as crucible's passes,** so the 12-04 cell comparisons (cr-fable vs fb-s1, cr-opus vs
+  r8train, cr-fable vs cr-opus) carry no effort confound. Caveat: the probe runs offline, and the real runs had network access, so a
+  server-side setting that changes effort can't be seen here. Nothing in the stored runs suggests one.
+- **So the $0.57 vs $1.00 gap is not the effort setting.** Per PR, paired from stored files (cp-s1 `tokens_by_kind.review.cost_usd` vs
+  cr-fable `cost_usd`, which covers the built-in's whole run): the pass costs 1.86× on the 7 indexed PRs ($1.22 vs $0.66) and 1.57× on
+  the 6 inlined ones ($0.74 vs $0.47). The answer itself is small: the first pass's findings as JSON (severity, file, line, title,
   problem, the two booleans, wrong_if, fix), chars/4, come to **≈ 5% of the pass's output tokens** over the 13. So the output that
   drives the pass's cost (12-05 split) is thinking and narration between tool calls, not the answer's format, and a shorter
   findings schema is not a cost lever.
-- **The Opus `/code-review` cell ran at medium.** Every crucible-Opus run it is compared with (r8base, r8train) passed `--effort high`.
-  The 12-04 read's printed line "cr-fable beats cr-opus (9 vs 7)" and `vs_reach.py r8train cr-opus` therefore confound the model with
-  the effort (Fable at high vs Opus at medium). The Opus cell had no bar, so no verdict changes. It is one more reason that an Opus read
-  needs a fresh sample with the effort stated.
-- **Fable 5.2's responses are capped at 32,000 tokens in 2.1.319** (the model isn't in that CLI's table; 2.1.337's table knows it). The cap
-  is per response, not per pass. No stored cp-s1 pass shows a cut: all 13 are `done` with `budget_exhausted` false and no review-pass trace marked truncated or timed out. Per-turn output isn't stored, so a cut final turn can't be ruled out directly.
-  This only matters if a medium/low arm is compared with a newer CLI: pin the CLI as r10 did.
+- **Fable 5.2's responses are capped at 32,000 tokens in 2.1.319** (the model isn't in that CLI's table; 2.1.337's table knows it), on
+  both sides. The cap is per response, not per pass. No stored cp-s1 pass shows a cut: all 13 are `done` with `budget_exhausted` false
+  and no review-pass trace marked truncated or timed out. Per-turn output isn't stored, so a cut final turn can't be ruled out directly.
+  It only matters if an arm is compared across CLI versions: pin the CLI as r10 did.
 - **What this changes:** nothing registered. cp-med-s1's bars and forecast stand (r ≥ 0.41 on parent cp-hk-s1). One reading is added
   before it runs: if cp-med-s1 passes C but loses flaws (fails G or L), the built-in's own run (same model, same effort, 0.55-0.65× the
   pass's cost) shows a cheaper reader exists at high effort. The next lever is then the brief or the loop, not effort, and cr-fable2's
   `tokens` block (on `crfbu`) is what names it.
 - Re-run the probe whenever an arm image changes its CLI: `docker run --rm --network none -v "$PWD/bench/reviewbench/effort_probe:/p:ro"
-  --entrypoint sh IMAGE /p/probe.sh` (about 2 min for 16 cells, $0).
+  --entrypoint sh IMAGE /p/probe.sh` (about 2 min for 16 cells, $0; add `-e PROMPT="/code-review high" -e ALL=1` for the built-in).
+- Self-review review212 (1 medium: the first version of this entry said the Opus cell ran at medium, inferred from a plain-prompt
+  probe that never ran `/code-review`. The direct probe above showed high, so the claim was wrong and is withdrawn; 1 low: no
+  self-review line in the CHANGELOG), both fixed.
