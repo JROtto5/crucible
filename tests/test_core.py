@@ -13831,5 +13831,48 @@ class TestKnobs(unittest.TestCase):
                                                         home=tempfile.mkdtemp(), env={}) if w == "setting"])
 
 
+class TestEffortProbeStub(unittest.TestCase):
+    """bench/reviewbench/effort_probe/stub.py: the stand-in API the probe points a CLI at. It must print exactly what
+    the request asked the model for (effort, thinking, max_tokens) and never answer 2xx, so no probe can turn into a run."""
+
+    def setUp(self):
+        import importlib.util
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bench", "reviewbench",
+                         "effort_probe", "stub.py")
+        spec = importlib.util.spec_from_file_location("effort_probe_stub", p)
+        self.m = importlib.util.module_from_spec(spec); spec.loader.exec_module(self.m)
+
+    def test_record_keeps_the_effort_fields_and_drops_the_rest(self):
+        body = {"model": "claude-fable-5-2", "max_tokens": 32000, "output_config": {"effort": "medium"},
+                "thinking": {"type": "adaptive"}, "messages": [{"role": "user", "content": "secret prompt"}]}
+        line = self.m.record("/v1/messages?beta=true", json.dumps(body).encode())
+        self.assertTrue(line.startswith("REQ "))
+        rec = json.loads(line[4:])
+        self.assertEqual(rec, {"model": "claude-fable-5-2", "max_tokens": 32000, "output_config": {"effort": "medium"},
+                               "thinking": {"type": "adaptive"}, "path": "/v1/messages?beta=true"})
+        # a request without effort says so by the field's absence, and a body that isn't a JSON object is only a path
+        self.assertNotIn("output_config", json.loads(self.m.record("/x", b'{"model": "m"}')[4:]))
+        self.assertEqual(json.loads(self.m.record("/x", b"not json")[4:]), {"path": "/x"})
+        self.assertEqual(json.loads(self.m.record("/x", b"[1, 2]")[4:]), {"path": "/x"})
+
+    def test_server_logs_the_request_and_refuses_it(self):
+        import io, threading, urllib.error, urllib.request
+        from http.server import HTTPServer
+        srv = HTTPServer(("127.0.0.1", 0), self.m.Handler)
+        self.addCleanup(srv.server_close)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        out = io.StringIO()
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}/v1/messages",
+                                     data=json.dumps({"model": "m", "output_config": {"effort": "low"}}).encode(),
+                                     headers={"content-type": "application/json"})
+        with _mock.patch("sys.stdout", out), self.assertRaises(urllib.error.HTTPError) as cm:
+            urllib.request.urlopen(req, timeout=10)
+        self.assertEqual(cm.exception.code, 400)
+        self.assertIn("error", json.loads(cm.exception.read()))
+        self.assertEqual(json.loads(out.getvalue().strip()[4:]),
+                         {"model": "m", "output_config": {"effort": "low"}, "path": "/v1/messages"})
+
+
 if __name__ == "__main__":
     unittest.main()
