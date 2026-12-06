@@ -1,3 +1,4 @@
+args: --split JROtto5__crucible:CR-0d289488 JROtto5__crucible:CR-5e01acf5 JROtto5__crucible:CR-81246b74 JROtto5__crucible:CR-b44c2b04 JROtto5__crucible:CR-fa08d0bc
 Q1: flagged keys 34; with a row stats counts 27
   KEY JROtto5__crucible CR-06b09d3d counted=True pairs=1 source/method={'review/read': 2}
   KEY JROtto5__crucible CR-0d289488 counted=True pairs=2 source/method={'review/read': 3, 'review/executed': 1}
@@ -161,6 +162,14 @@ Q1: flagged keys 34; with a row stats counts 27
     title: Missing or unusable position gives a null-call crash, not a BVHComputeData error
     A: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, whose setup() runs `this.proxyNode.proxy
     B: getVertexPositionFn returns null when `position` is missing, smaller than vec3, or an integer type. raycastFirstHit, raycastAnyHit and closestPointToPoint all call `_internalFns.getVertexPosition` through ProxyCallNode, whose setup() runs `this.proxyNode.proxy
-Q2 window since 2026-12-01, as shipped: unique 323, kept 223, dropped 100, fixed 96, deferred 8, refuted 1, unanswered 118
-Q2 with 5 key(s) split per round: unique 323, kept 223, dropped 100, fixed 96, deferred 8, refuted 1, unanswered 118
-context: unique findings in the window 323; holding >= 2 distinct (file, title) 0
+  SPLIT JROtto5__crucible:CR-0d289488 counted rows 12 in 12 rounds (last 2026-11-08); since 2026-12-01: rows 0 in 0 rounds
+  SPLIT JROtto5__crucible:CR-5e01acf5 counted rows 6 in 6 rounds (last 2026-11-17); since 2026-12-01: rows 0 in 0 rounds
+  SPLIT JROtto5__crucible:CR-81246b74 counted rows 5 in 5 rounds (last 2026-11-10); since 2026-12-01: rows 0 in 0 rounds
+  SPLIT JROtto5__crucible:CR-b44c2b04 counted rows 7 in 7 rounds (last 2026-11-30); since 2026-12-01: rows 0 in 0 rounds
+  SPLIT JROtto5__crucible:CR-fa08d0bc counted rows 16 in 16 rounds (last 2026-11-29); since 2026-12-01: rows 0 in 0 rounds
+Q2 since 2026-12-01 (the rule's window), as shipped: unique 332, kept 228, dropped 104, fixed 96, deferred 8, refuted 1, unanswered 123
+Q2 since 2026-12-01, 5 key(s) split per round: unique 332, kept 228, dropped 104, fixed 96, deferred 8, refuted 1, unanswered 123
+  context: unique findings 332; holding >= 2 distinct (file, title) 0
+Q2 since the first review (whole store, context only), as shipped: unique 2428, kept 1672, dropped 756, fixed 287, deferred 128, refuted 60, unanswered 1197
+Q2 since the first review, 5 key(s) split per round: unique 2469, kept 1674, dropped 795, fixed 287, deferred 128, refuted 60, unanswered 1199
+  context: unique findings 2428; holding >= 2 distinct (file, title) 2
