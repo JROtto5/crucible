@@ -4523,3 +4523,23 @@ the Opus cell did **not** run at Opus's medium default.
 - Self-review review212 (1 medium: the first version of this entry said the Opus cell ran at medium, inferred from a plain-prompt
   probe that never ran `/code-review`. The direct probe above showed high, so the claim was wrong and is withdrawn; 1 low: no
   self-review line in the CHANGELOG), both fixed → review213 (1 low: `ALL` joined two expansions into `head -n 1001`, and `ALL=yes` broke it; now `ALL=1` or the first only), fixed → review214 (1 low: the header still said one line per cell under ALL=1), fixed → review215 GREEN.
+
+### 2026-12-06 · finding-id collisions across heads (BLAZE 12-06 §3.2; check-in 09:00 ET (c)): rule fixed before the count ($0)
+**Why.** A finding's id is `sha1(file | normalised title words)` (`util.stable_id`), on purpose the same across re-review rounds. Two
+places trust it as identity across heads: `publish_claims.py` dedupes by (repo, id) to the last round, and **answer carry-over**
+(`review.py` `carry_answers`: `same = old["id"] == f["id"] or …`) passes a previous round's answer (fixed / refuted / …) to this round's
+finding on an id match alone, provided the old line's region wasn't touched. Two different claims with the same file and the same
+normalised title (a generic title in a big file) would then share an answer: a new defect could arrive already "refuted".
+**Rule (written before the script exists):**
+- **P1, the store's rows:** every row of `findings[]` and `dropped[]` in every `review.json` under `~/.crucible` (snapshot count printed).
+  Key (repo, id). Print n keys, **k keys whose rows span ≥ 2 distinct `sha`**, and the rows in them (= rows `publish_claims.py` merges
+  across heads). Also print ids repeated inside one review.json (findings ∪ dropped).
+- **P1 split:** for each of the k keys, consecutive rounds by `finished` with different `sha`. A pair is *flagged* when |Δline| > 20 or
+  the word Jaccard of `problem` < 0.25. Every flagged pair is read by hand if ≤ 40, else a seeded (0) random 40, and labelled **same**
+  (the same defect at the same code) or **different**. Printed: flagged k of pairs n, hand labels.
+- **P2, the consequence:** every `answers.json` entry with `carried_finding`. Join the old finding (the `carried_from` round's review.json,
+  by id) and this round's finding. A carry is *id-only* when `carried_finding` == this round's id and |Δline| > 3 (the text/line branch
+  can't explain it). Every id-only carry is read by hand: **same** or **different** claim. Printed: carries n, id-only k, different d.
+- **What it decides:** **d ≥ 1** → carry-over needs more than the id: the line must map within the text branch's ±3 or the titles must
+  agree loosely, with a test; then re-count. **d = 0** → a NOTES line ("id unique enough in practice, k of n"), no code change. Any
+  *different* pair in P1 that falls in one of `publish_claims.py`'s 122 cue hits is named, and the 7 R rows are re-checked.
