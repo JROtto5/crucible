@@ -46,7 +46,7 @@ KNOBS = {
     # numbers
     "CRUCIBLE_SEATS": ("int",), "CRUCIBLE_PASS_JOBS": ("int",),
     "CRUCIBLE_NITS_MAX_USD": ("usd",), "CRUCIBLE_NITS_SWEEP_USD": ("usd",), "CRUCIBLE_BUG_SWEEP_USD": ("usd",),
-    "CRUCIBLE_PASS_USD_EST": ("usd",), "CRUCIBLE_SEAT2_SHARE": ("share",),
+    "CRUCIBLE_PASS_USD_EST": ("rate",), "CRUCIBLE_SEAT2_SHARE": ("share",),
     # models: what a blank value means depends on the parser. "raw": `get() or default` reads only the exact "" as the
     # default, and " " goes to the CLI as the model's name. "strip": the parser strips first, so a blank is the
     # default (or off). None: `get(..., default)` sends even "" to the CLI as the model
@@ -75,23 +75,24 @@ def problem(name, value):
         return f"use one of {', '.join(shown)} (or leave it unset)" + ("" if norm else "; no spaces")
     if kind == "small_tier":
         return None if v in ("", "0", "1") else "use 1 or 0 (or leave it unset)"
-    if kind in ("int", "usd", "share") and not v:
+    if kind in ("int", "usd", "share", "rate") and not v:
         return None                                 # every number knob reads "" as its default
     # numbers: the parsers clamp what is out of range (SEATS=0 is one seat, a negative USD is 0, a share of 1.5 is 1), so
-    # any finite number keeps its meaning. Refused: what doesn't parse as a number (the parsers fell back to the
-    # default) and inf/NaN, which pass through the clamps (PASS_USD_EST=inf made the forecast say "--budget nan")
+    # any number keeps its meaning, inf included (an uncapped cap; a share of 1). Refused: what doesn't parse as a
+    # number (the parsers fell back to the default), NaN, and inf as a per-pass rate (PASS_USD_EST=inf made the
+    # forecast say "--budget nan")
     if kind == "int":
         try:
             int(v)
             return None
         except ValueError:
             return "use a whole number"
-    if kind in ("usd", "share"):
+    if kind in ("usd", "share", "rate"):
         try:
             x = float(v)
         except ValueError:
             x = math.nan
-        return None if math.isfinite(x) else "use a finite number"
+        return None if math.isfinite(x) or (kind != "rate" and not math.isnan(x)) else "use a finite number"
     if kind == "model":
         # model names are an open set (aliases like opus[1m], Bedrock and Vertex ids), and the CLI refuses an unknown
         # one loudly, so only a blank the parser would pass on as the model's name is caught here

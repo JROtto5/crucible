@@ -13652,7 +13652,7 @@ class TestKnobs(unittest.TestCase):
                             ("CRUCIBLE_BUG_SWEEP", "maybe"), ("CRUCIBLE_SEAT2_SHARE", "a third"),
                             ("CRUCIBLE_NITS_MAX_USD", "$1"), ("CRUCIBLE_BUG_SWEEP_USD", "nan"),
                             ("CRUCIBLE_AI_ATTRIBUTION", "expectd"), ("CRUCIBLE_PASS_USD_EST", "inf"),
-                            ("CRUCIBLE_NITS_SWEEP_USD", "-inf"), ("CRUCIBLE_SEAT2_SHARE", "nan"),
+                            ("CRUCIBLE_NITS_SWEEP_USD", "nan"), ("CRUCIBLE_SEAT2_SHARE", "nan"),
                             ("CRUCIBLE_NITS_VERIFY_MODEL", ""),     # get(..., default): "" went to the CLI as the model
                             ("CRUCIBLE_ROUTE_DOCS_MODEL", " "),
                             ("CRUCIBLE_REVIEW_MODEL", " "), ("CRUCIBLE_VERIFY_MODEL", "\t"),   # `get() or default`: " " is
@@ -13706,10 +13706,10 @@ class TestKnobs(unittest.TestCase):
         self.assertIsNotNone(knobs.problem("CRUCIBLE_RECALL_FIRST", "on"))   # the one a reader would take as on
         for name, fn, want in (("CRUCIBLE_SEATS", V.seats, {"0": 1, "-1": 1, "3": 2, " 2": 2}),
                                ("CRUCIBLE_PASS_JOBS", V.pass_jobs, {"0": 1, "-2": 1, "5": 5}),
-                               ("CRUCIBLE_SEAT2_SHARE", V.seat2_share, {"1.5": 1.0, "-0.1": 0.0, "0.2": 0.2}),
-                               ("CRUCIBLE_NITS_MAX_USD", V.nits_cap_usd, {"-1": 0.0, "0.4": 0.4}),
-                               ("CRUCIBLE_NITS_SWEEP_USD", V.sweep_cap_usd, {"-1": 0.0, "0.3": 0.3}),
-                               ("CRUCIBLE_BUG_SWEEP_USD", V.bug_sweep_cap_usd, {"-1": 0.0, "0.2": 0.2}),
+                               ("CRUCIBLE_SEAT2_SHARE", V.seat2_share, {"1.5": 1.0, "-0.1": 0.0, "0.2": 0.2, "inf": 1.0}),
+                               ("CRUCIBLE_NITS_MAX_USD", V.nits_cap_usd, {"-1": 0.0, "inf": float("inf"), "0.4": 0.4}),
+                               ("CRUCIBLE_NITS_SWEEP_USD", V.sweep_cap_usd, {"-1": 0.0, "inf": float("inf"), "0.3": 0.3}),
+                               ("CRUCIBLE_BUG_SWEEP_USD", V.bug_sweep_cap_usd, {"-1": 0.0, "inf": float("inf"), "0.2": 0.2}),
                                ("CRUCIBLE_PASS_USD_EST", lambda: V.pass_rate_usd("claude-opus-5-5")[0],
                                 {"-0.5": 0.0, " 0.25 ": 0.25})):
             for p, meant in want.items():         # an accepted number is clamped as before, never the fallback's guess
