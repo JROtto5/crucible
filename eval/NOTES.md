@@ -4583,3 +4583,21 @@ carry function is `review.carry_forward`, not `carry_answers`. Nothing else abou
 - Self-review review216 (1 critical: the `.out` quoted a fake `ghp_` fixture token from a stored finding, now redacted; 3 low: the docstring
   missed the untracked exception, figures in NOTES the script didn't print, no CHANGELOG self-review record) → 217 (2 low: repeats counted
   from the printed line, REPEAT titles unredacted) → 218-221 (4 low, NOTES' snapshot accounting) → review222 GREEN; suite 776 OK.
+
+### 2026-12-06 · does `crucible stats` merge the flagged keys' different claims? (check-in 12:00 ET (c)): rule fixed before the count ($0)
+**Why.** The entry above says "stats and anchoring count per round". That is wrong for stats: `stats.collect` unions a finding's rows
+across all rounds by id **and** by (repo, normalised title), so one unique finding can hold several claims, and its answer is the
+latest given to any of its ids. Since an id is sha1(file | title words), every id match is also a title match: stats' merge is a
+superset of the id merge, and splitting by id alone could not change a stats figure. So the count asks about stats' own union.
+**Rule (written before the script exists):**
+- **Q1:** of the 34 flagged keys (`id_collisions.py` P1, same flag test), k = keys with at least one row stats counts at all
+  (`source == "review"` and `verification.method != "rule"`), store-wide, self-reviews included. Printed: k of 34, and each counted
+  key's flagged pairs (all of them, any number) for a hand read: **same** or **different** claim. A key merges different claims when
+  ≥ 1 of its counted flagged pairs is different.
+- **Q2, the window:** `stats.collect(include_self=True, since="2026-12-01")` as shipped, against the same with every row of a
+  different-claim key from Q1 split into its own unique finding per review round (the most a split could change). Printed: unique,
+  kept, fixed, deferred, refuted, unanswered for both. Also, as context and not part of the decision: how many unique findings in the
+  window hold ≥ 2 distinct (file, normalised title) — the title union's cross-file merges.
+- **What it decides:** a Q2 figure moves → the merge gets a fix with a test (a merged group must also agree on the line, as carry
+  now does), then re-count. No figure moves → a NOTES line, the docstring's "undercounts, never inflates" checked against the
+  answer side, no code change.
