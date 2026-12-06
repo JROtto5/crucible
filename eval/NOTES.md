@@ -4547,8 +4547,9 @@ normalised title (a generic title in a big file) would then share an answer: a n
 ### 2026-12-06 · finding-id collisions, read: **d = 1** (a "refuted" passed to other code), carry-over now needs the line too ($0)
 Read by the rule above (`eval/replays/id_collisions.py`, output `id_collisions.out`, local store snapshot). Correction to the rule's text: the
 carry function is `review.carry_forward`, not `carry_answers`. Nothing else about the rule changed.
-- **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys at the first count. The committed `.out` is a later snapshot (1,042 reviews, 2,470 keys;
-  the store grows with each review, and every figure below is the same in both). **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
+- **P1:** 1,041 reviews, 6,433 rows, 2,462 (repo, id) keys at the first count. The committed `.out` is a later snapshot that holds this change's own
+  self-review rounds (1,043 reviews, 1,785 multi-head keys, 140 carries, 132 same-id: 131 kept, 1 changed). The flagged 46, the 6 repeats, the 2 id-only
+  carries and the 1 changed decision are the same in both. **1,781 keys span ≥ 2 heads** (5,752 rows): mostly the intended case, one
   claim re-raised across rounds. Ids repeated inside one review.json: 6 (the `REPEAT` lines), all `CR-fa08d0bc` "No PR description", dropped twice in the same
   round (two passes raised it). Dropped rows are never answerable, so it's harmless. Consecutive cross-head pairs: 3,965. **Flagged: 46.** The rule
   gives a seeded 40 for the hand read:
