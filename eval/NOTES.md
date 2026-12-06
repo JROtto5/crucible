@@ -4429,3 +4429,28 @@ hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine ver
   change, and it stays off. Only a run that raises a stale-artifact publish claim can test it (flatten-js #244 is the one known case). For
   BLAZE's with/without test: in our store, a refutation through the release path happened once in 7, without the note.
 - Self-review review203 (1 medium: this paragraph said "per the rule"; 2 low: the other hits not listed, the trigger computed twice), fixed.
+
+### 2026-12-06 · arm knobs fail closed (main 50c8e49..23a9689); cp-med-s1's two images built from 23a9689 and smoke-checked ($0)
+**Why.** BLAZE's 12-06 note (§3 reply) adopted "a bad switch value fails closed". crucible did that for one knob only
+(`CRUCIBLE_REVIEW_EFFORT`). The rest parsed loosely: `CRUCIBLE_MENTIONS=true` (or `=1 `) was off, `CRUCIBLE_RECALL_FIRST=on` off,
+`CRUCIBLE_FIRST_PASS=singel` chunked, `CRUCIBLE_SEATS=opus,sonnet` (the spelling in two research notes) one seat. So an arm image with a typo
+would have measured the default under the arm's name, and nothing in review.json would show it. **What changed:** `crucible/knobs.py` lists
+every `CRUCIBLE_*` setting the code reads. A test pins that list to the names in the source. Each setting's accepted values are exactly
+what its parser distinguishes. `run_review` stops before any model work on any other value, and `crucible doctor` lists the same. Clamped
+numbers keep their meaning (`SEATS=0` is one seat). inf is refused in USD settings: unbudgeted, it reaches the CLI as `--max-budget-usd inf`.
+Model names stay open. An unknown `CRUCIBLE_*` name is only a note. Self-review: review205 (2 low) → 206 (2 low) → 207 (1 low) → 208 (1 low:
+207's "inf = no cap" premise was wrong) → GREEN; suite 770 OK.
+**Effect on stored and pending arms:** none on a past run. Every value our run scripts and arm images set is accepted (grep of
+oss-grind/tools, bench, eval and blaze-3's `img*/Dockerfile`, all in TestKnobs). The two `SEATS=opus,sonnet` lines are research text,
+not a run.
+**cp-med-s1 images (registered 12-05, parent decided after cp-hk-s1's read):** built on blaze-3 from `git archive` 23a9689, cp's harness
+unchanged (agent.sh sha256 9f7a5993… = img11cp's):
+- `crucible-rb:cpmed` (`~/rb-work/img13cpmed`) = cp's env + `CRUCIBLE_REVIEW_EFFORT=medium` (parent cp-s1).
+- `crucible-rb:cphkmed` (`img13cphkmed`) = `FROM cpmed` + cphk's two Haiku ENV lines (parent cp-hk-s1).
+- Smoke ($0, no model call, inside each image): effort medium, first pass single, reviewer Fable, verifier Sonnet / Haiku, nit verifier
+  Sonnet / Haiku, cheap tier Haiku, seats 1, recall-first off, `knobs.check()` clean, `CRUCIBLE_REVIEW_EFFORT=meduim` refused, Claude Code 2.1.319.
+- **Code beyond the knob, stated before any run** (`git log 8cf9501..23a9689 -- crucible/`): the effort knob (the arm), `CRUCIBLE_RELEASE_NOTE`
+  (off, byte-identical prompts), and the knob check (it refuses values and changes no accepted one). So the arm still has one knob.
+**Run status at 01:2x ET 12-06 (blaze-3, read only):** cp-hk-s1 is still at 10/13. Its run dir was last written 12-05 16:27, so the resume
+hasn't started. cr-fable2 has no run dir. Both are the main session's to launch. COMMITMENTS:813 (cr-fable2 by 03:05 ET) stays with
+that session, and this lane retires nothing.
