@@ -4683,3 +4683,6 @@ on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn
   its spend and budget. Local reviews run 2.1.337 and none used Fable (0 in the store), so no stored local figure moves.
 Re-run the probe on any new image: `docker run --rm --network none -e AUTH=oauth -v "$PWD/bench/reviewbench/cost_probe:/p:ro" --entrypoint
 sh IMAGE /p/probe.sh` (~1 min per model, $0).
+Self-review review227 (1 critical, refuted: the probe's dummy OAuth token, offline against the stub; 3 low: no test for the stub, "0 of
+256" for 232 priced PRs, no record here) → fixed in d76353e → review228 GREEN; suite 778 OK. Found while writing this: fb-s1's
+"no run hit the cap" was wrong (3 of 13 did), corrected in 6e2fadf before the review.
