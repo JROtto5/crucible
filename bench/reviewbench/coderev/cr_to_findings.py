@@ -11,7 +11,10 @@ result that is an error other than the budget cap, or no findings block at all. 
 writes what it has (often nothing) and exits 0, as a crucible pass the budget cut still scores.
 The written review.json is the minimum eval/replays/arm_reach.py reads: findings (title = summary, stage
 "code-review"), cost_usd (the result's total_cost_usd, which includes the subagent: probe 1 matched it to the subagent's
-own usage), review_model, and model_fallbacks when the requested model did no paid work but another did."""
+own usage), review_model, and model_fallbacks when the requested model did no paid work but another did. It also
+carries `tokens` (eval/NOTES 2026-12-06, why the built-in costs less than crucible's single pass): the result's token
+kinds per model (modelUsage, which includes the subagent), its num_turns, and the subagent transcripts' assistant turns
+and tool calls by name. Nothing in the findings file depends on it."""
 import glob, json, os, re, sys
 
 LIMIT_RX = re.compile(r"hit your [\w -]*limit|spend limit|usage limit", re.I)   # crucible.util.LIMIT_RX's wording
@@ -19,6 +22,10 @@ BLOCK_RX = re.compile(r"```(?:json)?\s*(\[.*?\])\s*```", re.S)
 SEVERITY = "important"      # /code-review gives none; the judge's high view goes by the golden item, not this tag
 PRODUCER = "claude-code-review"
 RERUN = 3
+# crucible.util.TOKEN_FIELDS (the container has no crucible package; a test keeps the two equal)
+TOKEN_FIELDS = (("input", "inputTokens", "input_tokens"), ("output", "outputTokens", "output_tokens"),
+                ("cache_read", "cacheReadInputTokens", "cache_read_input_tokens"),
+                ("cache_creation", "cacheCreationInputTokens", "cache_creation_input_tokens"))
 
 
 def records(path):
@@ -94,6 +101,29 @@ def transcripts(recs, config):
     return out
 
 
+def tokens_of(res, subs):
+    """Where the run's tokens went, for comparing its cost with a crucible pass: token kinds per model and summed,
+    from the result's modelUsage (the CLI's own per-model totals, subagent included); num_turns from the result; and
+    from the subagent transcripts the assistant turns (one per message id: stream-json splits a message into one
+    record per content block, each repeating its usage, so usage is never summed from transcripts) and tool calls
+    by tool name."""
+    by_model = {m: {k: int((u or {}).get(camel) or 0) for k, camel, _ in TOKEN_FIELDS}
+                for m, u in (res.get("modelUsage") or {}).items() if isinstance(u, dict)}
+    out = {k: sum(u[k] for u in by_model.values()) for k, _, _ in TOKEN_FIELDS}
+    turns, tools = set(), {}
+    for recs in subs:
+        for d in recs:
+            m = d.get("message")
+            if d.get("type") != "assistant" or not isinstance(m, dict) or m.get("model") == "<synthetic>":
+                continue
+            turns.add(m.get("id") or id(m))
+            for c in m.get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    tools[str(c.get("name"))] = tools.get(str(c.get("name")), 0) + 1
+    return {**out, "by_model": by_model, "num_turns": res.get("num_turns"), "subagent_turns": len(turns),
+            "tool_calls": dict(sorted(tools.items()))}
+
+
 def rows(block, repo="/work/repo"):
     """ReviewBench rows from the findings array; an item with no file or no positive int line is left out."""
     out = []
@@ -124,7 +154,7 @@ def convert(stream, config, model=None, repo="/work/repo"):
     review = {"status": "done", "reviewer": "claude-code /code-review", "cost_usd": res.get("total_cost_usd"),
               "review_model": model or (max(paid, key=paid.get) if paid else None), "model_usage": paid,
               "result_subtype": res.get("subtype"), "budget_cut": str(res.get("subtype") or "").startswith(
-                  "error_max_budget"), "model_fallbacks": [], "findings": []}
+                  "error_max_budget"), "model_fallbacks": [], "tokens": tokens_of(res, subs), "findings": []}
     if model and not paid.get(model) and any(paid.values()):
         review["model_fallbacks"] = [{"requested": model, "used": sorted(m for m, c in paid.items() if c)}]
     why = limit_hit(recs) or next((h for h in map(limit_hit, subs) if h), None)

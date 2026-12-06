@@ -9527,6 +9527,69 @@ class TestCodeReviewBaselineAdapter(unittest.TestCase):
         _, rev, _ = self.m.convert(*self._stage("ok"), model="claude-fable-5-2")
         self.assertEqual(rev["model_fallbacks"], [{"requested": "claude-fable-5-2", "used": ["claude-opus-5-5"]}])
 
+    def test_token_fields_are_crucibles(self):
+        from crucible import util
+        self.assertEqual(self.m.TOKEN_FIELDS, util.TOKEN_FIELDS)
+
+    def test_tokens_come_from_model_usage_and_turns_from_the_transcript(self):
+        mu = {"claude-fable-5-2": {"costUSD": 0.5, "inputTokens": 40, "outputTokens": 9000, "cacheReadInputTokens": 700000,
+                                   "cacheCreationInputTokens": 60000, "webSearchRequests": 0},
+              "claude-haiku-5-5": {"costUSD": 0.01, "inputTokens": 5, "outputTokens": 100}}
+        stream, cfg = self._stage("ok", result={"modelUsage": mu, "num_turns": 3})
+        rec = lambda mid, content, model="claude-fable-5-2": json.dumps({"type": "assistant", "message": {
+            "id": mid, "model": model, "content": content, "usage": {"output_tokens": 999999}}})
+        with open(os.path.join(self.t, "agent.jsonl"), "a") as fh:     # one message split over two records, then two more
+            fh.write("\n".join([rec("m1", [{"type": "text", "text": "x"}]),
+                                rec("m1", [{"type": "tool_use", "name": "Read", "input": {}}]),
+                                rec("m2", [{"type": "tool_use", "name": "Grep", "input": {}},
+                                           {"type": "tool_use", "name": "Read", "input": {}}]),
+                                rec("m3", [{"type": "text", "text": "limit"}], model="<synthetic>"),
+                                json.dumps({"type": "user", "message": {"content": [{"type": "tool_result"}]}})]) + "\n")
+        out, rev, why = self.m.convert(stream, cfg)
+        self.assertIsNone(why); self.assertEqual(len(out), 7)          # the findings don't move
+        t = rev["tokens"]
+        self.assertEqual((t["input"], t["output"], t["cache_read"], t["cache_creation"]), (45, 9100, 700000, 60000))
+        self.assertEqual(t["by_model"]["claude-haiku-5-5"], {"input": 5, "output": 100, "cache_read": 0, "cache_creation": 0})
+        # the fixture's own message (no id) + m1 + m2; the synthetic one and the repeated usage don't count
+        self.assertEqual((t["num_turns"], t["subagent_turns"], t["tool_calls"]), (3, 3, {"Grep": 1, "Read": 2}))
+        # a refused run still writes the block, empty
+        _, rev, _ = self.m.convert(*self._stage("limit"))
+        self.assertEqual((rev["tokens"]["output"], rev["tokens"]["by_model"], rev["tokens"]["tool_calls"]), (0, {}, {}))
+
+    def test_pass_vs_builtin_pairs_runs_and_lists_missing_tokens(self):
+        import contextlib, importlib.util, io
+        rb = os.path.join(self.t, "rb")
+        for name, keys in (("heldout50", ["sealed_1"]), ("final84", [])):
+            os.makedirs(os.path.join(rb, "corpus", name)); json.dump({"keys": keys}, open(os.path.join(rb, "corpus", name, "SEAL.json"), "w"))
+
+        def put(run, key, doc):
+            d = os.path.join(rb, f".try-agent-{run}", "out", key); os.makedirs(d, exist_ok=True)
+            json.dump(doc, open(os.path.join(d, "review.json"), "w"))
+        put("cp", "o_r_1-a", {"tokens_by_kind": {"review": {"output": 30000, "cache_read": 1200000, "cache_creation": 110000,
+                                                            "input": 30, "cost_usd": 0.9}},
+                              "tool_trace": [{"kind": "review", "n_calls": 40}, {"kind": "verify", "n_calls": 9}]})
+        put("cp", "o_r_2-b", {"tokens_by_kind": {"review": {"output": 10000, "cost_usd": 0.5}}, "tool_trace": []})
+        stream, cfg = self._stage("ok", result={"modelUsage": {"f": {"outputTokens": 10000, "cacheReadInputTokens": 400000}}})
+        put("cr", "o_r_1-a", {**self.m.convert(stream, cfg)[1], "cost_usd": 0.45})
+        put("cr", "o_r_2-b", {"cost_usd": 0.4, "findings": []})          # converted before the tokens block
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pass_vs_builtin.py")
+        buf = io.StringIO()
+        with _mock.patch.dict(os.environ, {"RB": rb}):
+            spec = importlib.util.spec_from_file_location("pvb", p); pvb = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(pvb)
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(pvb.main(["cp", "cr"]), 0)
+        s = buf.getvalue()
+        self.assertIn("1 paired of 2 common PRs", s); self.assertIn("missing tokens: o_r_2-b (cr)", s)
+        self.assertIn("40 / 0", s)                     # the review pass's tool calls only; the fixture's transcript has none
+        self.assertIn("ratio output: 3.00x", s); self.assertIn("ratio cache_read: 3.00x", s)
+        put("cr", "sealed_1", {"tokens": {}})
+        with _mock.patch.dict(os.environ, {"RB": rb}):
+            spec.loader.exec_module(pvb)
+            with self.assertRaises(SystemExit) as e, contextlib.redirect_stdout(io.StringIO()):
+                pvb.main(["cp", "cr"])
+        self.assertIn("sealed", str(e.exception))
+
     def test_rows_normalise_paths_and_drop_unanchored_items(self):
         rows = self.m.rows([{"file": "/work/repo/src/a.py", "line": 2, "summary": "s", "failure_scenario": "f"},
                             {"file": "./b.py", "line": 1, "summary": "s"}, {"file": "c.py", "line": 0},
