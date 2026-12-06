@@ -58,18 +58,22 @@ def main(store):
     missing = [key for key in R if key not in hits]
     if missing:
         print(f"R rows not found in this store: {missing}")
+    def two(f):  # release_note's trigger, same fields in the same order (it can't be called: it needs the knob and a checkout)
+        t = text(f, ("title", "wrong_if", "problem"))
+        return bool(RELEASE_CUE.search(t) and RELEASE_ARTIFACT_CUE.search(t))
+
     rows = [(key, hits[key]) for key in R if key in hits]
     for key, (_, st, k, f) in rows:
-        two = bool(RELEASE_CUE.search(text(f, ("title", "wrong_if", "problem"))) and RELEASE_ARTIFACT_CUE.search(text(f)))
-        print(f"  {st[:10]} {k:8} {f.get('severity'):9} two-cue={two!s:5} {key[0]} {f.get('title', '')[:70]}\n      {R[key]}")
+        print(f"  {st[:10]} {k:8} {str(f.get('severity')):9} two-cue={two(f)!s:5} {key[0]} {f.get('title', '')[:70]}\n      {R[key]}")
     for label, sel in (("all dates", rows), (f"since {SINCE}", [r for r in rows if r[1][1][:10] >= SINCE])):
         n = len(sel)
         k = sum(1 for _, v in sel if v[2] == "dropped")
         print(f"{label}: refuted {k}/{n}, Wilson 95% {wilson(k, n)}")
-    fires = sum(1 for _, v in rows if RELEASE_CUE.search(text(v[3], ("title", "wrong_if", "problem")))
-                and RELEASE_ARTIFACT_CUE.search(text(v[3])))
-    print(f"two-cue rule fires on {fires} of {len(rows)} R rows")
-
+    print(f"two-cue rule fires on {sum(two(v[3]) for _, v in rows)} of {len(rows)} R rows, "
+          f"{sum(two(v[3]) for key, v in hits.items() if key not in R)} of {len(hits) - len(rows)} other cue hits")
+    print("every cue hit (R = hand-labelled release consequence; other = the word is incidental):")
+    for key, (_, st, k, f) in sorted(hits.items(), key=lambda kv: (kv[0][0] or "", kv[1][1])):
+        print(f"  {'R    ' if key in R else 'other'} {k:8} {key[0]} {key[1]} {f.get('title', '')[:80]}")
 
 if __name__ == "__main__":
     main(os.path.expanduser(sys.argv[1] if len(sys.argv) > 1 else "~/.crucible"))

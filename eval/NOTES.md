@@ -4423,6 +4423,9 @@ hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine ver
   release prep renames named fragments before `towncrier build`. The verifier found that path **unaided**, in `docs/development.rst`,
   not CI. The one kept R row (three-mesh-bvh, a `@private` export reachable through `package.json`'s `./webgpu` entry) is decided by
   the package entry points, which the verifier also read unaided.
-- **So, per the rule:** R = 7 (≥ 5, but no stale-artifact claim among them), and the knob's trigger fires on none. The local store can't
-  test `CRUCIBLE_RELEASE_NOTE`. Only a run that raises a stale-artifact publish claim can (flatten-js #244 is the one known case). It stays
-  off. For BLAZE's with/without test: in our store the consequence-by-release-path refutation happened once in 7, without the note.
+- **What the rule decides:** nothing. Its one threshold is R < 5, and R = 7. **Read after the count, not by the rule:** none of the 7 is a
+  stale-artifact claim, and the knob's trigger fires on 0 of 7 R rows and 0 of the 115 other cue hits (all 122 listed in the `.out`, each
+  marked R or other; the "other" reasons are only the classes named above, not per row). So the local store holds nothing the knob would
+  change, and it stays off. Only a run that raises a stale-artifact publish claim can test it (flatten-js #244 is the one known case). For
+  BLAZE's with/without test: in our store, a refutation through the release path happened once in 7, without the note.
+- Self-review review203 (1 medium: this paragraph said "per the rule"; 2 low: the other hits not listed, the trigger computed twice), fixed.
