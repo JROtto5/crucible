@@ -4401,3 +4401,17 @@ verifier change would be a second knob in that arm. None of crucible's stored Re
 shape (P was 100% on the 13 in fb-s1 and cp-s1), so an arm on the 13 can't show anything. The pointer has one possible test: a crucible
 run on flatten-js #244 that raises the claim, which none has. Turn it on by default only together with another verifier change that
 gets its own arm, or after a real review shows the shape.
+
+### 2026-12-05 · publish/ship/install-consequence claims: kept vs refuted, the release note's baseline (rule fixed before the count, $0)
+The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which BLAZE asked for too (12-06 note §4.3/§6). **Rule, written before the script exists:**
+- **Population:** every finding in `findings[]` (kept) and `dropped[]` (refuted by verification) of every `review.json` under the local store
+  `~/.crucible/` (the store blaze-3's ReviewBench runs don't share). Deduped by (repo, finding `id`), keeping the last round by `finished`, so a
+  claim carried across re-review rounds counts once, with the outcome of its last round. Reported for all dates and for the last 14 days
+  (`started` ≥ 2026-11-21).
+- **Cue:** `title + problem + wrong_if` matches `\bpublish\w*|\bship(s|ped|ping)?\b|\binstall(s|ed|ing|ation)?\b|\bpypi\b|\bnpm (package|registry)\b`
+  (case-insensitive). This is broader than the knob's two-cue rule on purpose. It counts the shape, not the trigger.
+- **Hand read:** every cue hit is read and labelled **R** (the claimed consequence is what a release, publish or install delivers to users)
+  or **other** (the word is incidental: "installs a handler", "ships a fix" in prose, a docs "published"). Refuted share = dropped / (kept + dropped)
+  over the R rows, with a Wilson 95% interval. Also reported: how many R rows the knob's two-cue rule (`release_note`) would fire on.
+- **No bar.** It's a baseline. What it decides: if R is < 5, the store can't test the knob (only a run that raises the shape can), and that's
+  the line we give BLAZE.
