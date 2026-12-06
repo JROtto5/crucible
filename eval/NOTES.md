@@ -4454,3 +4454,25 @@ unchanged (agent.sh sha256 9f7a5993… = img11cp's):
 **Run status at 01:2x ET 12-06 (blaze-3, read only):** cp-hk-s1 is still at 10/13. Its run dir was last written 12-05 16:27, so the resume
 hasn't started. cr-fable2 has no run dir. Both are the main session's to launch. COMMITMENTS:813 (cr-fable2 by 03:05 ET) stays with
 that session, and this lane retires nothing.
+
+### 2026-12-06 · the built-in's tokens get recorded: why `/code-review` costs ~half of crucible's single pass (adapter + reader, $0, no bar)
+**Why.** The weekend question is "make crucible cheap", and the cheapest known reader is the built-in (cr-fable $0.57/PR whole run,
+cr-w47 $0.34) while crucible's single pass alone is $1.00 (cp-s1). `pass_reads.py` showed the pass's cost is mostly its own output
+(thinking) and the turns that re-read it. Nobody can say whether the built-in is cheaper for the same reason: `cr_to_findings.py`
+kept only `total_cost_usd` and per-model $, and the stream and transcripts die with the container. So cp-med-s1's forecast
+(r ≥ 0.41 output cut) has no reference point from the one reader that's already cheap.
+**What changed** (adapter only, findings unchanged): review.json now carries `tokens`: per-model and summed input / output / cache
+read / cache write from the result's `modelUsage` (subagent included), `num_turns`, and from the `/code-review` subagent transcript
+the assistant turns (one per message id; usage is never summed from transcripts, since stream-json repeats it per content block) and
+tool calls by name. On both stored fixtures the old and new `convert()` give identical findings rows, review fields and failure
+reason (checked by script against `git show HEAD~:…`). `eval/replays/pass_vs_builtin.py <crucible run> <code-review run>` puts a
+crucible pass's `tokens_by_kind.review` + review-pass tool calls next to the built-in's per PR, with means and ratios; a run converted
+before today is listed as missing, never 0 (`cp-s1 cr-fable`: 0 paired of 13, as expected). Refuses sealed keys. 2 tests.
+**Image `crucible-rb:crfbu`** (`~/rb-work/img14crfbu`, blaze-3) = imgcr (REF bea6088) with only `cr_to_findings.py` replaced; `claude`
+sha256 dabafec82ca1319f… = crfb's, agent.sh and Dockerfile byte-identical, `RB_CONFIG_MODEL=claude-fable-5-2`, smoke-checked (2.1.319).
+**For the main session (cr-fable2, registered on `crfb`):** launching it on `crfbu` instead changes no reviewer input and no findings
+file, only adds the `tokens` block, which then answers the question above for free via `pass_vs_builtin.py cp-s1 cr-fable2` (and
+`cp-hk-s1` / `cp-med-s1` as they land). Stated here before the run so it isn't a post-hoc switch; on `crfb` the rule reads the same,
+the token question just stays open. **No bar, printed only.** What a read would decide, written now: if the built-in's output is
+≤ 0.5× the pass's at a similar tool-call count, the gap is thinking and cp-med-s1 (effort) is the right next arm; if its tool calls
+or cache reads are ≤ 0.5× at similar output, the next cheap arm is a loop cap, not effort.
