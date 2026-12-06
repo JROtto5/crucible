@@ -9575,6 +9575,11 @@ class TestCodeReviewBaselineAdapter(unittest.TestCase):
         for i, bad in enumerate(({"unmetered_calls": 1}, {"cached_calls": 1})):   # a timed-out or cached pass: unknown, not low
             put("cp", f"o_r_{3 + i}-c", {"tokens_by_kind": {"review": {"calls": 1, "output": 0, **bad}}})
             put("cr", f"o_r_{3 + i}-c", {**self.m.convert(stream, cfg)[1], "cost_usd": 0.45})
+        good = self.m.convert(stream, cfg)[1]
+        for i, bad in enumerate(({"status": "failed"}, {"tokens": {**good["tokens"], "subagent_turns": 0}},
+                                 {"tokens": {**good["tokens"], "output": 0, "cache_read": 0}})):
+            put("cp", f"o_r_{5 + i}-d", {"tokens_by_kind": {"review": {"output": 5, "cost_usd": 0.1}}})
+            put("cr", f"o_r_{5 + i}-d", {**good, **bad})
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pass_vs_builtin.py")
         buf = io.StringIO()
         with _mock.patch.dict(os.environ, {"RB": rb}):
@@ -9583,7 +9588,9 @@ class TestCodeReviewBaselineAdapter(unittest.TestCase):
             with contextlib.redirect_stdout(buf):
                 self.assertEqual(pvb.main(["cp", "cr"]), 0)
         s = buf.getvalue()
-        self.assertIn("1 paired of 4 common PRs", s); self.assertIn("missing tokens: o_r_2-b (cr)", s)
+        self.assertIn("1 paired of 7 common PRs", s)
+        for k in ("o_r_5-d", "o_r_6-d", "o_r_7-d"):          # failed, no transcript, no token counts
+            self.assertIn(f"missing tokens: {k} (cr)", s); self.assertIn("missing tokens: o_r_2-b (cr)", s)
         self.assertIn("missing tokens: o_r_3-c (cp)", s); self.assertIn("missing tokens: o_r_4-c (cp)", s)
         self.assertIn("40 / 0", s)                     # the review pass's tool calls only; the fixture's transcript has none
         self.assertIn("ratio output: 3.00x", s); self.assertIn("ratio cache_read: 3.00x", s)
