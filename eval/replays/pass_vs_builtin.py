@@ -9,7 +9,8 @@ first; a reading or loop cap the others.
     elsewhere) is listed as missing, as `crucible stats` leaves it out, rather than paired at a low count.
   - code-review: review.json "tokens" (bench/reviewbench/coderev/cr_to_findings.py since 2026-12-06): the whole run, one
     subagent task, no verifier; tool calls summed over the subagent transcript. A run converted before that has no
-    "tokens" and is listed as missing, never as zero.
+    "tokens" and is listed as missing, never as zero; so is a run the adapter marked failed (a limit, an error), one
+    whose subagent transcript wasn't found (no turns, so its tool calls are unknown) and one with no token counts.
 Loop length is read as tool calls on both sides: crucible records no turn count for its pass, so the built-in's
 subagent_turns (in its review.json) isn't printed. Not a like-for-like bill: the built-in's figure includes its parent
 turn; crucible's excludes its verifier and nits."""
@@ -29,7 +30,8 @@ def crucible_row(d):
 
 def builtin_row(d):
     t = d.get("tokens")
-    if not t:
+    if (not t or d.get("status") != "done" or not t.get("subagent_turns")
+            or not any(t.get(k) for k in KINDS)):
         return None
     return {**{k: t.get(k) or 0 for k in KINDS}, "cost": d.get("cost_usd"), "tools": sum((t.get("tool_calls") or {}).values())}
 
