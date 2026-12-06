@@ -4629,3 +4629,57 @@ totals grow from run to run (the first run's window had 323 unique). The deltas,
   `KEY_ID`, "moves no answer" ignored unanswered +2, "0 rows in the window" was inferred from equal totals), all fixed in 380b5fe →
   review224 (1 low: the lent "fixed" was a hand read the `.out` couldn't show; 1 low: no self-review record), fixed in 2418221 →
   review225 (1 low: the docstring didn't name the ANSWER lines; the record again), fixed → review226.
+
+### 2026-12-06 · **Fable 5.2's logged $ is about a quarter of list**: the bench CLI (2.1.319) prices it at Sonnet 5.5 rates; every Fable cost figure since 12-03, re-priced ($0, stub probe + stored tokens)
+**Why.** The weekend question is cost, and its anchor is "/code-review (Fable) 9 flaws for $0.57". While pricing tokens for it, the
+12-04 per-stage fit ($10/Mtok output, $4/Mtok cache write, $0.10/Mtok cache read for the Fable calls) turned out to be **Sonnet 5.5's
+list rates** (1-hour cache writes), not Fable 5.2's ($8 input, $40 output, $16 1-hour write, $0.20 cache read; claude-api reference,
+cached 2026-11-03). The 12-06 effort probe had already shown that 2.1.319 doesn't know `claude-fable-5-2`.
+**Probe (`bench/reviewbench/cost_probe/`, offline, $0):** `stub.py` answers every request with a fixed usage block (1M tokens in one
+field per cell, zero for the CLI's side calls), and `probe.sh` reads `total_cost_usd`. The printed $ is that field's $/Mtok as the CLI prices it:
+| CLI, auth | Fable 5.2 in / out / 5-min write / read | Opus 5.5 | Sonnet 5.5 |
+|---|---|---|---|
+| 2.1.319 (`cpmed`, `crfb`), API key | 4 / 20 / 5 / 0.20 (**Opus's**) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
+| 2.1.319 (`cpmed`), **OAuth** (as the bench runs) | **2 / 10 / 2.5 / 0.10 (Sonnet's)** | 4 / 20 / 5 / 0.20 | |
+| 2.1.337 (desktop), API key and OAuth | 8 / 40 / 10 / 0.20 (list) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
+So an unknown model falls back to a default price that depends on how the CLI is authenticated. Opus, Sonnet and Haiku are priced at list
+on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn't read here.)
+**Re-pricing the stored runs (`eval/replays/list_price.py`, output `list_price.out`):** per PR, the per-model tokens of `tokens_review` +
+`tokens_verify` are priced at 2.1.319's OAuth table (which must give back the logged `cost_usd`: the CHECK column) and at list.
+**CHECK: 0 of 256 PRs off by more than $0.02**, so the tokens are complete and the cause is the price table alone.
+| run | n | logged $/PR | list $/PR | × | Fable's share at list |
+|---|---|---|---|---|---|
+| cp-s1 (single pass, Fable) | 13 | 1.64 | **4.29** | 2.61 | 3.64 |
+| cp-hk-s1 (partial, 10 of 13) | 10 | 1.29 | 4.38 | 3.39 | 4.25 |
+| fb-s1 (Fable as reviewer) | 13 | 3.78 | **10.90** | 2.88 | 9.71 |
+| r8train / r8base / rf-s1 / seat-s1 (Opus) | 60 / 60 / 13 / 13 | 2.67 / 2.21 / 3.81 / 3.72 | unchanged | 1.00 | 0 |
+| r8h50 (Opus; 1 PR fell back to Fable; totals only, sealed) | 50 | 2.46 | 2.65 | 1.07 | 0.25 |
+- **The built-in runs** (cr-fable, cr-w47) were converted before the adapter kept tokens, so they can't be re-priced per token. All their $
+  is Fable. Sonnet→Fable list is 4× on input, output and writes and 2× on cache reads, so list lies between 2× and 4× of logged:
+  **cr-fable $1.15-2.29/PR** (≈ $2.07 at cp-s1's pass mix of 3.64×) against $0.57 logged; cr-w47 $0.67-1.35 (≈ $1.22). cr-opus's $0.69 is
+  list already.
+- **Same 13 PRs, list $/PR:** built-in on Opus 0.69 · built-in on Fable ≈ 2.07 (1.15-2.29) · crucible on Opus (r8train) 3.61, r8base 3.07 ·
+  crucible's Fable single pass (cp-s1) 4.29 · crucible with Fable as reviewer (fb-s1) 10.90.
+**What this changes:**
+- **Every Fable $ in this file since 12-03 is CLI dollars**: fb-s1's $3.78, the 12-04 per-stage table, cp-s1's $1.64 and its "$1.00
+  pass", the cr-* costs, cp-hk-s1's $1.26, and the 12-05/12-06 cost splits. Their *shares* and the comparisons *between Fable arms*
+  stand (the same table prices all of them; the factor runs 2× to 4× with the cache-read share). Any comparison of a Fable arm with an
+  Opus arm or with johnr's "≤ $3/PR" does not. fb-s1 passed its four bars at a list cost of $10.90/PR, not $3.78.
+- **Registered bars are not changed after the fact.** cp-hk-s1's and cp-med-s1's C bars are in CLI dollars as written. For a reader:
+  C ≤ $1.20 CLI ≈ $3.1-4.0 list for cp-s1's mix, and C ≤ $0.85 ≈ $2.2-2.9. Their reads should print `list_price.py <run>` next to C.
+- **The weekend premise moves.** At list, the built-in on Fable (≈ $2.07) costs about what crucible on Opus already does (r8base $3.07 and
+  r8train $3.61 on these 13), not 1/7 of it. The cheapest known reviewer is the built-in on Opus at $0.69, whose reach has no bar (r10-s1 not run).
+  A crucible single pass on Opus is the obvious unregistered arm: the same pass shape at Opus's list prices, half of Fable's, so ≈ $2.5/PR on
+  paper *if* Opus's pass used cp-s1's tokens, which is not measured. That's for the main session to register or not.
+- **The `$5` budget (`--max-budget-usd`) of every Fable arm was enforced in CLI dollars**, so a Fable pass could spend up to ≈ $14-20 of
+  list before the cap. cp-s1 and cp-hk-s1 never reached it (max logged $3.05 and $2.30, `budget_exhausted` 0). **fb-s1 did on 3 of 13**
+  (max logged $5.25): at list those PRs ran past $14 before the cap cut them.
+- **Images:** a CLI that knows the model (≥ 2.1.337) logs list $ but also changes the CLI under an arm (the 32k `max_tokens` cap differs, 12-06).
+  So the open arms (cp-hk-s1's resume, cp-med-s1) keep 2.1.319 as registered and are re-priced with `list_price.py`. A new arm's image should
+  pin a CLI that knows its model, checked with `cost_probe` before the run.
+- **The subscription:** the bench runs on plan accounts, so list $ is a stand-in, not a bill. How a plan meters Fable against Opus is not
+  measured here. Read johnr's "≤ $3/PR" in list dollars, the unit his 11-19 note and r4/r5 used (all Opus, priced right).
+- crucible itself reads cost from the CLI (`util.claude`: "needs no price table"), so a review on an older CLI with a newer model under-reports
+  its spend and budget. Local reviews run 2.1.337 and none used Fable (0 in the store), so no stored local figure moves.
+Re-run the probe on any new image: `docker run --rm --network none -e AUTH=oauth -v "$PWD/bench/reviewbench/cost_probe:/p:ro" --entrypoint
+sh IMAGE /p/probe.sh` (~1 min per model, $0).

@@ -1,0 +1,13 @@
+args: cp-s1 cp-hk-s1 fb-s1 r8train r8base r8h50 rf-s1 seat-s1 cr-fable cr-w47 cr-opus --root ~/rb-work/ReviewBench
+run                n logged $/PR at CLI $/PR CHECK off list $/PR x logged Fable at list missing
+cp-s1             13        1.64        1.64     0/13       4.29     2.61          3.64 0
+cp-hk-s1          10        1.29        1.29     0/10       4.38     3.39          4.25 0
+fb-s1             13        3.78        3.78     0/13      10.90     2.88          9.71 0
+r8train           60        2.67        2.67     0/60       2.67     1.00          0.00 0
+r8base            60        2.21        2.21     0/60       2.21     1.00          0.00 0
+r8h50             50        2.46        2.46     0/50       2.65     1.07          0.25 0
+rf-s1             13        3.81        3.81     0/13       3.81     1.00          0.00 0
+seat-s1           13        3.72        3.72     0/13       3.72     1.00          0.00 0
+cr-fable           0 (nothing priceable) missing 13
+cr-w47             0 (nothing priceable) missing 47
+cr-opus            0 (nothing priceable) missing 13
