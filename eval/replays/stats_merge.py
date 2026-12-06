@@ -4,7 +4,8 @@ rule fixed before the count; check-in 12:00 ET (c)).
 Q1: of id_collisions.py's flagged keys, the ones with a row stats counts (source "review", not judged by rule), and every counted
 flagged pair for a hand read. Q2: stats.collect as shipped, against the same with every row of a key named on the command line
 (--split REPO:ID ...; each must name a key with a counted row) made its own unique finding per review round, over the rule's window
-and, as context only, the whole store. Each split key's counted rows and rounds, in all and in the window, are printed. Context: unique
+and, as context only, the whole store. Each split key's counted rows and rounds, in all and in the window, are printed (SPLIT lines),
+then the answer the shipped union gives its group and every round's own answer with kept/dropped (ANSWER lines). Context: unique
 findings whose rows span >= 2 distinct (file, normalised title). Read-only, $0."""
 import argparse, collections, glob, os, sys
 
