@@ -13640,20 +13640,22 @@ class TestKnobs(unittest.TestCase):
 
     def test_values_that_used_to_run_the_default_are_refused(self):
         from crucible import knobs
-        for name, value in (("CRUCIBLE_MENTIONS", "true"),          # parsed `== "1"`: was off
+        for name, value in (("CRUCIBLE_MENTIONS", "true"),          # parsed `== "1"`: was off (or ran with a blank model)
                             ("CRUCIBLE_MENTIONS", "1 "),            # raw compare: was off
                             ("CRUCIBLE_RECALL_FIRST", "on"),        # parsed `in ("1","true","yes")`: was off
                             ("CRUCIBLE_FIRST_PASS", "singel"),      # was chunked
                             ("CRUCIBLE_SEATS", "opus,sonnet"),      # the research notes' spelling: was 1 seat
-                            ("CRUCIBLE_SEATS", "0"), ("CRUCIBLE_PASS_JOBS", "two"),
+                            ("CRUCIBLE_SEATS", "2.0"), ("CRUCIBLE_PASS_JOBS", "two"),
                             ("CRUCIBLE_SMALL_TIER", "true"),        # was off
                             ("CRUCIBLE_REVIEW_EFFORT", "mediun"), ("CRUCIBLE_NITS_DROP", "all"),
                             ("CRUCIBLE_NITS_MIN_CONFIDENCE", "low"), ("CRUCIBLE_SEAT2_ORDER", "backwards"),
-                            ("CRUCIBLE_BUG_SWEEP", "maybe"), ("CRUCIBLE_SEAT2_SHARE", "1.5"),
-                            ("CRUCIBLE_NITS_MAX_USD", "-1"), ("CRUCIBLE_BUG_SWEEP_USD", "nan"),
-                            ("CRUCIBLE_PASS_USD_EST", "inf"), ("CRUCIBLE_AI_ATTRIBUTION", "expectd"),
+                            ("CRUCIBLE_BUG_SWEEP", "maybe"), ("CRUCIBLE_SEAT2_SHARE", "a third"),
+                            ("CRUCIBLE_NITS_MAX_USD", "$1"), ("CRUCIBLE_BUG_SWEEP_USD", "nan"),
+                            ("CRUCIBLE_AI_ATTRIBUTION", "expectd"),
                             ("CRUCIBLE_NITS_VERIFY_MODEL", ""),     # get(..., default): "" went to the CLI as the model
-                            ("CRUCIBLE_ROUTE_DOCS_MODEL", " ")):
+                            ("CRUCIBLE_ROUTE_DOCS_MODEL", " "),
+                            ("CRUCIBLE_REVIEW_MODEL", " "), ("CRUCIBLE_VERIFY_MODEL", "\t"),   # `get() or default`: " " is
+                            ("CRUCIBLE_SEAT2_MODEL", " "), ("CRUCIBLE_VERIFY_CHEAP", "  ")):    # truthy, a blank model
             self.assertIsNotNone(knobs.problem(name, value), (name, value))
 
     def test_every_value_our_runs_set_is_accepted(self):
@@ -13672,7 +13674,10 @@ class TestKnobs(unittest.TestCase):
                             ("CRUCIBLE_SEAT2_SHARE", "0.2"), ("CRUCIBLE_PRIOR_OPEN", "0"), ("CRUCIBLE_NO_EXEC", "1"),
                             ("CRUCIBLE_NO_TOOLS_CACHE", "1"), ("CRUCIBLE_NO_FIELD_READS", "1"), ("CRUCIBLE_RELEASE_NOTE", "1"),
                             ("CRUCIBLE_SMALL_TIER", " 0"), ("CRUCIBLE_CACHE_VERIFY", "0"), ("CRUCIBLE_NITS_MAX_USD", ""),
-                            ("CRUCIBLE_PASS_USD_EST", "0.4"), ("CRUCIBLE_AI_ATTRIBUTION", "expected"), ("CRUCIBLE_NITS", "yes")):
+                            ("CRUCIBLE_PASS_USD_EST", "0.4"), ("CRUCIBLE_AI_ATTRIBUTION", "expected"), ("CRUCIBLE_NITS", "yes"),
+                            # numbers the parsers clamp keep their meaning: 0 seats is one, -1 USD is 0, 1.5 is a share of 1
+                            ("CRUCIBLE_SEATS", "0"), ("CRUCIBLE_PASS_JOBS", "-2"), ("CRUCIBLE_NITS_MAX_USD", "-1"),
+                            ("CRUCIBLE_SEAT2_SHARE", "1.5"), ("CRUCIBLE_PASS_USD_EST", "inf")):
             self.assertIsNone(knobs.problem(name, value), (name, value))
 
     def test_an_accepted_on_off_value_parses_as_before(self):
@@ -13691,6 +13696,14 @@ class TestKnobs(unittest.TestCase):
                     with mock.patch.dict(os.environ, {name: p}):
                         self.assertEqual(bool(fn()), meant(p), (name, p))
         self.assertIsNotNone(knobs.problem("CRUCIBLE_RECALL_FIRST", "on"))   # the one a reader would take as on
+        for name, fn, want in (("CRUCIBLE_SEATS", V.seats, {"0": 1, "-1": 1, "3": 2, " 2": 2}),
+                               ("CRUCIBLE_PASS_JOBS", V.pass_jobs, {"0": 1, "-2": 1, "5": 5}),
+                               ("CRUCIBLE_SEAT2_SHARE", V.seat2_share, {"1.5": 1.0, "-0.1": 0.0, "0.2": 0.2}),
+                               ("CRUCIBLE_NITS_MAX_USD", V.nits_cap_usd, {"-1": 0.0, "inf": float("inf"), "0.4": 0.4})):
+            for p, meant in want.items():         # an accepted number is clamped as before, never the fallback's guess
+                self.assertIsNone(knobs.problem(name, p), (name, p))
+                with mock.patch.dict(os.environ, {name: p}):
+                    self.assertEqual(fn(), meant, (name, p))
 
     def test_check_lists_bad_values_and_warns_on_unknown_names(self):
         from crucible import knobs

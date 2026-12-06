@@ -44,7 +44,7 @@ KNOBS = {
     "CRUCIBLE_SEAT2_ORDER": _set("", "reversed", "same", "forward", "0", "off", "no"),
     "CRUCIBLE_AI_ATTRIBUTION": _set("", "expected", *OFF, "none"),
     # numbers
-    "CRUCIBLE_SEATS": ("int", 1), "CRUCIBLE_PASS_JOBS": ("int", 1),
+    "CRUCIBLE_SEATS": ("int",), "CRUCIBLE_PASS_JOBS": ("int",),
     "CRUCIBLE_NITS_MAX_USD": ("usd",), "CRUCIBLE_NITS_SWEEP_USD": ("usd",), "CRUCIBLE_BUG_SWEEP_USD": ("usd",),
     "CRUCIBLE_PASS_USD_EST": ("usd",), "CRUCIBLE_SEAT2_SHARE": ("share",),
     # models: "" is the default (or off) where the parser reads `get(...) or default`; where it reads
@@ -76,24 +76,24 @@ def problem(name, value):
         return None if v in ("", "0", "1") else "use 1 or 0 (or leave it unset)"
     if kind in ("int", "usd", "share") and not v:
         return None                                 # every number knob reads "" as its default
+    # numbers: the parsers clamp what is out of range (SEATS=0 is one seat, a negative USD is 0, a share of 1.5 is 1), so
+    # any number keeps its meaning; only what doesn't parse as one (they fell back to the default) and NaN are refused
     if kind == "int":
         try:
-            n = int(v)
+            int(v)
+            return None
         except ValueError:
-            n = None
-        return None if n is not None and n >= rule[1] else f"use a whole number of at least {rule[1]}"
+            return "use a whole number"
     if kind in ("usd", "share"):
         try:
             x = float(v)
         except ValueError:
-            x = None
-        if x is None or not math.isfinite(x) or x < 0 or (kind == "share" and x > 1):
-            return "use a number from 0 to 1" if kind == "share" else "use a number of US dollars, 0 or more"
-        return None
+            x = math.nan
+        return None if not math.isnan(x) else "use a number"
     if kind == "model":
         # model names are an open set (aliases like opus[1m], Bedrock and Vertex ids), and the CLI refuses an unknown
         # one loudly; only the empty name, which some parsers would pass on as the model, is caught here
-        if v or rule[1]:
+        if v or (rule[1] and value == ""):        # only the exact "" is the default: " " reaches the CLI as a model
             return None
         return f"empty: name a model (a family name such as {', '.join(MODELS)}, or a model id) or leave it unset"
     return None
