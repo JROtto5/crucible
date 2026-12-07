@@ -1,4 +1,4 @@
-"""list_price.py RUN [RUN ...] [--root DIR] : re-price stored ReviewBench runs' tokens at list prices ($0, read-only).
+"""list_price.py RUN [RUN ...] [--root DIR] [--swap FROM=TO] : re-price stored ReviewBench runs' tokens at list prices ($0, read-only).
 
 Why (eval/NOTES 2026-12-06, the cost probe): Claude Code 2.1.319, pinned in every bench image, doesn't know
 claude-fable-5-2. Under OAuth (how the bench authenticates) it prices that model's tokens at Sonnet 5.5 rates, and under
@@ -14,7 +14,10 @@ the run's totals only: its name is never printed, a missing one is counted as "s
 cr_to_findings.py (the built-in) carry no per-model tokens before 12-06, so they print as missing here. From 12-06 the
 adapter writes a `tokens` block (the CLI's modelUsage per model), read here in place of the two crucible blocks. Its cache
 writes carry no TTL, so the CHECK column is what says whether the 1-hour rate fits them: a run off by more than $0.02 is
-counted, not re-priced another way."""
+counted, not re-priced another way.
+
+--swap FROM=TO adds a column: the list $/PR had FROM's tokens been TO's, both models in the tables. It is a paper forecast,
+not a measurement, since another model spends other tokens on the same PR (eval/NOTES 2026-12-06, cp-op-s1)."""
 import argparse
 import glob
 import json
