@@ -12,6 +12,11 @@ MARK = {OK: "✅", WARN: "⚠️ ", FAIL: "❌"}
 CLI_FLAGS = ("--json-schema", "--setting-sources", "--strict-mcp-config", "--no-session-persistence", "--effort",
              "--max-budget-usd", "--permission-mode")
 FABLE_MIN = (2, 1, 290)              # util.py's fallback note: Fable needs this CLI or newer
+# Older CLIs run Fable but don't know its price: 2.1.319 bills it at Sonnet's rates under OAuth and Opus's under an
+# API key, a quarter to half of list, and crucible takes each call's cost (and so --budget) from the CLI. 2.1.333,
+# .334, .336 and .337 price it at list under both (offline probe, bench/reviewbench/cost_probe, eval/NOTES
+# 2026-12-06/07); 2.1.320-2.1.332 are unmeasured, so they get the warning too.
+FABLE_PRICED_MIN = (2, 1, 333)
 GIT_MIN = (2, 28)                    # `crucible demo` (init -b, --object-format)
 INSTALL = "https://docs.claude.com/en/docs/claude-code/setup"
 
@@ -76,8 +81,14 @@ def check(run=_run, which=shutil.which, env=None, home=None):
             rows.append((FAIL, "Claude Code CLI", f"{vs} at {claude} lacks {', '.join(missing)}: update it "
                                                   "(`claude update` or reinstall)"))
         else:
-            note = "" if v and v >= FABLE_MIN else (f"; Fable 5.2 needs {'.'.join(map(str, FABLE_MIN))}+ (its calls "
-                                                    "move to Opus on this one)")
+            if v and v >= FABLE_PRICED_MIN:
+                note = ""
+            elif v and v >= FABLE_MIN:
+                note = (f"; Fable 5.2 runs here but is priced at list only from {'.'.join(map(str, FABLE_PRICED_MIN))}"
+                        " (2.1.319 charges a quarter to half of it), so the cost crucible reports and `--budget` run "
+                        "low on Fable calls: `claude update`")
+            else:
+                note = (f"; Fable 5.2 needs {'.'.join(map(str, FABLE_MIN))}+ (its calls move to Opus on this one)")
             rows.append((OK if not note else WARN, "Claude Code CLI", f"{vs} at {claude}{note}"))
         rows.append(_auth(run, cenv))
 
