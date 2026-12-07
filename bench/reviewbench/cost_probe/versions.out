@@ -1,0 +1,23 @@
+# probe.sh output, MODELS=claude-fable-5-2 (2.1.325 also claude-opus-5-5), desktop, 2026-12-07, $0 (offline stub).
+# CLIs from npm (@anthropic-ai/claude-code-linux-x64@VERSION) or ~/.local/share/claude/versions. Fable 5.2 list: 8 / 40 / 10 (5-min write) / 0.20.
+# 2.1.320 was never published on npm. Not probed: 2.1.291-2.1.304, 2.1.306-2.1.318, 2.1.323-2.1.324, 2.1.326-2.1.332, 2.1.335.
+claude 2.1.290 (Claude Code), auth apikey claude-fable-5-2 input=$4/Mtok output=$20/Mtok cache_write=$5/Mtok cache_read=$0.2/Mtok
+claude 2.1.290 (Claude Code), auth oauth claude-fable-5-2 input=$2/Mtok output=$10/Mtok cache_write=$2.5/Mtok cache_read=$0.2/Mtok
+claude 2.1.305 (Claude Code), auth apikey claude-fable-5-2 input=$4/Mtok output=$20/Mtok cache_write=$5/Mtok cache_read=$0.2/Mtok
+claude 2.1.305 (Claude Code), auth oauth claude-fable-5-2 input=$2/Mtok output=$10/Mtok cache_write=$2.5/Mtok cache_read=$0.1/Mtok
+claude 2.1.319 (Claude Code), auth apikey claude-fable-5-2 input=$4/Mtok output=$20/Mtok cache_write=$5/Mtok cache_read=$0.2/Mtok
+claude 2.1.319 (Claude Code), auth oauth claude-fable-5-2 input=$2/Mtok output=$10/Mtok cache_write=$2.5/Mtok cache_read=$0.1/Mtok
+claude 2.1.321 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.321 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.322 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.322 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.325 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok claude-opus-5-5 input=$4/Mtok output=$20/Mtok cache_write=$5/Mtok cache_read=$0.2/Mtok
+claude 2.1.325 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok claude-opus-5-5 input=$4/Mtok output=$20/Mtok cache_write=$5/Mtok cache_read=$0.2/Mtok
+claude 2.1.333 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.333 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.334 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.334 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.336 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.336 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.337 (Claude Code), auth apikey claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
+claude 2.1.337 (Claude Code), auth oauth claude-fable-5-2 input=$8/Mtok output=$40/Mtok cache_write=$10/Mtok cache_read=$0.2/Mtok
