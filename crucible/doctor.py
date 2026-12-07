@@ -12,11 +12,9 @@ MARK = {OK: "✅", WARN: "⚠️ ", FAIL: "❌"}
 CLI_FLAGS = ("--json-schema", "--setting-sources", "--strict-mcp-config", "--no-session-persistence", "--effort",
              "--max-budget-usd", "--permission-mode")
 FABLE_MIN = (2, 1, 290)              # util.py's fallback note: Fable needs this CLI or newer
-# Older CLIs run Fable but don't know its price: 2.1.319 bills it at Sonnet's rates under OAuth and Opus's under an
-# API key, a quarter to half of list, and crucible takes each call's cost (and so --budget) from the CLI. 2.1.333,
-# .334, .336 and .337 price it at list under both (offline probe, bench/reviewbench/cost_probe, eval/NOTES
-# 2026-12-06/07); 2.1.320-2.1.332 are unmeasured, so they get the warning too.
-FABLE_PRICED_MIN = (2, 1, 333)
+# 2.1.319 runs Fable at Sonnet's (OAuth) or Opus's (API key) prices; 2.1.321 is the first at list (no 2.1.320 was
+# published). crucible's cost and --budget come from the CLI (cost_probe, eval/NOTES 2026-12-06).
+FABLE_PRICED_MIN = (2, 1, 321)
 GIT_MIN = (2, 28)                    # `crucible demo` (init -b, --object-format)
 INSTALL = "https://docs.claude.com/en/docs/claude-code/setup"
 
