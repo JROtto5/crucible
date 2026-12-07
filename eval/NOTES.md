@@ -4654,7 +4654,8 @@ field per cell, zero for the CLI's side calls), and `probe.sh` reads `total_cost
 | 2.1.319 (`cpmed`, `crfb`), API key | 4 / 20 / 5 / 0.20 (**Opus's**) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
 | 2.1.319 (`cpmed`), **OAuth** (as the bench runs) | **2 / 10 / 2.5 / 0.10 (Sonnet's)** | 4 / 20 / 5 / 0.20 | |
 | 2.1.337 (desktop), API key and OAuth | 8 / 40 / 10 / 0.20 (list) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
-So an unknown model falls back to a default price that depends on how the CLI is authenticated. (12-07, same probe on the desktop, $0, CLIs from npm: **2.1.319 is reproduced** (4/20/5/0.20 API key, 2/10/2.5/0.10 OAuth), and
+So an unknown model falls back to a default price that depends on how the CLI is authenticated. (12-07, same probe on the desktop, $0, CLIs from npm: **2.1.319 is reproduced** (4/20/5/0.20 API key, 2/10/2.5/0.10 OAuth), 2.1.305 gives the same, and 2.1.290 (the first that runs
+Fable) the same but 0.20 for an OAuth cache read; and
 **2.1.321**, 2.1.322, 2.1.325 (the Action's default pin), 2.1.333, 2.1.334 and 2.1.336 price Fable at list under both logins. 2.1.320 was never
 published, so **2.1.321 is the first CLI that bills Fable right**. `crucible doctor` now warns from 2.1.290 to 2.1.319.) Opus, Sonnet and Haiku are priced at list
 on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn't read here.)
