@@ -4109,8 +4109,9 @@ C ≤ $2.71, R ≥ 21/30 TRAIN-60 with cr-fable on the 13). Also printed, with n
 **Why.** The Fable tie above (fb-s1 10 vs cr-fable 9 of 15) is one round of each. A second built-in round on the same 13 shows
 whether the 9 is the built-in's level or a lucky draw. Same image (`crucible-rb:crfb`), harness and PRS as cr-fable, run `cr-fable2`, about $7.40
 plus the judge. (**At list, 12-06:** $7.40 is CLI dollars, since 2.1.319 under OAuth prices Fable at Sonnet's rates. Sonnet→Fable is 4× on input,
-output and writes and 2× on cache reads, so it's **$14.80-29.60, ≈ $26.90 at cp-s1's 3.64× mix**, which is 13 × cr-fable's $1.15-2.29 ≈ $2.07/PR in
-`list_price.py`'s note. On `crfbu` the run keeps tokens, so `list_price.py cr-fable2` can price it exactly afterwards. Per the rule below, the
+output and writes and 2× on cache reads, so it's **$14.80-29.60, ≈ $26.90 at cp-s1's 3.64× mix**, the same 2-4× range as cr-fable's $1.15-2.29 ≈ $2.07/PR in
+the 12-06 list-price entry below. On `crfbu` the run keeps tokens, so `list_price.py cr-fable2` can price it afterwards. Its list figure counts only if CHECK is 0 off: the
+adapter keeps no cache-write TTL, and a run whose writes weren't 1-hour shows up as off. Per the rule below, the
 bar is not changed.) The main session launches it (lanes don't run ReviewBench).
 **Rule: vs_reach's printed VERDICT decides (`eval/replays/vs_reach.py fb-s1 cr-fable2`, margin 2 flaws, P within 10 points).**
 With fb-s1 at 10 of 15: cr-fable2 at 9-11 → **tie holds**; ≤ 8 (and fb-s1's high-view P no more than 10 points under) → fb-s1 beats that
@@ -4731,4 +4732,5 @@ Note: a G or L change of 1 is within one round's swing on the 13 (fb-s1 10, cr-f
 PASS and **C 1.64 PASS**, yet cp-s1 is $4.29 at list and would fail. That is why C's read has the `list_price.py` check: on a Fable arm the
 script's C is CLI dollars. `arm_reach.py cp-op-s1` stops with FileNotFoundError (no run dir), so a missing run can't read as a pass.
 Also new today (same commit): `list_price.py` reads a built-in run's `tokens` block (`cr_to_findings.py` since 12-06), so a run on `crfbu`
-(cr-fable2) prices exactly, where before it printed as missing. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
+(cr-fable2) gets priced, where before it printed as missing. That figure holds only at CHECK 0 off, because the adapter keeps no cache-write TTL and
+the 1-hour rate is assumed. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
