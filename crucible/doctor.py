@@ -82,9 +82,10 @@ def check(run=_run, which=shutil.which, env=None, home=None):
             if v and v >= FABLE_PRICED_MIN:
                 note = ""
             elif v and v >= FABLE_MIN:
-                note = (f"; Fable 5.2 runs here but is priced at list only from {'.'.join(map(str, FABLE_PRICED_MIN))}"
-                        " (2.1.290, .305 and .319 measured at a quarter to half of it), so the cost crucible reports and `--budget` run "
-                        "low on Fable calls: `claude update`")
+                note = (f"; Fable 5.2 runs here, but its price is measured at list only from "
+                        f"{'.'.join(map(str, FABLE_PRICED_MIN))} (2.1.290, .305 and .319 charge a quarter to half of it; "
+                        "the versions between are assumed), so the cost crucible reports and `--budget` may run low on "
+                        "Fable calls: `claude update`")
             else:
                 note = (f"; Fable 5.2 needs {'.'.join(map(str, FABLE_MIN))}+ (its calls move to Opus on this one)")
             rows.append((OK if not note else WARN, "Claude Code CLI", f"{vs} at {claude}{note}"))
