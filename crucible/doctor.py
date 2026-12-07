@@ -13,7 +13,7 @@ CLI_FLAGS = ("--json-schema", "--setting-sources", "--strict-mcp-config", "--no-
              "--max-budget-usd", "--permission-mode")
 FABLE_MIN = (2, 1, 290)              # util.py's fallback note: Fable needs this CLI or newer
 # 2.1.290, .305 and .319 run Fable at Sonnet's (OAuth) or Opus's (API key) prices; 2.1.321 is the first at list (no 2.1.320 was
-# published). crucible's cost and --budget come from the CLI (cost_probe, eval/NOTES 2026-12-06).
+# published). crucible's cost and --budget come from the CLI (cost_probe/versions.out; the rest of 290-319 assumed).
 FABLE_PRICED_MIN = (2, 1, 321)
 GIT_MIN = (2, 28)                    # `crucible demo` (init -b, --object-format)
 INSTALL = "https://docs.claude.com/en/docs/claude-code/setup"
@@ -83,7 +83,7 @@ def check(run=_run, which=shutil.which, env=None, home=None):
                 note = ""
             elif v and v >= FABLE_MIN:
                 note = (f"; Fable 5.2 runs here but is priced at list only from {'.'.join(map(str, FABLE_PRICED_MIN))}"
-                        " (2.1.290-2.1.319 charge a quarter to half of it), so the cost crucible reports and `--budget` run "
+                        " (2.1.290, .305 and .319 measured at a quarter to half of it), so the cost crucible reports and `--budget` run "
                         "low on Fable calls: `claude update`")
             else:
                 note = (f"; Fable 5.2 needs {'.'.join(map(str, FABLE_MIN))}+ (its calls move to Opus on this one)")
