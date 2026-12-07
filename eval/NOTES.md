@@ -4654,7 +4654,8 @@ field per cell, zero for the CLI's side calls), and `probe.sh` reads `total_cost
 | 2.1.319 (`cpmed`, `crfb`), API key | 4 / 20 / 5 / 0.20 (**Opus's**) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
 | 2.1.319 (`cpmed`), **OAuth** (as the bench runs) | **2 / 10 / 2.5 / 0.10 (Sonnet's)** | 4 / 20 / 5 / 0.20 | |
 | 2.1.337 (desktop), API key and OAuth | 8 / 40 / 10 / 0.20 (list) | 4 / 20 / 5 / 0.20 | 2 / 10 / 2.5 / 0.10 |
-So an unknown model falls back to a default price that depends on how the CLI is authenticated. Opus, Sonnet and Haiku are priced at list
+So an unknown model falls back to a default price that depends on how the CLI is authenticated. (12-07, same probe, desktop, $0: 2.1.333, 2.1.334 and 2.1.336 price Fable at list under both logins too, so the fix is in by 2.1.333;
+2.1.320-2.1.332 are unmeasured. `crucible doctor` now warns below 2.1.333.) Opus, Sonnet and Haiku are priced at list
 on both versions. (Haiku's 1M-token cell crosses its 100k-prompt tier, so it isn't read here.)
 **Re-pricing the stored runs (`eval/replays/list_price.py`, output `list_price.out`):** per PR, the per-model tokens of `tokens_review` +
 `tokens_verify` are priced at 2.1.319's OAuth table (which must give back the logged `cost_usd`: the CHECK column) and at list.

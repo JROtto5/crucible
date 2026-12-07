@@ -10470,13 +10470,28 @@ class TestDoctor(unittest.TestCase):
                                                      env=env or {}, home=tempfile.mkdtemp())}
 
     GOOD = {"git --version": (0, "git version 2.56.0"), "git config user.name": (0, "A\n"),
-            "git config user.email": (0, "a@b.c\n"), "claude --version": (0, "2.1.325 (Claude Code)\n"),
+            "git config user.email": (0, "a@b.c\n"), "claude --version": (0, "2.1.337 (Claude Code)\n"),
             "claude auth status": (0, '{"loggedIn": true, "authMethod": "claude.ai"}'), "gh auth status": (0, "")}
 
     def test_everything_present(self):
         rows = self._rows(dict(self.GOOD, **{"claude --help": (0, self.HELP)}))
         self.assertEqual({w for w, (s, _) in rows.items() if s != "ok"}, set(), rows)
-        self.assertIn("2.1.325", rows["Claude Code CLI"][1])
+        self.assertIn("2.1.337", rows["Claude Code CLI"][1])
+
+    def test_cli_that_misprices_fable_is_a_warning(self):
+        """2.1.319 runs Fable at a quarter to half of its list price (eval/NOTES 2026-12-06), so reported cost and
+        --budget run low; 2.1.333 is the oldest CLI measured at list. Either side of both floors."""
+        for ver, state, says in (("2.1.289", "warn", "move to Opus"), ("2.1.290", "warn", "--budget"),
+                                 ("2.1.319", "warn", "--budget"), ("2.1.332", "warn", "--budget"),
+                                 ("2.1.333", "ok", None), ("2.2.0", "ok", None)):
+            with self.subTest(ver=ver):
+                rows = self._rows(dict(self.GOOD, **{"claude --help": (0, self.HELP),
+                                                     "claude --version": (0, f"{ver} (Claude Code)")}))
+                self.assertEqual(rows["Claude Code CLI"][0], state, rows["Claude Code CLI"])
+                if says:
+                    self.assertIn(says, rows["Claude Code CLI"][1])
+                else:
+                    self.assertNotIn("Fable", rows["Claude Code CLI"][1])
 
     def test_fresh_container(self):
         """What the clean python:3.12-slim + pipx install looked like: no claude, no gh, no git identity."""
