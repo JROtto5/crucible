@@ -4733,4 +4733,6 @@ PASS and **C 1.64 PASS**, yet cp-s1 is $4.29 at list and would fail. That is why
 script's C is CLI dollars. `arm_reach.py cp-op-s1` stops with FileNotFoundError (no run dir), so a missing run can't read as a pass.
 Also new today (same commit): `list_price.py` reads a built-in run's `tokens` block (`cr_to_findings.py` since 12-06), so a run on `crfbu`
 (cr-fable2) gets priced, where before it printed as missing. That figure holds only at CHECK 0 off, because the adapter keeps no cache-write TTL and
-the 1-hour rate is assumed. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
+the 1-hour rate is assumed.
+Self-review of 521fcd8: round 1 (3 low: `--swap` not in the docstring; "prices exactly" though no write TTL is kept; no record here) →
+fixed in 723282d → round 2 GREEN; suite 780 OK. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
