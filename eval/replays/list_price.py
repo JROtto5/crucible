@@ -11,7 +11,10 @@ and prices them twice. First at what 2.1.319 under OAuth charges (CLI table), wh
 priced at the 1-hour TTL (2x input), which the stored figures match. A PR with an unmetered or cached call, or a model
 outside the tables, is listed as missing, never 0. A sealed key (corpus/heldout50 or final84 SEAL.json) is priced into
 the run's totals only: its name is never printed, a missing one is counted as "sealed". Runs converted by
-cr_to_findings.py (the built-in) carry no per-model tokens before 12-06, so they print as missing here."""
+cr_to_findings.py (the built-in) carry no per-model tokens before 12-06, so they print as missing here. From 12-06 the
+adapter writes a `tokens` block (the CLI's modelUsage per model), read here in place of the two crucible blocks. Its cache
+writes carry no TTL, so the CHECK column is what says whether the 1-hour rate fits them: a run off by more than $0.02 is
+counted, not re-priced another way."""
 import argparse
 import glob
 import json
@@ -38,8 +41,11 @@ def price(by_model, table):
 
 
 def merged(d):
-    """Per-model token sums over the review and verify blocks, or None when a call went unmetered or came from cache."""
+    """Per-model token sums over the review and verify blocks (or a built-in run's `tokens` block), or None when a call
+    went unmetered or came from cache."""
     out = {}
+    if not (d.get("tokens_review") or d.get("tokens_verify")) and (d.get("tokens") or {}).get("by_model"):
+        d = {"tokens_review": d["tokens"]}   # a built-in run (cr_to_findings.py since 12-06): one block, subagent included
     for key in ("tokens_review", "tokens_verify"):
         block = d.get(key) or {}
         if block.get("unmetered_calls") or block.get("cached_calls"):
@@ -60,9 +66,20 @@ def sealed_keys(root):
     return keys
 
 
-def read_run(root, run, sealed=frozenset()):
+def swapped(tok, swap):
+    """The token map with model FROM's tokens booked under TO (swap = (FROM, TO)), summed into TO's own if it has any."""
+    out = {}
+    for model, t in tok.items():
+        acc = out.setdefault(swap[1] if model == swap[0] else model, dict.fromkeys(FIELDS, 0))
+        for f in FIELDS:
+            acc[f] += t.get(f, 0)
+    return out
+
+
+def read_run(root, run, sealed=frozenset(), swap=None):
     """Rows (pr, logged, at CLI rates, at list, fable share at list) and the PRs that can't be priced (a sealed one
-    as the word "sealed", never its key)."""
+    as the word "sealed", never its key). With swap = (FROM, TO) each row gets a sixth field: the list $ had FROM's
+    tokens been TO's (a paper forecast: another model spends other tokens on the same PR)."""
     rows, missing = [], []
     for f in sorted(glob.glob(os.path.join(root, f".try-agent-{run}", "out", "*", "review.json"))):
         pr = os.path.basename(os.path.dirname(f))
@@ -74,7 +91,14 @@ def read_run(root, run, sealed=frozenset()):
             missing.append("sealed" if pr in sealed else pr)
             continue
         fable = price({m: t for m, t in tok.items() if m == "claude-fable-5-2"}, LIST)
-        rows.append((pr, logged, cli, lst, fable))
+        row = (pr, logged, cli, lst, fable)
+        if swap:
+            sw = price(swapped(tok, swap), LIST)
+            if sw is None:
+                missing.append("sealed" if pr in sealed else pr)
+                continue
+            row += (sw,)
+        rows.append(row)
     return rows, missing
 
 
@@ -82,21 +106,27 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--root", default=os.path.expanduser("~/rb-work/ReviewBench"))
+    ap.add_argument("--swap", metavar="FROM=TO", help="also print list $/PR with FROM's tokens priced as TO's "
+                    "(a paper forecast, not a measurement)")
     a = ap.parse_args(argv)
+    swap = tuple(a.swap.split("=", 1)) if a.swap else None
+    if swap and (len(swap) != 2 or swap[0] not in LIST or swap[1] not in LIST):
+        ap.error(f"--swap needs FROM=TO, both in {sorted(LIST)}")
     print("args: " + " ".join(argv if argv is not None else sys.argv[1:]))
     print(f"{'run':16s} {'n':>3s} {'logged $/PR':>11s} {'at CLI $/PR':>11s} {'CHECK off':>9s} {'list $/PR':>9s} "
-          f"{'x logged':>8s} {'Fable at list':>13s} missing")
+          f"{'x logged':>8s} {'Fable at list':>13s}" + (f" {'swap list $/PR':>14s}" if swap else "") + " missing")
     sealed = sealed_keys(a.root)
     for run in a.runs:
-        rows, missing = read_run(a.root, run, sealed)
+        rows, missing = read_run(a.root, run, sealed, swap)
         if not rows:
             print(f"{run:16s}   0 (nothing priceable) missing {len(missing)}")
             continue
         n = len(rows)
         logged, cli, lst, fab = (sum(r[i] for r in rows) / n for i in (1, 2, 3, 4))
         off = sum(1 for r in rows if abs(r[1] - r[2]) > TOL)
+        sw = f" {sum(r[5] for r in rows) / n:14.2f}" if swap else ""
         print(f"{run:16s} {n:3d} {logged:11.2f} {cli:11.2f} {off:5d}/{n:<3d} {lst:9.2f} {lst / logged:8.2f} "
-              f"{fab:13.2f} {len(missing)}{' ' + ','.join(missing) if missing else ''}")
+              f"{fab:13.2f}{sw} {len(missing)}{' ' + ','.join(missing) if missing else ''}")
 
 
 if __name__ == "__main__":

@@ -4108,7 +4108,10 @@ C ≤ $2.71, R ≥ 21/30 TRAIN-60 with cr-fable on the 13). Also printed, with n
 ### 2026-12-04 · cr-fable2 (a second `/code-review high` Fable round on the 13): pass rule pre-registered (before the run)
 **Why.** The Fable tie above (fb-s1 10 vs cr-fable 9 of 15) is one round of each. A second built-in round on the same 13 shows
 whether the 9 is the built-in's level or a lucky draw. Same image (`crucible-rb:crfb`), harness and PRS as cr-fable, run `cr-fable2`, about $7.40
-plus the judge. The main session launches it (lanes don't run ReviewBench).
+plus the judge. (**At list, 12-06:** $7.40 is CLI dollars, since 2.1.319 under OAuth prices Fable at Sonnet's rates. Sonnet→Fable is 4× on input,
+output and writes and 2× on cache reads, so it's **$14.80-29.60, ≈ $26.90 at cp-s1's 3.64× mix**, which is 13 × cr-fable's $1.15-2.29 ≈ $2.07/PR in
+`list_price.py`'s note. On `crfbu` the run keeps tokens, so `list_price.py cr-fable2` can price it exactly afterwards. Per the rule below, the
+bar is not changed.) The main session launches it (lanes don't run ReviewBench).
 **Rule: vs_reach's printed VERDICT decides (`eval/replays/vs_reach.py fb-s1 cr-fable2`, margin 2 flaws, P within 10 points).**
 With fb-s1 at 10 of 15: cr-fable2 at 9-11 → **tie holds**; ≤ 8 (and fb-s1's high-view P no more than 10 points under) → fb-s1 beats that
 round, so the first tie was a lucky draw; ≥ 12 (with P likewise) → the built-in beats crucible-Fable. (Amended before the run, self-review
@@ -4686,3 +4689,46 @@ sh IMAGE /p/probe.sh` (~1 min per model, $0).
 Self-review review227 (1 critical, refuted: the probe's dummy OAuth token, offline against the stub; 3 low: no test for the stub, "0 of
 256" for 232 priced PRs, no record here) → fixed in d76353e → review228 GREEN; suite 778 OK. Found while writing this: fb-s1's
 "no run hit the cap" was wrong (3 of 13 did), corrected in 6e2fadf before the review.
+
+### 2026-12-06 · cp-op-s1 (crucible's single pass with **Opus 5.5** as the reviewer): bars pre-registered (before any run)
+**Why.** The weekend goal is a cheap crucible, and johnr's cost bar is "≤ $3/PR" in list dollars (the entry above). At list, every crucible
+setting that reached fb-s1's level on the 13 costs more than that: fb-s1 $10.90, cp-s1 $4.29, cp-hk-s1 $4.38 (10 of 13). The Opus runs that
+fit (r8base $3.07, r8train $3.61 on these 13) reach none of the 8 T flaws, by how T is defined. Fable's list price is 2× Opus's on input,
+output and writes (cache reads are equal). So the one-knob question is whether the single pass's reach comes from **Fable** or from **the
+pass's shape**. cp-s1 changed both at once against r8 (Fable had already moved in fb-s1, and fb-s1 itself changed only the model).
+**$0 forecast, not a bar** (`eval/replays/list_price.py --swap claude-fable-5-2=claude-opus-5-5`, new today: it prices one model's stored
+tokens at another's list rates; blaze-3, all 13 priced, CHECK 0/13 off): **cp-s1 → $2.65/PR**, cp-hk-s1 → $2.46 (10 of 13), fb-s1 → $6.38.
+This assumes Opus spends cp-s1's tokens on the same PRs, which is unmeasured. The pass is 36k output and 1.8M cache-read tokens a PR, so
+for C to fail, Opus's pass has to spend about 1.2× Fable's tokens (at Opus rates cp-s1's pass is ≈ $2.00 of the $2.65, so
+C fails above a $2.35 pass, which is 1.18×).
+**One knob against cp-s1:** the first pass's model. `CRUCIBLE_REVIEW_MODEL=claude-opus-5-5`. The verifier stays Sonnet with the Haiku cheap
+tier, the nit verifier stays Sonnet (its default doesn't follow the reviewer), the single pass, effort high, the $5 budget and the harness are all
+unchanged. Parent is cp-s1 and not cp-hk-s1, because cp-hk-s1 is unread (10/13). Image **`crucible-rb:cpop`** (`~/rb-work/img15cpop`,
+blaze-3) = `FROM crucible-rb:cp` + that one ENV line. Smoke-checked: env `CRUCIBLE_FIRST_PASS=single`, reviewer Opus, verifier Sonnet;
+`pick_models({opus})` = (Opus, Sonnet), so the reviewer is Opus even on an Opus-written PR, as the thin bench checkout already made it in r8;
+Claude Code 2.1.319. `cost_probe` on the image under OAuth: Opus 4 / 20 / 5 / 0.20 and Sonnet 2 / 10 / 2.5 / 0.10 $/Mtok, list, so this arm's
+**logged $ is list $** and needs no re-pricing. (Haiku is priced at list on 2.1.319 too, per the probe entry above.)
+Run `cp-op-s1`, the same 13 TRAIN PRs (7 8 13 25 29 86 90 92 151 192 2 5 19). The main session runs it, ≈ 13 × $2.65 ≈ $35 + the judge, on an
+account under its cap: `SET=train60 IMG=cpop TOK=tok<NN> PRS="7 8 13 25 29 86 90 92 151 192 2 5 19" ~/rb-work/rb-run-set.sh cp-op-s1`. It
+depends on no other open arm's result (cp-hk-s1's resume, cp-med-s1, cr-fable2), so it can run in any order, and it is never stacked with them.
+**Bars, by `arm_reach.py cp-op-s1 --cost 3.00`** (the same script and reading as cp-s1): G ≥ 3 of the 8 T flaws, L ≤ 2 of r8train's 6 lost,
+high-view P ≥ 90%, **C ≤ $3.00/PR**. C is in list dollars because the logged $ is. It is checked by `list_price.py cp-op-s1`, which must print
+CHECK 0 off and × logged 1.00. Any other figure means a call went to a model that CLI misprices, and C is then read from its list column.
+Printed, no bar: `vs_reach.py cp-s1 cp-op-s1` (Fable vs Opus, same pass, flaws /15), `vs_reach.py cp-op-s1 cr-opus` (against the built-in on
+Opus, $0.69/PR), the pass's mean $ and its output / write / read split against cp-s1's (`pass_reads.py`), median tool calls per pass, and
+all-severity P.
+**What each outcome leads to.**
+- **All four pass:** this is the first crucible setting with fb-s1-level reach inside johnr's cost bar. Register it on the 47 (`cp-op-w47`, bars as
+  fb-w47's) before any default change, then the pass's effort as a further cut on Opus (cp-med's knob, one at a time).
+- **C passes, G fails:** the T reach came with Fable, not the pass shape. Name the T flaws Opus lost. Fable's price buys the reach, so the
+  cost has to come out of the Fable pass's loop (cp-med-s1's question).
+- **C fails:** Opus spends more tokens than Fable on the same pass. Read the split. If output is the excess, effort medium on Opus is next.
+  If reads or tool calls are, a loop cap is next.
+- **L fails alone:** name the r8train flaw lost and its stage in r8train. The single pass can't hold it on Opus.
+- **P fails:** read the false positives by hand.
+Note: a G or L change of 1 is within one round's swing on the 13 (fb-s1 10, cr-fable 9, cp-s1 9 of 15), so read it next to `vs_reach`.
+**Placebo (stored cp-s1, `git archive HEAD` on blaze-3, $0):** `arm_reach.py cp-s1 --cost 3.00` prints G 4 PASS, L 1 PASS, P 100.0 (15/15)
+PASS and **C 1.64 PASS**, yet cp-s1 is $4.29 at list and would fail. That is why C's read has the `list_price.py` check: on a Fable arm the
+script's C is CLI dollars. `arm_reach.py cp-op-s1` stops with FileNotFoundError (no run dir), so a missing run can't read as a pass.
+Also new today (same commit): `list_price.py` reads a built-in run's `tokens` block (`cr_to_findings.py` since 12-06), so a run on `crfbu`
+(cr-fable2) prices exactly, where before it printed as missing. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
