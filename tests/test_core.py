@@ -12110,6 +12110,48 @@ class TestListPrice(unittest.TestCase):
         self.assertIn("0/1", s); self.assertIn("missing", s); self.assertIn("none ", s)
         self.assertNotIn("sealed_1", s); self.assertIn("o_r_3-c,sealed", s)
 
+    def test_prices_a_builtin_runs_tokens_block_from_the_adapter(self):
+        import importlib.util
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        spec = importlib.util.spec_from_file_location(
+            "cr_to_findings_lp", os.path.join(root, "bench", "reviewbench", "coderev", "cr_to_findings.py"))
+        a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
+        use = {"inputTokens": 10, "outputTokens": 20000, "cacheReadInputTokens": 900000, "cacheCreationInputTokens": 60000}
+        tok = a.tokens_of({"modelUsage": {"claude-fable-5-2": use}, "num_turns": 9}, [])
+        cli = (10 * 2 + 20000 * 10 + 60000 * 4 + 900000 * 0.1) / 1e6                # Sonnet's rates, as 2.1.319 logs it
+        self.put("b", "o_r_1-a", {"cost_usd": round(cli, 4), "tokens": tok, "findings": []})
+        self.put("b", "o_r_2-b", {"cost_usd": 0.5, "findings": []})                  # converted before 12-06: no tokens
+        rows, missing = self.m.read_run(self.t, "b")
+        self.assertEqual(missing, ["o_r_2-b"])                                         # missing, never 0
+        (_, logged, c, lst, fable), = rows
+        self.assertAlmostEqual(c, logged, places=3)
+        self.assertAlmostEqual(lst, (10 * 8 + 20000 * 40 + 60000 * 16 + 900000 * 0.2) / 1e6, places=6)
+        self.assertAlmostEqual(fable, lst)
+        # a crucible run's own blocks win over a stray `tokens` block, so nothing is counted twice
+        self.put("c", "o_r_1-a", {"cost_usd": 1.0, "tokens": tok,
+                                  "tokens_review": {"by_model": {"claude-opus-5-5": {"output": 50000}}}})
+        (_, _, c2, _, _), = self.m.read_run(self.t, "c")[0]
+        self.assertAlmostEqual(c2, 1.0)
+
+    def test_swap_prices_one_models_tokens_as_anothers(self):
+        import contextlib, io
+        fab = {"input": 100, "output": 30000, "cache_read": 1000000, "cache_creation": 100000}
+        son = {"output": 1000}
+        self.put("s", "o_r_1-a", {"cost_usd": 1.0, "tokens_review": {"by_model": {"claude-fable-5-2": fab}},
+                                  "tokens_verify": {"by_model": {"claude-sonnet-5-5": son}}})
+        (_, _, _, lst, fable, sw), = self.m.read_run(self.t, "s", swap=("claude-fable-5-2", "claude-opus-5-5"))[0]
+        opus = (100 * 4 + 30000 * 20 + 100000 * 8 + 1000000 * 0.2) / 1e6
+        self.assertAlmostEqual(sw, lst - fable + opus, places=6)                     # Sonnet's share is untouched
+        (_, _, _, _, _, same), = self.m.read_run(self.t, "s", swap=("claude-sonnet-5-5", "claude-fable-5-2"))[0]
+        self.assertAlmostEqual(same, lst + 1000 * 30 / 1e6, places=6)                # merged into Fable's own tokens
+        self.assertEqual(len(self.m.read_run(self.t, "s")[0][0]), 5)                 # no swap: the row shape is unchanged
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.m.main(["s", "--root", self.t, "--swap", "claude-fable-5-2=claude-opus-5-5"])
+        self.assertIn("swap list $/PR", buf.getvalue()); self.assertIn(f"{lst - fable + opus:.2f}", buf.getvalue())
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            self.m.main(["s", "--root", self.t, "--swap", "claude-fable-5-2=gpt-x"])
+
 
 class TestCreditSourceTag(unittest.TestCase):
     """eval/replays/credit_source.py tag(): the review.json `stage` field first, the old flags for stored runs."""
