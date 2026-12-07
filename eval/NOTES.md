@@ -4125,6 +4125,14 @@ under the 85% borrowed cap). The main session launches it, after cp-hk-s1's resu
 every weekend arm (cp-hk-s1, cp-med-s1) is read against a 2-flaw margin. `vs_reach.py cr-fable cr-fable2` is the only stored-or-cheap measure of
 one arm's round-to-round swing, and if the built-in reaches ≥ 12 the cheap-crucible question changes. If blaze-3 or #29 is unavailable on 12-06, the line
 here says so with the stop reason; a second re-date retires it.
+**Retired: second re-date (2026-12-07 ~02:3x ET, COMMITMENTS:825).** Not run on 12-06. Stop reason: never launched. At 07:30Z 12-07, blaze-3 has
+no `runs/cr-fable2` and no `.try-agent-cr-fable2`, and no rb-run process. The run it was to follow, cp-hk-s1's resume, also never started
+(`runs/cp-hk-s1/progress.txt` was last written 12-05 16:27Z and still ends `LIMIT at pr 192, stopping`). Under the clause above, any new date would be the
+second re-date, so the arm is retired, not re-dated. It cost $0. If it had run, it would have cost $7.40 CLI, which is **$14.80-29.60 at list, ≈ $26.90** (the 12-06 list-price entry).
+**What stays open:** one arm's round-to-round swing on the 13 is still unmeasured. So the note "a G or L change of 1 is within one round's swing"
+(cp-op-s1, cp-hk-s1, cp-med-s1) rests on three different arms' single rounds (fb-s1 10, cr-fable 9, cp-s1 9 of 15), not on a repeat of one arm.
+A re-run needs a fresh registration, and a different arm may serve better: a repeat of the arm a weekend decision actually hinges on (e.g. cp-op-s1 if
+it passes) measures that arm's swing directly, where cr-fable2 measured it only for the built-in.
 
 ### 2026-12-04 · where fb-s1's $3.78/PR goes (per-stage cost, $0, stored review.json)
 Read from `.try-agent-fb-s1/out/*/review.json` (13/13), `tokens_by_kind` and the sweeps' own `cost_usd`. The review-pass cost has the
