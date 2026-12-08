@@ -14,6 +14,7 @@ CLI_FLAGS = ("--json-schema", "--setting-sources", "--strict-mcp-config", "--no-
 FABLE_MIN = (2, 1, 290)              # util.py's fallback note: Fable needs this CLI or newer
 # 2.1.290, .305 and .319 run Fable at Sonnet's (OAuth) or Opus's (API key) prices; 2.1.321 is the first at list (no 2.1.320 was
 # published). crucible's cost and --budget come from the CLI (cost_probe/versions.out; the rest of 290-319 assumed).
+# Below FABLE_MIN the API refuses Fable and its calls move to Opus, which 2.1.286 prices at list (same file).
 FABLE_PRICED_MIN = (2, 1, 321)
 GIT_MIN = (2, 28)                    # `crucible demo` (init -b, --object-format)
 INSTALL = "https://docs.claude.com/en/docs/claude-code/setup"
