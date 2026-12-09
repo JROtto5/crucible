@@ -4763,8 +4763,9 @@ Printed, no bar:
   Opus pass $1.88. Each side reaches flaws the other doesn't (cp-op-s1: Maui #3 and #22, mississippi #16/19; cr-opus: agent-orchestrator
   #4/17, nestjs #0, android #2, katana). On these 13 crucible on Opus buys nothing over the built-in for 2.7× its price.
 - Where the money goes (`tokens_by_kind`, mean $/PR): pass 1.37, verify 0.29, nit verify 0.15, cheap tier 0.07. The pass is 73%.
-- `pass_reads.py` (PYTHONPATH = the archive; it imports `crucible.diff`): Opus's pass writes **20.0k output tokens a PR against Fable's 35.6k**,
-  reads 11.1k of changed files against 16.7k, 5.6 vs 8.8 searches, cache_creation 74k vs 115k. Tool calls: similar (median 26 vs 35).
+- `pass_reads.py` (PYTHONPATH = the archive; it imports `crucible.diff`; k tokens of cache_creation, mean a PR): Opus's pass writes
+  **20.0k of its own output against Fable's 35.6k**, 11.1k of changed-file reads against 16.7k, 77k in total against 116k (mean of the 13
+  rows). Tool calls are close (median 26 vs 28).
   So the forecast's premise (same tokens) was wrong in Opus's favour on cost, and the shorter pass is where the reach went.
 - The two T flaws cp-s1 reached and Opus lost (nestjs #0 guid primary key, entebus #32 raw apiId vs COMP-### ids) were **never raised**,
   not dropped: `findings`/`dropped`/`nits` hold no claim about either. Opus read the same files (nestjs: `near` at
