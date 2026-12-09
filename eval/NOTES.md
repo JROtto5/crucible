@@ -4747,3 +4747,34 @@ Also new today (same commit): `list_price.py` reads a built-in run's `tokens` bl
 the 1-hour rate is assumed.
 Self-review of 521fcd8: round 1 (3 low: `--swap` not in the docstring; "prices exactly" though no write TTL is kept; no record here) →
 fixed in 723282d → round 2 GREEN; suite 780 OK. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
+
+### 2026-12-09 · cp-op-s1 read (crucible's single pass, **Opus 5.5** reviewer): **G FAILS (2 < 3); L, P, C pass; C $1.88/PR at list**
+Ran 12-07 on blaze-3 (13/13 rc 0, judged rc 0) and was left unread until this shift. Read with the registered scripts from `git archive HEAD`, $0.
+| bar | result |
+|---|---|
+| G ≥ 3 of 8 T flaws | **FAIL, 2** (Maui #3, ia-dev-environment #28) |
+| L ≤ 2 of r8train's 6 lost | PASS, 2 lost (katana #21/22/26/31, swarmbase #43) |
+| high-view P ≥ 90% | PASS, 100.0 (9/9) |
+| C ≤ $3.00/PR | PASS, **$1.88**; `list_price.py cp-op-s1`: CHECK 0/13 off, × logged 1.00, Fable at list 0.00, so this is list $ |
+Printed, no bar:
+- `vs_reach.py cp-s1 cp-op-s1`: flaws 9 vs **6** of 15 (T 4 vs 2), high micro R 16 vs 10 of 23, all-severity P 89.9 vs 90.8. Verdict: cp-s1 beats
+  cp-op-s1. cp-s1 is $4.29 at list, so Fable bought 3 flaws for $2.41/PR more.
+- `vs_reach.py cp-op-s1 cr-opus`: **6 vs 7 flaws, a tie** by the script's margin; the built-in `/code-review` on Opus costs $0.69/PR, crucible's
+  Opus pass $1.88. Each side reaches flaws the other doesn't (cp-op-s1: Maui #3 and #22, mississippi #16/19; cr-opus: agent-orchestrator
+  #4/17, nestjs #0, android #2, katana). On these 13 crucible on Opus buys nothing over the built-in for 2.7× its price.
+- Where the money goes (`tokens_by_kind`, mean $/PR): pass 1.37, verify 0.29, nit verify 0.15, cheap tier 0.07. The pass is 73%.
+- `pass_reads.py` (PYTHONPATH = the archive; it imports `crucible.diff`): Opus's pass writes **20.0k output tokens a PR against Fable's 35.6k**,
+  reads 11.1k of changed files against 16.7k, 5.6 vs 8.8 searches, cache_creation 74k vs 115k. Tool calls: similar (median 26 vs 35).
+  So the forecast's premise (same tokens) was wrong in Opus's favour on cost, and the shorter pass is where the reach went.
+- The two T flaws cp-s1 reached and Opus lost (nestjs #0 guid primary key, entebus #32 raw apiId vs COMP-### ids) were **never raised**,
+  not dropped: `findings`/`dropped`/`nits` hold no claim about either. Opus read the same files (nestjs: `near` at
+  omni-external-ref.service.ts:63-64, two nits; entebus: a disputed nit at company/+page.svelte:252 says the COMP-n id is client-side only)
+  and wrote other claims there: the "attention" shape of the 12-03 note again.
+**Reading, per the registered branch "C passes, G fails":** the single pass's T reach came with Fable, not with the pass shape. G missed by
+one flaw, which is inside one round's swing on the 13 (9 to 10 of 15), so this is weak evidence, but every other read points the same way
+(T 2 vs 4, high R 10 vs 16). By the branch, the cost has to come out of the Fable pass's loop: cp-med-s1 (Fable pass at effort medium, image
+`crucible-rb:cpmed`, registered 12-05, bars in CLI $ and read with `list_price.py`) is the next arm, and it is not run yet. Not registered
+here and not run: an Opus pass at a higher effort (it would change the arm's model too, against cp-s1).
+**What johnr's question gets from this:** a crucible that fits ≤ $3/PR at list exists (cp-op-s1, $1.88) but reaches no more than the
+$0.69 built-in on the same model; the one that reaches more (cp-s1/fb-s1 on Fable) costs $4.29-10.90. No setting yet beats the built-in
+on both reach and cost.
