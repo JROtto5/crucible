@@ -4774,8 +4774,8 @@ Printed, no bar:
 **Reading, per the registered branch "C passes, G fails":** the single pass's T reach came with Fable, not with the pass shape. G missed by
 one flaw, which is inside one round's swing on the 13 (9 to 10 of 15), so this is weak evidence, but every other read points the same way
 (T 2 vs 4, high R 10 vs 16). By the branch, the cost has to come out of the Fable pass's loop: cp-med-s1 (Fable pass at effort medium, image
-`crucible-rb:cpmed`, registered 12-05, bars in CLI $ and read with `list_price.py`) is the next arm, and it is not run yet. Not registered
-here and not run: an Opus pass at a higher effort (it would change the arm's model too, against cp-s1).
+`crucible-rb:cpmed`, registered 12-05, bars in CLI $ and read with `list_price.py`) is the next arm, and it is not run yet.
 **What johnr's question gets from this:** a crucible that fits ≤ $3/PR at list exists (cp-op-s1, $1.88) but reaches no more than the
-$0.69 built-in on the same model; the one that reaches more (cp-s1/fb-s1 on Fable) costs $4.29-10.90. No setting yet beats the built-in
-on both reach and cost.
+$0.69 built-in on the same model; the one that reaches more (cp-s1/fb-s1 on Fable) costs $4.29-10.90. No crucible setting yet beats the
+built-in on both reach and cost. The built-in on Fable (cr-fable) reaches more than cp-op-s1 and as much as cp-s1 on these 13: 9 of 15 flaws, at ≈ $2.07/PR list (an estimate from cp-s1's pass mix, $1.15-2.29, 12-06 entry), inside the $3 bar. So the cost bar a
+crucible arm has to beat is cr-fable's (9 flaws, ≈ $2.07), not only cr-opus's (7, $0.69).
