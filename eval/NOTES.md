@@ -4782,3 +4782,4 @@ flaws) at $1.15-2.29/PR list, **unmeasured** (≈ $2.07 at cp-s1's pass mix, 12-
 unrun). cp-op-s1's $1.88 is inside that range, so which of the two costs less is open; on reach the built-in on Fable is the bar a cheap
 crucible arm has to beat (9 flaws), not only cr-opus (7).
 Not an option for the next arm: an Opus pass at a higher effort. The pass already runs at high, the top value `CRUCIBLE_REVIEW_EFFORT` accepts.
+Self-review: review236 (1 low) → review237 (2 low) → review238 GREEN, all on this entry's wording.
