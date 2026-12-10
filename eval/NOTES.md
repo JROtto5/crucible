@@ -4783,3 +4783,21 @@ unrun). cp-op-s1's $1.88 is inside that range, so which of the two costs less is
 crucible arm has to beat (9 flaws), not only cr-opus (7).
 Not an option for the next arm: an Opus pass at a higher effort. The pass already runs at high, the top value `CRUCIBLE_REVIEW_EFFORT` accepts.
 Self-review: review236 (1 low) → review237 (2 low) → review238 GREEN, all on this entry's wording.
+
+### 2026-12-10 · two cheap Opus reviewers, unioned: can they beat the built-in on Fable? Rule fixed before the count ($0, stored runs)
+**Why.** The weekend question is cost. cp-op-s1 (crucible's single pass on Opus, $1.88/PR list) and cr-opus (the built-in `/code-review`
+on Opus, $0.69) each reach 6 and 7 of the 15 flaws on the 13 stage-1 TRAIN PRs. The 12-09 read lists flaws only one of them reaches, on both
+sides. The bar a cheap crucible arm has to beat is the built-in on Fable (cr-fable, 9 of 15, ≈ $2.07 list, unmeasured range $1.15-2.29).
+The FOCUS list names "k independent first passes with different instructions, union verified". The two stored Opus runs are two first passes
+with different instructions on the same model, so their union is a $0 upper bound on that lever with k = 2.
+**Not blind:** the 12-09 `vs_reach.py cp-op-s1 cr-opus` print already showed the one-sided flaws. This rule is fixed before the exact union
+count is computed, not before anything about it was seen, and the pair was chosen because it is the cheap Opus pair, not from that print.
+**Rule (`eval/replays/union_reach.py cp-op-s1 cr-opus`, the 13 PRs, the 15 flaws of flaws_train.tsv, vs_reach's usable-row rule):**
+- A flaw is credited by the union when any usable candidate of either run covers one of its golden indices (scorer's rule, as vs_reach).
+- High-view P is pooled over both runs' candidates matched to a high golden item (each run's candidates as the judge labelled them).
+- Cost is the sum of the two runs' mean `cost_usd` per PR. Both are Opus, so list (cp-op-s1 CHECK 0/13; cr-opus has no Fable). It leaves out
+  crucible verifying the built-in's claims, so a real arm costs more. It also counts the built-in's own verifier, which a real arm might drop.
+**Gate (all three, or no arm is registered):** U ≥ 11 of 15 flaws (cr-fable's 9 + vs_reach's margin of 2); high-view P ≥ 90%; C ≤ $3.00/PR.
+**Outcomes, fixed now:** all three pass → register an arm (both passes on Opus, union verified by crucible's verifier) on the 13 with
+fb-s1's bars plus C ≤ $3.00 list; the judged union is an upper bound (crucible's verifier has never seen the built-in's claims), so that arm
+is the test. U = 9 or 10 → a tie with the built-in on Fable at about its cost: a NOTES line, no arm. U ≤ 8 → the k = 2 Opus union is dead.
