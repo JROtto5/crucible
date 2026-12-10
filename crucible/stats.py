@@ -302,13 +302,14 @@ def no_work_line(w):
 
 def partial_line(w):
     """Reviews that ran without part of their input (BLAZE 12-10: count every skip in the output). Their findings
-    stay in the held figure; this line says how many there were."""
-    part, n = w.get("partial") or [], w["in_window"]
+    stay in the held figure; this line says how many there were. Reviews with no model work have their own line and
+    are left out of both counts here."""
+    part, worked = w.get("partial") or [], w["in_window"] - len(w.get("no_work") or [])
     if not part:
-        return f"Partial input: 0 of {n} reviews (each one read every changed file it was given)."
+        return f"Partial input: 0 of {worked} reviews with model work (each one read every changed file it was given)."
     files = sum(len(p) for p in part)
-    return (f"Partial input: {len(part)} of {n} reviews (coverage incomplete; {files} changed file"
-            f"{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure; reviews with no model work are not counted here.")
+    return (f"Partial input: {len(part)} of {worked} reviews with model work (coverage incomplete; {files} changed "
+            f"file{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure.")
 
 
 def builds_line(w):
