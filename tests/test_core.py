@@ -6739,12 +6739,12 @@ class TestTokenMetering(unittest.TestCase):
             s = ST.collect(root)
             self.assertEqual(sorted(s["window"]["partial"]), [[], ["b.py", "c.py"]])
             self.assertEqual(s["window"]["no_work"], ["limit"])    # counted on its own line, not as partial
-            self.assertIn("Partial input: 2 of 5 reviews (coverage incomplete; 2 changed files never reviewed). Their "
-                          "findings stay in the held figure; reviews with no model work are not counted here.",
-                          ST.report(s))
+            self.assertIn("Partial input: 2 of 4 reviews with model work (coverage incomplete; 2 changed files never "
+                          "reviewed). Their findings stay in the held figure.", ST.report(s))
             self.assertEqual(json.loads(ST.to_json(s))["window"]["partial"], s["window"]["partial"])
-            self.assertEqual(ST.partial_line({"partial": [], "in_window": 3}),
-                             "Partial input: 0 of 3 reviews (each one read every changed file it was given).")
+            self.assertEqual(ST.partial_line({"partial": [], "no_work": ["limit"], "in_window": 3}),  # 1 no-work review
+                             "Partial input: 0 of 2 reviews with model work (each one read every changed file it was "
+                             "given).")
 
     def test_run_review_stores_tokens(self):
         with tempfile.TemporaryDirectory() as d:
