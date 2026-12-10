@@ -4822,3 +4822,12 @@ is the test. U = 9 or 10 → a tie with the built-in on Fable at about its cost:
 - **What it says about cost:** the cheapest pair that ties Fable's reach is two Opus passes at ≈ $2.6/PR list, within johnr's $3 but not
   cheaper than the built-in on Fable alone. The cost lever left on the table is still cp-med-s1 (Fable pass at medium effort), registered,
   not run.
+
+### 2026-12-10 · the union falsifier, tested on what is stored ($0, from the committed `eval/replays/data/flaws_reach.out`)
+UNION-FALSIFIER: NONE as a clean test. The only stored real k = 2 arm on the 13 TRAIN PRs is **seat-s1**: two first passes in one review,
+sharing crucible's verifier (seat 1 Opus with r8train's brief and the bug sweep off; seat 2 Sonnet, reversed order). It reaches **5 of 15**
+(Maui #22, mississippi #12, entebus #0/22/27/28, ia-dev #28, swarmbase #43). Seat 2 was never run on its own, so "the stored union of its
+two parts" does not exist, and the falsifier is **untested**. The nearest proxy is r8train, which uses seat 1's setup with the sweep on and its own budget.
+It reaches 6 of 15, and r8train ∪ seat-s1 reaches 7. The real arm reaches **less** than the proxy: it loses mississippi #16/19 (dnear) and katana
+(the sweep is off), and it gains ia-dev #28 (seat 2). So nothing stored shows passes adding reach through shared verification. The shortcut stays an
+untested upper bound, and only a real k = 2 run beside both of its parts run alone would test it. No run is registered here.
