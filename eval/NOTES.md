@@ -4831,3 +4831,10 @@ two parts" does not exist, and the falsifier is **untested**. The nearest proxy 
 It reaches 6 of 15, and r8train ∪ seat-s1 reaches 7. The real arm reaches **less** than the proxy: it loses mississippi #16/19 (dnear) and katana
 (the sweep is off), and it gains ia-dev #28 (seat 2). So nothing stored shows passes adding reach through shared verification. The shortcut stays an
 untested upper bound, and only a real k = 2 run beside both of its parts run alone would test it. No run is registered here.
+
+SHARED-BUDGET: **1 of 1** stored multi-pass arms on the 13 TRAIN PRs turned off a step its single-pass part ran. The only one is **seat-s1**
+(seats 1 and 2 in one review, see UNION-FALSIFIER above). It names two steps: (1) the **bug sweep**, which is off (log: `Bug sweep skipped: off: the
+second review seat took its budget`; r8train ran it, and on katana it was the source of the credit); (2) the **budget split**, where seat 2 took a
+30% share, so seat 1 ran with less than r8train's full budget. The verifier is shared, one stage, and has no round count of its own, so it is not
+counted as switched off. rf-s1, r8base and r8train are single-pass. m = 1 is a count, not a rate. The lesson holds on all of our stored data:
+a stored union of full-budget parts overstates a real k-pass arm. Read from this file only (11-30 entries and the 12-10 seat list), $0, no new run.
