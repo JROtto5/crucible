@@ -85,6 +85,16 @@ def no_work_reason(rev):
     return "budget" if budget_cut(why) else (why or "no reason recorded")
 
 
+def partial_input(rev):
+    """None when the review read all its input; else what it missed: the `coverage.missing` files, or [] when only
+    `coverage.complete` is false (a failed or held pass, a hunk cut to fit). A record with no coverage flag is not
+    counted either way."""
+    cov = rev.get("coverage") or {}
+    if "complete" not in cov and not cov.get("missing"):
+        return None
+    return list(cov.get("missing") or []) if (cov.get("missing") or cov.get("complete") is False) else None
+
+
 def _load(root, include_self, project, since=None):
     reviews, answers, seen = [], {}, []
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
@@ -108,7 +118,8 @@ def _load(root, include_self, project, since=None):
     window = {"since": since, "project": project, "stored": len(seen), "undated": len(seen) - len(dated),
               "newest": max(dated) if dated else None, "in_window": len(reviews),
               "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
-              "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r]}
+              "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
+              "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None]}
     return reviews, answers, window
 
 
@@ -251,6 +262,7 @@ def report(s):
                 out.append(f"Cost per held-up finding: ${o['cost'] / h[0]:.2f} (${o['cost']:.2f} over {h[0]}).")
     out.append(later_touched_line(o))
     out.append(no_work_line(w))
+    out.append(partial_line(w))
     out.append(tokens_line(s))
     if w["since"]:
         out.append(f"Window: reviews finished since {w['since'].replace('T', ' ')}: {w['in_window']} of {w['stored']}.")
@@ -283,6 +295,17 @@ def no_work_line(w):
         [f"{budget} refused by the budget"] if budget else [])
     return (f"Done with no model work: {len(why)} of {n} reviews ({'; '.join(parts)}). Every review pass failed, so "
             f"their empty result is not a clean change; left out of the token figures.")
+
+
+def partial_line(w):
+    """Reviews that ran without part of their input (BLAZE 12-10: count every skip in the output). Their findings
+    stay in the held figure; this line says how many there were."""
+    part, n = w.get("partial") or [], w["in_window"]
+    if not part:
+        return f"Partial input: 0 of {n} reviews (each one read every changed file it was given)."
+    files = sum(len(p) for p in part)
+    return (f"Partial input: {len(part)} of {n} reviews (coverage incomplete; {files} changed file"
+            f"{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure.")
 
 
 def builds_line(w):

@@ -5092,7 +5092,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
-                                 "no_work": []})
+                                 "no_work": [], "partial": []})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -6717,6 +6717,30 @@ class TestTokenMetering(unittest.TestCase):
             self.assertEqual(json.loads(ST.to_json(s))["window"]["no_work"], s["window"]["no_work"])
             self.assertTrue(ST.no_work_line({"no_work": [], "in_window": 1}).startswith(
                 "Done with no model work: 0 of 1 reviews"))
+
+    def test_stats_counts_partial_input(self):
+        """BLAZE 12-10 "count every skip": reviews that ran without part of their input get their own line."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            for sha, cov in (("full", {"files": 2, "reviewed": 2, "complete": True, "missing": [], "chunks": []}),
+                             ("miss", {"files": 3, "reviewed": 1, "complete": False, "missing": ["b.py", "c.py"],
+                                       "chunks": []}),
+                             ("cut", {"files": 1, "reviewed": 1, "complete": False, "missing": [], "chunks": []}),
+                             ("old", None)):                 # a record with no coverage flag: not counted
+                TestStats._store(root, "o__p", sha)
+                p = os.path.join(root, "o__p", sha, "review.json")
+                rev = U.read_json(p)
+                rev.pop("coverage", None)
+                if cov:
+                    rev["coverage"] = cov
+                U.write_json(p, rev)
+            s = ST.collect(root)
+            self.assertEqual(sorted(s["window"]["partial"]), [[], ["b.py", "c.py"]])
+            self.assertIn("Partial input: 2 of 4 reviews (coverage incomplete; 2 changed files never reviewed).",
+                          ST.report(s))
+            self.assertEqual(json.loads(ST.to_json(s))["window"]["partial"], s["window"]["partial"])
+            self.assertEqual(ST.partial_line({"partial": [], "in_window": 3}),
+                             "Partial input: 0 of 3 reviews (each one read every changed file it was given).")
 
     def test_run_review_stores_tokens(self):
         with tempfile.TemporaryDirectory() as d:
