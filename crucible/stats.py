@@ -86,13 +86,16 @@ def no_work_reason(rev):
 
 
 def partial_input(rev):
-    """None when the review read all its input; else what it missed: the `coverage.missing` files, or [] when only
-    `coverage.complete` is false (a failed or held pass, a hunk cut to fit). A record with no coverage flag is not
-    counted either way."""
+    """The changed files a review never read (`coverage.missing`: a failed or held pass, a hunk too big to fit), or
+    None when it read them all. A done review with no review pass at all is None here: it has its own line
+    (`no_work_line`), so the two counts never overlap. `complete` false with no files listed is never written by
+    crucible (review.py sets complete = not missing); a hand-edited record like that counts, with [] files."""
     cov = rev.get("coverage") or {}
-    if "complete" not in cov and not cov.get("missing"):
+    if no_review_pass(rev):
         return None
-    return list(cov.get("missing") or []) if (cov.get("missing") or cov.get("complete") is False) else None
+    if cov.get("missing"):
+        return list(cov["missing"])
+    return [] if cov.get("complete") is False else None
 
 
 def _load(root, include_self, project, since=None):
@@ -305,7 +308,7 @@ def partial_line(w):
         return f"Partial input: 0 of {n} reviews (each one read every changed file it was given)."
     files = sum(len(p) for p in part)
     return (f"Partial input: {len(part)} of {n} reviews (coverage incomplete; {files} changed file"
-            f"{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure.")
+            f"{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure; reviews with no model work are not counted here.")
 
 
 def builds_line(w):

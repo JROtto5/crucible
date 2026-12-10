@@ -6726,6 +6726,8 @@ class TestTokenMetering(unittest.TestCase):
                              ("miss", {"files": 3, "reviewed": 1, "complete": False, "missing": ["b.py", "c.py"],
                                        "chunks": []}),
                              ("cut", {"files": 1, "reviewed": 1, "complete": False, "missing": [], "chunks": []}),
+                             ("none", {"files": 1, "reviewed": 0, "complete": False, "missing": ["d.py"],  # no work:
+                                       "chunks": [{"files": ["d.py"], "status": "failed", "reason": "limit"}]}),
                              ("old", None)):                 # a record with no coverage flag: not counted
                 TestStats._store(root, "o__p", sha)
                 p = os.path.join(root, "o__p", sha, "review.json")
@@ -6736,7 +6738,9 @@ class TestTokenMetering(unittest.TestCase):
                 U.write_json(p, rev)
             s = ST.collect(root)
             self.assertEqual(sorted(s["window"]["partial"]), [[], ["b.py", "c.py"]])
-            self.assertIn("Partial input: 2 of 4 reviews (coverage incomplete; 2 changed files never reviewed).",
+            self.assertEqual(s["window"]["no_work"], ["limit"])    # counted on its own line, not as partial
+            self.assertIn("Partial input: 2 of 5 reviews (coverage incomplete; 2 changed files never reviewed). Their "
+                          "findings stay in the held figure; reviews with no model work are not counted here.",
                           ST.report(s))
             self.assertEqual(json.loads(ST.to_json(s))["window"]["partial"], s["window"]["partial"])
             self.assertEqual(ST.partial_line({"partial": [], "in_window": 3}),
