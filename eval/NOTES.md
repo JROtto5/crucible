@@ -4801,3 +4801,24 @@ count is computed, not before anything about it was seen, and the pair was chose
 **Outcomes, fixed now:** all three pass → register an arm (both passes on Opus, union verified by crucible's verifier) on the 13 with
 fb-s1's bars plus C ≤ $3.00 list; the judged union is an upper bound (crucible's verifier has never seen the built-in's claims), so that arm
 is the test. U = 9 or 10 → a tie with the built-in on Fable at about its cost: a NOTES line, no arm. U ≤ 8 → the k = 2 Opus union is dead.
+
+### 2026-12-10 · the union read: **U 10 of 15, one short of the gate (GATE FAIL)**; P 100% (17/17), C $2.57/PR. No arm.
+`union_reach.py cp-op-s1 cr-opus` (git archive 9d44e2b+script, blaze-3, $0):
+| bar | result |
+|---|---|
+| U ≥ 11 of 15 flaws | **FAIL, 10** (T 4 of 8) |
+| high-view P ≥ 90% | PASS, 100.0 (17/17) |
+| C ≤ $3.00/PR | PASS, $2.57 (1.88 + 0.69, both Opus, list) |
+- Each side brings its own: cp-op-s1 alone has Maui #3 (T), Maui #22 and mississippi #16/19; cr-opus alone has AO #4/17 (T), nestjs #0 (T),
+  android #2 and katana #21/22/26/31. Both have mississippi #12, entebus #0/22/27/28 and ia-dev-environment #28 (T). So the two instructions
+  do reach different flaws on one model, about 4 each.
+- **Per the registered outcome for U = 9 or 10:** a tie with the built-in on Fable (9 of 15, ≈ $2.07 list, unmeasured $1.15-2.29) at about its
+  cost, and the $2.57 leaves out crucible verifying the built-in's claims. **No arm is registered.**
+- Printed, no gate, ceiling views (mixed CLI and list $, so no cost is read from them): adding cr-fable gives 11 of 15 (it adds swarmbase #43);
+  the union of every stored run on the 13 (cp-op-s1, cr-opus, cp-s1, fb-s1, cr-fable, r8base, r8train) reaches **12 of 15**. Three T flaws are
+  reached by **no stored run of any arm**: mississippi #20 (step-level ManualOnly ignored by the pending disposition), android #0 (an unresolved
+  designer), obot #0 (CreateCredential on an existing credential). Another k-pass union on these 13 can add at most 2 flaws over this pair
+  (12 − 10), unless a new pass reaches one of those three.
+- **What it says about cost:** the cheapest pair that ties Fable's reach is two Opus passes at ≈ $2.6/PR list, within johnr's $3 but not
+  cheaper than the built-in on Fable alone. The cost lever left on the table is still cp-med-s1 (Fable pass at medium effort), registered,
+  not run.
