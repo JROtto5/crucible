@@ -5134,6 +5134,26 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(day["metered"]["reviews"], ST.collect(root, since="2026-12-09", until="2026-12-10",
                                                                    metered_only=True)["overall"]["reviews"])
 
+    def test_answers_on_style_findings_are_shown_not_dropped(self):
+        """ZERO-CHECK 12-11: a refuted style finding was left out of stats silently. It stays out of the held
+        figure but gets its own footer line; model findings' counts are unchanged."""
+        from crucible import stats as ST
+        f = TestStats._f
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "s1", {"finished": "2026-12-10T20:00:00"},
+                        [f("CR-1", "a"), f("ST-1", "trailing space", source="style"), f("SC-1", "todo", source="scanner")],
+                        answers={"ST-1": {"disposition": "refuted", "at": "2026-12-10T20:08"},
+                                 "CR-1": {"disposition": "fixed", "at": "2026-12-10T20:09"}})
+            s = ST.collect(root, since="2026-12-10", until="2026-12-11")
+            o = s["overall"]
+            self.assertEqual((o["unique"], o["fixed"], o["refuted"]), (1, 1, 0))      # model figures unchanged
+            self.assertEqual(o["other_answers"], {"style": {"refuted": 1}})
+            text = ST.report(s)
+            self.assertIn("Answers on non-model findings, not in the held figure: style refuted 1.", text)
+            self.assertEqual(json.loads(ST.to_json(s))["overall"]["other_answers"], {"style": {"refuted": 1}})
+            quiet = ST.collect(root, since="2026-12-10", until="2026-12-11", project="nope")
+            self.assertTrue(ST.report(quiet).startswith("No data"))
+
     def test_empty_window_is_no_data_not_zero(self):
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
