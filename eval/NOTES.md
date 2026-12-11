@@ -4838,3 +4838,36 @@ second review seat took its budget`; r8train ran it, and on katana it was the so
 30% share, so seat 1 ran with less than r8train's full budget. The verifier is shared, one stage, and has no round count of its own, so it is not
 counted as switched off. rf-s1, r8base and r8train are single-pass. m = 1 is a count, not a rate. The lesson holds on all of our stored data:
 a stored union of full-budget parts overstates a real k-pass arm. Read from this file only (11-30 entries and the 12-10 seat list), $0, no new run.
+
+### 2026-12-11 · upstream miss list, 12-02 → 12-11: 2 new catches, **both raised by crucible and dropped by its verifier** ($0)
+Same rule as 2026-12-02 (labels first: cc56790; then one hand read of the stored reviews). Read: the 34 JROtto5 PRs in reviewed
+repos updated 12-02 08:00Z to 12-11 07:40Z (no GitPython PR moved). Two rows qualify; excluded: endel's #256 follow-ups (design: the
+check moved off the encode path), Sunshine #6145 (a test request and a Fixes → Addresses scope change), MangoHud #2229 (naming).
+- **U30** colyseus/schema #266 (reviewer bardrop, a contributor; his failing test shows it): `tmpItems[index] || items[index]`
+  skips a staged 0 / "" / false. **dropped** in both pre-catch reviews (d0edfd9c, a506fb6c, 12-09). The **Haiku cheap tier alone**
+  dropped it at high confidence after an **executed** probe that reproduced it: "the mechanism is real, but the claim fails the
+  'caused by this change' requirement". a506fb6c's second claim said the PR's own desync fix skips falsy values; it was dropped too.
+- **U31** lutris #7067 (danieljohnson2): `config_dir` is re-chosen on every launch, so any ini later dropped in ~/.mame silently
+  moves the config. **dropped** in three pre-catch reviews (12-09, same id). Haiku kept it; **Sonnet dropped it** (read, medium):
+  nothing creates an ini in ~/.mame on its own, "that is my knowledge of MAME, not something I ran". The maintainer named the
+  trigger the verifier ruled out (running another MAME by hand).
+
+| | all 31 | sure (23) | without GitPython (14) |
+|---|---|---|---|
+| raised (kept, before the catch) | 6 | 6 | 3 |
+| dropped (only among drops) | **6** | **5** | **3** |
+| near / file / none | 6 / 12 / 1 | 4 / 8 / 0 | 3 / 5 / 0 |
+
+**Reading.** In the 9 days since the list was built, crucible's reviewer raised every new maintainer catch, and its verifier hid
+each one. Two mechanisms, one per row:
+1. **Confirmed, dropped on causation** (U30; the U20/U23/U26 pattern): the 12-03 confirmed-drop lever (`keep_confirmed.py`,
+   fixed pattern) now reaches **U04, U20, U23, U30 = 4 upstream rows in 3 repos** (it was 3 in 2). Re-run on today's store:
+   95 unique confirmed drops over 512 reviews, **0.19 per review** (G3 ≤ 0.50 still met). G2 is still **not met** (no TRAIN high
+   flaw), so by the 12-03 registered outcome: no knob, no arm. That outcome also said "build only with a structured
+   `mechanism_confirmed` field, and only if johnr wants more upstream low notes (~0.2 per review, ~60% true)". U30 is new evidence
+   for that question, not a reason to build without it. **Asked on BOARD.**
+2. **A reachability refutation from the verifier's own unchecked knowledge** (U31): the stronger tier overruled the cheap tier's
+   keep on a premise about outside software it says it never ran. Printed, post hoc, no bar: a crude wording regex finds this
+   premise in **8 of 891** unique stored upstream drops; 1 of the 8 (U31) was later caught by a maintainer. Too few to call a class.
+   Watch it as the list grows.
+No code change. Data: `flaws_upstream.tsv` (U30-U31), `flaws_upstream_scored.tsv`.
