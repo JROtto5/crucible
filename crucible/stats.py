@@ -9,8 +9,10 @@ undercounts, it never inflates.
 A unique finding is "kept" if verification kept it in any round, "dropped" if it was always dropped. Its answer is
 the latest one given to any of its ids (answers are carried by id, so a fixed finding stays fixed).
 
-`since` keeps the reviews that finished at or after it (a finding counts in the window if a round in the window
-showed it; its answer may come from any round). Every report says what it read and how new the newest review is,
+`since` keeps the reviews that finished at or after it and `until` those that finished before it, so back-to-back
+days (`--since D --until D+1`) never share a review (a finding counts in the window if a round in the window showed
+it; its answer may come from any round, and one finding shown on two days counts on each). An undated review is
+outside every window. Every report says what it read and how new the newest review is,
 and a window with no reviews prints "no data", never a row of zeros: a store that stopped being written looks
 exactly like a quiet day otherwise.
 
@@ -98,7 +100,7 @@ def partial_input(rev):
     return [] if cov.get("complete") is False else None
 
 
-def _load(root, include_self, project, since=None):
+def _load(root, include_self, project, since=None, until=None):
     reviews, answers, seen = [], {}, []
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
         rev = read_json(p)
@@ -110,7 +112,8 @@ def _load(root, include_self, project, since=None):
         if project and repo != project.replace("/", "__"):
             continue
         seen.append(when(rev))
-        if not since or (when(rev) or "") >= since:
+        t = when(rev)
+        if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
             reviews.append((repo, rev))
         for fid, a in (read_json(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}).items():
             if a and a.get("disposition") in DISPOSITIONS:
@@ -118,7 +121,7 @@ def _load(root, include_self, project, since=None):
                 if prev is None or (a.get("at") or "") >= (prev.get("at") or ""):
                     answers[(repo, fid)] = a
     dated = [t for t in seen if t]
-    window = {"since": since, "project": project, "stored": len(seen), "undated": len(seen) - len(dated),
+    window = {"since": since, "until": until, "project": project, "stored": len(seen), "undated": len(seen) - len(dated),
               "newest": max(dated) if dated else None, "in_window": len(reviews),
               "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
               "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
@@ -126,12 +129,12 @@ def _load(root, include_self, project, since=None):
     return reviews, answers, window
 
 
-def collect(root, include_self=False, project=None, since=None, metered_only=False):
+def collect(root, include_self=False, project=None, since=None, metered_only=False, until=None):
     """-> {"overall": row, "projects": {repo: row}, "window": {...}, "metered": row}. A row counts unique findings,
     plus the reviews, their cost and tokens. "window" says what was read: stored reviews, the newest one's time, and
-    how many fell in `since`. "metered" is the overall row over the metered reviews only (for tokens per held-up
+    how many fell in `since`..`until`. "metered" is the overall row over the metered reviews only (for tokens per held-up
     finding); `metered_only` restricts everything to them."""
-    reviews, answers, window = _load(root, include_self, project, since)
+    reviews, answers, window = _load(root, include_self, project, since, until)
     if metered_only:
         reviews = [(repo, rev) for repo, rev in reviews if metered(rev)]
     g, findings = _Groups(), []                    # findings: (repo, id, title_key, kept, severity)
@@ -208,7 +211,7 @@ def collect(root, include_self=False, project=None, since=None, metered_only=Fal
             r["later_touched"] += hit
     out = {"overall": overall, "projects": dict(sorted(per.items())), "window": window}
     if not metered_only:
-        out["metered"] = collect(root, include_self, project, since, metered_only=True)["overall"]
+        out["metered"] = collect(root, include_self, project, since, metered_only=True, until=until)["overall"]
     return out
 
 
@@ -234,6 +237,16 @@ def _source(w):
     return f"Read {n} finished review{'' if n == 1 else 's'}{of}{undated}; the newest is from {newest}."
 
 
+def windowed(w):
+    return bool(w.get("since") or w.get("until"))
+
+
+def span(w):
+    """The window in words: "since A", "before B", or "since A and before B"."""
+    parts = [f"{k} {w[v].replace('T', ' ')}" for k, v in (("since", "since"), ("before", "until")) if w.get(v)]
+    return " and ".join(parts)
+
+
 def no_data(s):
     """True when the window holds no review: the report must say "no data", not print zeros."""
     return s["window"]["in_window"] == 0
@@ -243,8 +256,8 @@ def report(s):
     o, w = s["overall"], s["window"]
     if no_data(s):
         scope = (f" of {w['project']}" if w.get("project") else "") + (
-            f" since {w['since'].replace('T', ' ')}" if w["since"] else " stored")
-        where = "in this window" if w["since"] else "here"
+            f" {span(w)}" if windowed(w) else " stored")
+        where = "in this window" if windowed(w) else "here"
         return (f"No data: no finished review{scope}. {_source(w)}\n"
                 f"That is missing data, not a zero: nothing {where} was reviewed or stored.")
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
@@ -267,8 +280,8 @@ def report(s):
     out.append(no_work_line(w))
     out.append(partial_line(w))
     out.append(tokens_line(s))
-    if w["since"]:
-        out.append(f"Window: reviews finished since {w['since'].replace('T', ' ')}: {w['in_window']} of {w['stored']}.")
+    if windowed(w):
+        out.append(f"Window: reviews finished {span(w)}: {w['in_window']} of {w['stored']}.")
     out.append(builds_line(w))
     out.append(_source(w))
     out.append("Counts are unique findings (same id, or same title in one project, count once); model findings only.")
