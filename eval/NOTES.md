@@ -4840,7 +4840,8 @@ counted as switched off. rf-s1, r8base and r8train are single-pass. m = 1 is a c
 a stored union of full-budget parts overstates a real k-pass arm. Read from this file only (11-30 entries and the 12-10 seat list), $0, no new run.
 
 ### 2026-12-11 · upstream miss list, 12-02 → 12-11: 2 new catches, **both raised by crucible and dropped by its verifier** ($0)
-Same rule as 2026-12-02 (labels first: cc56790; then one hand read of the stored reviews). Read: the 34 JROtto5 PRs in reviewed
+Same rule as 2026-12-02 (labels first: cc56790; then one hand read of the stored reviews), with **one amendment, made here**: a
+non-author reviewer who is not a maintainer is admitted when a failing test in the comment shows the defect (U30 only). Read: the 34 JROtto5 PRs in reviewed
 repos updated 12-02 08:00Z to 12-11 07:40Z (no GitPython PR moved). Two rows qualify; excluded: endel's #256 follow-ups (design: the
 check moved off the encode path), Sunshine #6145 (a test request and a Fixes → Addresses scope change), MangoHud #2229 (naming).
 - **U30** colyseus/schema #266 (reviewer bardrop, a contributor; his failing test shows it): `tmpItems[index] || items[index]`
@@ -4858,16 +4859,19 @@ check moved off the encode path), Sunshine #6145 (a test request and a Fixes →
 | dropped (only among drops) | **6** | **5** | **3** |
 | near / file / none | 6 / 12 / 1 | 4 / 8 / 0 | 3 / 5 / 0 |
 
-**Reading.** In the 9 days since the list was built, crucible's reviewer raised every new maintainer catch, and its verifier hid
-each one. Two mechanisms, one per row:
-1. **Confirmed, dropped on causation** (U30; the U20/U23/U26 pattern): the 12-03 confirmed-drop lever (`keep_confirmed.py`,
-   fixed pattern) now reaches **U04, U20, U23, U30 = 4 upstream rows in 3 repos** (it was 3 in 2). Re-run on today's store:
-   95 unique confirmed drops over 512 reviews, **0.19 per review** (G3 ≤ 0.50 still met). G2 is still **not met** (no TRAIN high
+**Reading.** In the 9 days since the list was built, crucible's reviewer raised both new catches (one maintainer's, one
+contributor's), and its verifier hid each one. Two mechanisms, one per row:
+1. **Confirmed, dropped on causation** (U30; the shape of U20/U23/U26): the 12-03 confirmed-drop lever (`keep_confirmed.py`,
+   fixed pattern) now reaches **U04, U20, U23, U30 = 4 upstream rows in 3 repos** (it was 3 in 2; U26 has the same shape but its
+   evidence is outside the fixed pattern, 12-03). **Without the amendment above (U30 out) it is still 3 rows in 2 repos.** Re-run on
+   today's store (`eval/replays/data/keep_confirmed_upstream_1211.out`; the 12-03 `.out` is kept): 95 unique confirmed drops over
+   512 reviews, **0.19 per review** (G3 ≤ 0.50 still met). G2 is still **not met** (no TRAIN high
    flaw), so by the 12-03 registered outcome: no knob, no arm. That outcome also said "build only with a structured
    `mechanism_confirmed` field, and only if johnr wants more upstream low notes (~0.2 per review, ~60% true)". U30 is new evidence
-   for that question, not a reason to build without it. **Asked on BOARD.**
+   for that question, not a reason to build without it. **Asked in oss-grind's BOARD.md (outside this repo), crucible section.**
 2. **A reachability refutation from the verifier's own unchecked knowledge** (U31): the stronger tier overruled the cheap tier's
-   keep on a premise about outside software it says it never ran. Printed, post hoc, no bar: a crude wording regex finds this
-   premise in **8 of 891** unique stored upstream drops; 1 of the 8 (U31) was later caught by a maintainer. Too few to call a class.
+   keep on a premise about outside software it says it never ran. Printed, post hoc, no bar, output not saved: the regex
+   `my (own )?knowledge|not something I (ran|checked|verified)|from memory|I (did not|didn't) (check|verify|run)[^.]{0,60}(MAME|upstream|library|binary|tool)`
+   (case-insensitive) over `verification.evidence`, deduped by (repo, id), finds this premise in **8 of 891** unique stored upstream drops; 1 of the 8 (U31) was later caught by a maintainer. Too few to call a class.
    Watch it as the list grows.
 No code change. Data: `flaws_upstream.tsv` (U30-U31), `flaws_upstream_scored.tsv`.
