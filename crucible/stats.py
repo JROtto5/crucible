@@ -138,12 +138,14 @@ def collect(root, include_self=False, project=None, since=None, metered_only=Fal
     if metered_only:
         reviews = [(repo, rev) for repo, rev in reviews if metered(rev)]
     g, findings = _Groups(), []                    # findings: (repo, id, title_key, kept, severity)
+    other = {}                                     # (repo, id) -> source, for non-model findings shown in the window
     for repo, rev in reviews:
         for f, kept in [(f, True) for f in rev.get("findings", [])] + [(f, False) for f in rev.get("dropped", [])]:
-            if f.get("source") != "review" or not f.get("id"):
+            if not f.get("id"):
                 continue
-            if (f.get("verification") or {}).get("method") == "rule":   # never judged by the verifier
-                continue
+            if f.get("source") != "review" or (f.get("verification") or {}).get("method") == "rule":
+                other.setdefault((repo, f["id"]), "rule" if f.get("source") == "review" else f.get("source") or "?")
+                continue                           # not the reviewer's precision; answers counted apart below
             ik, tk = ("id", repo, f["id"]), ("title", repo, _norm(f.get("title")))
             g.union(ik, tk)
             findings.append((repo, ik, kept, f.get("severity", "low")))
@@ -209,6 +211,12 @@ def collect(root, include_self=False, project=None, since=None, metered_only=Fal
         for r in (overall, per[repo]):
             r["prior_dropped"] += 1
             r["later_touched"] += hit
+    oa = {}                                        # answers on non-model findings, per source and disposition
+    for (repo, fid), src in other.items():
+        a = answers.get((repo, fid))
+        if a:
+            oa.setdefault(src, collections.Counter())[a["disposition"]] += 1
+    overall["other_answers"] = {k: dict(v) for k, v in sorted(oa.items())}
     out = {"overall": overall, "projects": dict(sorted(per.items())), "window": window}
     if not metered_only:
         out["metered"] = collect(root, include_self, project, since, metered_only=True, until=until)["overall"]
@@ -277,6 +285,7 @@ def report(s):
             if h[0]:
                 out.append(f"Cost per held-up finding: ${o['cost'] / h[0]:.2f} (${o['cost']:.2f} over {h[0]}).")
     out.append(later_touched_line(o))
+    out.append(other_answers_line(o))
     out.append(no_work_line(w))
     out.append(partial_line(w))
     out.append(tokens_line(s))
@@ -298,6 +307,16 @@ def later_touched_line(o):
     quote = "" if n >= QUOTE_N else f"; n={n} < {QUOTE_N}, too few to quote as a rate"
     return (f"Dropped then touched: {k} of {n} verifier drops seen by a later round had their cited line (±3) changed "
             f"after; an upper bound on dropped-then-fixed, not a count of fixes{quote}.")
+
+
+def other_answers_line(o):
+    """Answers given to non-model findings (style, scanner, rule) shown in the window. They stay out of the held
+    figure, but a refuted style finding is shown here rather than silently left out (ZERO-CHECK 12-11)."""
+    oa = o.get("other_answers") or {}
+    if not oa:
+        return "Answers on non-model findings (style/scanner/rule): none in this window; not in the held figure."
+    parts = [f"{src} " + ", ".join(f"{d} {c[d]}" for d in DISPOSITIONS if c.get(d)) for src, c in oa.items()]
+    return f"Answers on non-model findings, not in the held figure: {'; '.join(parts)}."
 
 
 def no_work_line(w):
