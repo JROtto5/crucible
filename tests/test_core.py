@@ -5090,7 +5090,7 @@ class TestStatsWindow(unittest.TestCase):
             s = ST.collect(root, since="2026-11-07T05:15:00")
             o, w = s["overall"], s["window"]
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
-            self.assertEqual(w, {"since": "2026-11-07T05:15:00", "project": None, "stored": 4, "undated": 1,
+            self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
                                  "no_work": [], "partial": []})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
@@ -5102,6 +5102,37 @@ class TestStatsWindow(unittest.TestCase):
             j = json.loads(ST.to_json(s))
             self.assertTrue(j["answered"])
             self.assertEqual((j["held_up"]["held"], j["held_up"]["answered"], j["held_up"]["quotable"]), (1, 1, False))
+
+    def test_until_splits_days_exactly(self):
+        """BLAZE 12-10 asked for per-day rows; differencing two --since windows was off by findings repeated across
+        days. --since D --until D+1 is exactly day D: back-to-back days share no review, and undated ones are out."""
+        from crucible import stats as ST
+        f = TestStats._f
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "s1", {"finished": "2026-12-08T23:59:59"}, [f("CR-1", "a")], cost=1.0)
+            self._store(root, "s2", {"finished": "2026-12-09T00:00:00"}, [f("CR-1", "a"), f("CR-2", "b")], cost=2.0)
+            self._store(root, "s3", {"finished": "2026-12-09T18:00:00"}, [f("CR-3", "c")], cost=4.0)
+            self._store(root, "s4", {"finished": "2026-12-10T00:00:00"}, [f("CR-4", "d")], cost=8.0)
+            self._store(root, "s0", None, [f("CR-0", "z")])                                         # undated
+            day = ST.collect(root, since="2026-12-09T00:00:00", until="2026-12-10T00:00:00")
+            o, w = day["overall"], day["window"]
+            self.assertEqual((o["reviews"], o["cost"], o["unique"]), (2, 6.0, 3))       # s2 + s3; CR-1 counts here too
+            self.assertEqual((w["since"], w["until"], w["in_window"], w["stored"]),
+                             ("2026-12-09T00:00:00", "2026-12-10T00:00:00", 2, 5))
+            days = [ST.collect(root, since=a, until=b)["overall"]["reviews"]
+                    for a, b in (("2026-12-08", "2026-12-09"), ("2026-12-09", "2026-12-10"), ("2026-12-10", "2026-12-11"))]
+            self.assertEqual(days, [1, 2, 1])                                     # every dated review once, none twice
+            self.assertEqual(ST.collect(root, until="2026-12-09T00:00:00")["overall"]["reviews"], 1)   # undated out
+            text = ST.report(day)
+            self.assertIn("Window: reviews finished since 2026-12-09 00:00:00 and before 2026-12-10 00:00:00: 2 of 5.",
+                          text)
+            self.assertIn("Window: reviews finished before 2026-12-09 00:00:00: 1 of 5.",
+                          ST.report(ST.collect(root, until="2026-12-09T00:00:00")))
+            empty = ST.collect(root, until="2026-12-01")
+            self.assertTrue(ST.report(empty).startswith("No data: no finished review before 2026-12-01."), ST.report(empty))
+            self.assertFalse(json.loads(ST.to_json(empty))["answered"])
+            self.assertEqual(day["metered"]["reviews"], ST.collect(root, since="2026-12-09", until="2026-12-10",
+                                                                   metered_only=True)["overall"]["reviews"])
 
     def test_empty_window_is_no_data_not_zero(self):
         from crucible import stats as ST
@@ -5159,6 +5190,14 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(bad.returncode, 2)
             self.assertIn("not a date or date-time", bad.stderr)
             self.assertIn("without a zone", run("--since", "2026-11-07T05:00+00:00").stderr)
+            out = run("--since", "2026-11-06", "--until", "2026-11-07", "--json")
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertEqual(json.loads(out.stdout)["window"]["until"], "2026-11-07T00:00:00")
+            self.assertEqual(json.loads(out.stdout)["overall"]["unique"], 1)
+            self.assertEqual(run("--until", "2026-11-06 10:00").stdout.split(":")[0], "No data")   # finished at it: out
+            bad = run("--since", "2026-11-07", "--until", "2026-11-07")
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn("must be after --since", bad.stderr)
 
 
 

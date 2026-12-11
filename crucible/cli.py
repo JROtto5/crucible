@@ -17,7 +17,7 @@
   crucible routing-replay [--include-self]                        what cost-routing rules would lose, on stored reviews
   crucible anchor-replay --clones DIR [--per-class N] [--votes N] verifier with vs without the reviewer's argument
   crucible model-replay --clones DIR [--models opus sonnet] [--rounds N]  reviewer models on stored rounds, scored by answers
-  crucible stats   [--project P] [--since T] [--include-self] [--json]  real-PR precision, held up with its 95% interval
+  crucible stats   [--project P] [--since T] [--until T] [--include-self] [--json]  real-PR precision, held up with its 95% interval
 
 The CLI never pushes, comments, approves or posts. A human submits. (action.yml, the GitHub Action, posts
 the report as a PR comment when a workflow uses it.)"""
@@ -309,7 +309,10 @@ def _iso_time(v):
 
 def cmd_stats(a):
     from . import stats
-    s = stats.collect(os.path.join(HOME, "reviews"), include_self=a.include_self, project=a.project, since=a.since)
+    if a.since and a.until and a.until <= a.since:
+        sys.exit(f"crucible stats: --until ({a.until}) must be after --since ({a.since})")
+    s = stats.collect(os.path.join(HOME, "reviews"), include_self=a.include_self, project=a.project, since=a.since,
+                      until=a.until)
     print(stats.to_json(s) if a.json else stats.report(s))
 
 
@@ -411,6 +414,8 @@ def main(argv=None):
     sa.add_argument("--project", help="owner/name (default: every project)")
     sa.add_argument("--include-self", action="store_true", help="include crucible's reviews of itself")
     sa.add_argument("--since", type=_iso_time, help="only reviews finished at or after this local time (YYYY-MM-DD[THH:MM])")
+    sa.add_argument("--until", type=_iso_time, help="only reviews finished before this local time (YYYY-MM-DD[THH:MM]); "
+                    "--since D --until D+1 is exactly day D")
     sa.add_argument("--json", action="store_true", help='machine-readable ("answered": false when there is no data)')
     dr = s.add_parser("doctor", help="check what crucible needs: Python, git, the Claude Code CLI and its login, gh")
     dr.add_argument("--live", action="store_true", help="also make one tiny call per model a review uses (a few cents)")
