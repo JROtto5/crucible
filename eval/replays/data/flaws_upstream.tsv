@@ -1,6 +1,9 @@
 # Maintainer-caught defects on our own upstream PRs (rule: eval/NOTES 2026-12-02 "upstream miss list, rule").
 # One read of maintainer comments, reviews and maintainer-pushed commits on the 74 PRs JROtto5 opened in repos that have
 # crucible review records (gh, 2026-12-02 ~08:00Z). Labelled BEFORE any crucible review.json was opened.
+# U30-U31 added 2026-12-11 (same rule, labelled before any review.json was opened): one read of the 34 PRs updated 12-02 08:00Z to 12-11 07:40Z.
+# U30's reviewer (bardrop) is a colyseus contributor, not a maintainer; kept because his failing test shows the defect. Excluded: endel's #256
+# follow-ups (design: the check moved off encode), Sunshine #6145 (a test request and Fixes->Addresses scope), MangoHud #2229 (naming).
 # Columns: id, repo#pr, source (inline|issue|review|commit:<sha8>), path[:line] where the defect sits ("-" if not named),
 # flaw (one line, our words), class, sure|unsure (unsure = the maintainer hedged, or the defect may predate our change).
 # Classes: behaviour (wrong result/crash/lost data), missing-case (a case the change's own promise covers but it skips),
@@ -34,3 +37,5 @@ U26	gitpython-developers/GitPython#2364	commit:c8ed494c	-	Reference.from_path ac
 U27	gitpython-developers/GitPython#2364	commit:b06a835a	-	the source is looked up after the push, which may have moved the ref, and without the per-call Git environment	behaviour	sure
 U28	gitpython-developers/GitPython#2364	commit:b4658427	-	the Gix backend resolves @{push} through origin, not the configured pushRemote, so it reports the wrong object id	behaviour	unsure
 U29	gitpython-developers/GitPython#2364	commit:2d6d27a0	-	the source lookup consumes one-shot options queued for the push (repo.git(**opts) state), so the lookup is skipped	behaviour	sure
+U30	colyseus/schema#266	inline	src/types/custom/ArraySchema.ts:1207	the staged value is read with ||, so a staged 0, "" or false is skipped and the untracked pop/shift ships the next element from items instead	behaviour	sure
+U31	lutris/lutris#7067	issue	lutris/runners/mame.py:285	config_dir is re-chosen on every launch, so any ini file later dropped in ~/.mame silently moves the config away from the runner folder and the user's runner settings stop applying	behaviour	sure
