@@ -1,0 +1,192 @@
+DavidoTek__ProtonUp-Qt CR-42088c1e low pupgui2/pupgui2.py:416 Summed `games_using_tools` is overwritten when names exist; the Epic fallback is implicit
+    why: is real, but it yields no wrong output in real use. The only over-count I found (Epic, several tools selected while pinned_runtime is unknown, since each ct get
+DavidoTek__ProtonUp-Qt CR-a06aa059 low pupgui2/lutrisutil.py:81 Reworked get_lutris_games_for_ctool has no test
+    why: is real (pupgui2.py:267 runs on every compat-tool refresh when Lutris is installed), but the gap itself is not new. Not reported as a finding. No tests were exe
+DavidoTek__ProtonUp-Qt CR-1ece5127 low pupgui2/windowutil.py:56 `if position:` skips restoring a window whose frame was at (0, 0)
+    why: mechanism is real for the old code: bool(QPoint(0, 0)) is False in the installed PySide6 6.12.0, so the pre-fix `if position:` would have skipped move() for a f
+DavidoTek__ProtonUp-Qt CR-3a9a92ef low pupgui2/pupgui2.py:266 Game-key building and cross-tool dedup have no test
+    why: is real but narrower than the claim: the key-building path, not the dedup logic. 3. Causation: line 266 is added by this PR (git diff shows it as a + line repla
+DavidoTek__ProtonUp-Qt CR-d71db54d low pupgui2/pupgui2.py:415 The new unique-count logic is untested because it lives inline in the click handler
+    why: is real but low, and it is not the claim as written.
+Heroic-Games-Launcher__HeroicGamesLauncher CR-df2cabe8 low src/frontend/helpers/library.ts:473 Rule for skipping a leading "The" is now written in three places with different regexes
+    why: not reachable in real use
+Heroic-Games-Launcher__HeroicGamesLauncher CR-7cd8e98e low PR_DRAFT.md:1 AI disclosure doesn't say how much AI was used, and the desktop change has no shown verification
+    why: is real: both screens now call `compareGameTitles`. A missing desktop before/after for "Into the Breach" is a minor omission in a description that already says 
+Heroic-Games-Launcher__HeroicGamesLauncher CR-7a31f3ad low e2e/protocol_install.spec.ts:6 No test that the 'installing' guard keeps the dialog closed
+    why: not caused by this change
+Heroic-Games-Launcher__HeroicGamesLauncher CR-fa12f65d low src/frontend/state/GlobalState.tsx:979 installGame listener checks a stale libraryStatus, so its 'already installing' guard never fires
+    why: not caused by this change
+JROtto5__upstream-card CR-5e349209 low bin/upstream-card.js:103 --from-json with --types reviewed on a merged-only save silently yields an empty card
+    why: Mechanism is real and introduced by this range: `--types` and the `types` filter are new since 8c722ec. The filter is in src/summary.js:22 (`if (!types.includes
+JROtto5__upstream-card CR-85e50b4e medium src/summary.js:60 `languages[]` entries change their key depending on the option
+    why: is real. The probe prints `[{"name":"Go","merged":1}]` for ['merged'], and `[{"name":"Go","prs":1}]` and `[{"name":"Go","prs":2}]` once 'reviewed' is included. 
+Open-Wine-Components__umu-launcher CR-a4fad30c low Makefile.in:96 Same 'Unmet dependencies' failure remains for the hatch-vcs <0.6.0 bound
+    why: not caused by this change
+RustPython__RustPython CR-0cc2ccc9 low crates/vm/src/import.rs:233 Note-adding side effect runs on every failed import in these builds
+    why: mechanism is real but the cost is not material. (1) In the default build, path_imports_enabled() is true, so note_unsearched_sys_path returns after one fast_isi
+RustPython__RustPython CR-7314c7c1 low crates/vm/tests/import_without_importlib.rs:20 Temp directory leaks when an assertion fails; name is not unique per run
+    why: not reachable in real use
+ValveSoftware__gamescope CR-2d0c381f medium src/main.cpp:1127 Exit status is nondeterministic when gamescope initiates shutdown (reap race with gamescope-wait thread)
+    why: mechanism is real, but the guard neutralizes it. The only ways gamescope-initiated shutdown can still yield a nonzero status are narrow. First, the app/reaper d
+ValveSoftware__gamescope CR-cce8895f low tests/test_process.cpp:302 Poll-loop failure leaks the reaper and a 30s sleep, and needs CONFIG_PROC_CHILDREN
+    why: not reachable in real use
+atuinsh__atuin CR-5e190a84 low crates/atuin-client/src/database.rs:1252 The monthly duration chart still groups by UTC month while the weekday chart groups by local day
+    why: not caused by this change
+atuinsh__atuin CR-403f0044 low PR_DRAFT.md:1 Issue number is in the body, not the title, and the body uses first person
+    why: claim holds: the issue reference "Fixes #3251." is in the body (PR_DRAFT.md:3), not the title (line 1), and the body uses first person ("I left it out", "I am h
+colyseus__colyseus CR-60192f73 low bundles/colyseus/test/MatchMaker.test.ts:955 Retry claim in the test comment isn't exercised end-to-end
+    why: is real. But the claim does not survive as caused by this change. The retry whitelist [SeatReservationError] on join (L265-266) and joinOrCreate (L241) is pre-e
+colyseus__schema CR-2b2ace03 low src/types/custom/ArraySchema.ts:722 Explicit `undefined` deleteCount still removes to the end, unlike Array.prototype.splice
+    why: not caused by this change
+colyseus__schema CR-59b95438 low src/encoding/assert.ts:69 Error is thrown lazily at runtime on first attach, not at startup
+    why: is real, but it is intended and unavoidable, so it is not a defect. Falsification clause 1 fails: shadowed classes do NOT always reach new Encoder() first. Root
+colyseus__schema CR-6b4459b3 low src/encoder/ChangeTree.ts:727 One-line try/catch/finally with an unexplained ordering rule
+    why: not reachable in real use
+colyseus__schema CR-24cc492b low test/ArraySchema.test.ts:1401 New describe copies the neighbouring fixture block verbatim
+    why: not reachable in real use
+colyseus__schema CR-5075bd10 low src/encoder/Root.ts:42 Error message only gives the tsconfig fix
+    why: is real: new Encoder(state) reaches assertAccessorsNotShadowed on the first Root.add of each class. Severity low, since the tsconfig fix works for the common TS
+colyseus__schema CR-76f5e8c9 low src/encoder/Root.ts:38 Adds a WeakSet lookup to every new tree attach (hot path), collections included, with no bench numbers
+    why: is real. Root.add() calls assertAccessorsNotShadowed(ref) only when isNewChangeTree is true, and that function starts with checkedClasses.has(ctor). After the f
+colyseus__schema CR-aaa5be88 medium src/encoder/Root.ts:37 Per-instance check on the hot attach path skips the existing per-class cache
+    why: is real but trivial, so it does not warrant a medium-severity finding. Falsification test not run: the bench could not be built because writes were blocked; a m
+colyseus__schema CR-c48c0536 low src/encoder/Root.ts:42 Plain-JS hint sits in a message that names @type(), which plain-JS users never use
+    why: Real but narrower concern, worth a low-severity note: the message's first hint, "Set useDefineForClassFields: false (TypeScript, esbuild)", is not actionable fo
+colyseus__schema CR-ff9366bf low src/types/custom/ArraySchema.ts:1207 The `??` change also fixes tracked falsy writes in a shifted layout, but no test covers that case
+    why: not caused by this change
+colyseus__schema CR-1c0efdbb medium src/types/custom/ArraySchema.ts:790 Sort-then-trim leaderboard pattern now fully re-states the array every tick
+    why: is real. splice() at ArraySchema.ts:790 calls $restateIfSorted() when sortedThisTick is set and the splice deletes something. $restateIfSorted (514-522) does cl
+colyseus__schema CR-b968ae4d critical src/types/custom/ArraySchema.ts:716 sort() throws on decoder-built arrays: UntrackedChangeTree has no has()
+    why: claim holds. UntrackedChangeTree has no has() (ChangeTree.ts:940-1007), and nothing in the repo adds one. Decoder-built arrays get that stub through installUntr
+colyseus__schema CR-f6589e46 low src/types/custom/ArraySchema.ts:1207 `tmpItems[index] || items[index]` falls back to a different element when the staged value is 0, "" or false
+    why: not caused by this change
+colyseus__schema CR-4b176ed4 medium src/types/custom/ArraySchema.ts:722 Every dirty-tick sort becomes a full CLEAR + re-ADD of all children
+    why: is real, since a dirty-tick sort re-sends all N children, but it is intended, matches `reverse()`, and isn't a defect. I'd drop the finding. At most, mention th
+colyseus__schema CR-765bba74 low src/encoding/assert.ts:72 Throwing on child attach leaves the parent mutated; the comment and test that stated this are gone
+    why: is real, from reading.** In `makeSchemaRefSetter` (`src/annotations.ts:431-457`), `ctor[$track](changeTree, fieldIndex, ADD)` queues the change before `value[$c
+colyseus__schema CR-4dec2411 low src/types/custom/ArraySchema.ts:44 Null index write (`arr[i] = null`) after a clean-tick sort skips the re-state
+    why: not caused by this change
+colyseus__schema CR-91911337 low src/types/custom/ArraySchema.ts:140 The `sortedThisTick` field doc and the `$restateIfSorted` doc explain the same mechanism twice
+    why: not reachable in real use
+colyseus__schema CR-cced3551 low src/types/custom/ArraySchema.ts:516 Restate guard sits on the index-write and pop/shift hot paths with inconsistent gating
+    why: is real but harmless. `$restateIfSorted` starts with `if (!this.sortedThisTick || paused) return`, which is one boolean field load on the non-sorted path. The e
+colyseus__schema CR-581284f2 low src/types/custom/ArraySchema.ts:483 `sortedThisTick` and `$restateIfSorted` JSDoc repeat the same rationale
+    why: is real but small. Both sortedThisTick and $restateIfSorted say the sort ships REPLACEs that the decoder applies without touching refCounts, and that a later op
+flightlessmango__MangoHud CR-35980258 low mangohud-next/server/metrics/cpu/cpu.cpp:127 Code comments repeat rationale that's already in the commit message
+    why: not reachable in real use
+flightlessmango__MangoHud CR-e7321c0e low src/wayland_keybinds.cpp:129 Only the active layout is recorded, so this still doesn't match X for multi-layout users
+    why: not caused by this change
+flightlessmango__MangoHud CR-24c3d00c low mangohud-next/server/metrics/memory.cpp:89 Comment restates rationale that belongs in the commit message
+    why: is real: the commit message says "DDR5 modules report their temperature through the spd5118 hwmon driver, one hwmon device per module... report the hottest modu
+gfx-rs__wgpu CR-c16e426a low naga/src/back/spv/mesh_shader.rs:550 Mesh-shader per-vertex/per-primitive outputs still bypass the 16-bit polyfill
+    why: not caused by this change
+gitpython-developers__GitPython CR-5109b5b7 important PR_DRAFT.md:1 No PR description: missing agent identification, motivation and reviewer call-outs
+    why: is real and tested in this range. `_unbacked` is set in `from_tree()` (base.py:456) and cleared in `_accept_index` (base.py:311). It makes `add()` and `remove()
+gitpython-developers__GitPython CR-e9305e02 low git/objects/submodule/base.py:1100 Branch normalization is patched into update() only; _set_cache_ still stores the raw value
+    why: not caused by this change
+gitpython-developers__GitPython CR-5aee3af0 medium git/objects/submodule/root.py:315 `to_latest_revision=True` with a detached superproject raises after the new remote is created and fetched
+    why: claim holds. With `branch = .`, a detached superproject and `to_latest_revision=True`, `_branch_for_update` raises ValueError (base.py:1895-1899). That happens 
+gitpython-developers__GitPython CR-da1e652f low git/index/base.py:1027 An explicit `write=True` is silently ignored on `from_tree()` indexes; the PR does not call out this trade-off
+    why: is real but by design, and it is documented. base.py:1027 does `write=write and not self._unbacked`, and `remove()` does the same, so an explicit `write=True` o
+gitpython-developers__GitPython CR-a4aa7468 medium git/index/base.py:1136 remove(working_tree=True) on a virtual index deletes files but defers the index edit
+    why: is real. I judge it intended design, not a defect. _publishes() deliberately keeps edits to from_tree()/new() indexes pending, "as in commit()", because their p
+gitpython-developers__GitPython CR-ea593d96 low git/remote.py:240 Push sources of the form `:/<text>` are still dropped
+    why: not caused by this change
+gkjohnson__three-gpu-pathtracer CR-7222079c low src/webgpu/nodes/sampling.wgsl.js:47 Commit 51b0192e has no body
+    why: not reachable in real use
+gkjohnson__three-gpu-pathtracer CR-7d90bf61 low src/webgpu/nodes/material.wgsl.js:1010 Commit has no body
+    why: not reachable in real use
+gkjohnson__three-gpu-pathtracer CR-f9319831 low PR_DRAFT.md:1 First-person sentence in the PR body
+    why: is real, but it is on line 13, not line 1. It is a plain disclosure that only one GPU was tested, which is useful to reviewers. CONTRIBUTING.md has no rule agai
+gkjohnson__three-gpu-pathtracer CR-bc0bd162 low src/webgpu/nodes/features.js:8 Usage example refers to `isFogBoundary`, which this change removes
+    why: not reachable in real use
+gkjohnson__three-gpu-pathtracer CR-dbf0f3de medium PR_DRAFT.md:5 The table says "median of 3", but the main column is a median of 2, its asterisks are unexplained, and the pri
+    why: claim holds. Line 5 says "median of 3", but the main column is built from only two runs per row (PR_DRAFT.md:16-18 lists exactly two main values per row), and t
+gkjohnson__three-gpu-pathtracer CR-7483edbf low src/webgpu/WebGPUPathTracer.js:123 Index sharing is only detected within the scene being set, so geometries built in earlier setScene calls can s
+    why: not caused by this change
+gkjohnson__three-mesh-bvh CR-51f3b251 low src/workers/GenerateMeshBVHWorker.js:12 Generated API.md now contradicts the updated JSDoc
+    why: is real but low-impact. The test was only partly met (maintainer-regenerates practice supported by history, not an explicit ask). I rate it a deliberate scoping
+gkjohnson__three-mesh-bvh CR-4bc055c0 low src/workers/ParallelMeshBVHWorker.js:78 The parallel worker overwrites the whole interleaved array with a snapshot taken when the job was posted
+    why: not reachable in real use
+gkjohnson__three-mesh-bvh CR-8452281b medium src/workers/GenerateMeshBVHWorker.js:210 No CHANGELOG entry for a default-behaviour change and a new option
+    why: is real and documented in code: GenerateMeshBVHWorker.js:92 JSDoc (`options.transferBuffers=false`), with the branch at lines 119-123 and 207-217 and test cover
+gkjohnson__three-mesh-bvh CR-edb75a4f low src/workers/ParallelMeshBVHWorker.js:209 "Nothing is transferred" is false when ParallelMeshBVHWorker falls back to GenerateMeshBVHWorker
+    why: is real. When `ParallelMeshBVHWorker` falls back to `GenerateMeshBVHWorker`, `generate(geometry, { transferBuffers: true })` does post the non-shared ArrayBuffe
+gkjohnson__three-mesh-bvh CR-368daf90 important src/webgpu/tsl/fns.js:134 Public `ndcToCameraRay` signature changes with no compatibility path
+    why: is real. `ndcToCameraRay` goes from 2 args (`ndc`, `inverseModelViewProjection`) to 3 (`ndc`, `cameraToWorld`, `inverseProjection`), with no overload or shim. T
+gkjohnson__three-mesh-bvh CR-024b0400 low PR_DRAFT.md:2 Description understates the bug: a scaled parent also makes the BVH miss hits
+    why: not caused by this change
+gkjohnson__three-mesh-bvh CR-57133307 important src/webgpu/shapecastFns/getShapecastFn.js:92 Custom boundsOrderFn and bvhNodeStruct break with no deprecation path
+    why: is real. getShapecastFn.js:92 now calls `boundsOrderFn( localShape, splitAxis, node, frameOrigin, frameStep )`, and there is no param-count detection or shim. T
+gkjohnson__three-mesh-bvh CR-4040561f low src/webgpu/utils/packBVHBufferUtils.js:394 Leftover alias after appendGeometryData signature change
+    why: not reachable in real use
+gkjohnson__three-mesh-bvh CR-74273724 low src/webgpu/utils/packBVHBufferUtils.js:411 Packed types always take the slow per-vertex accessor path
+    why: claim is accurate but is not a defect. At line 411 `isPacked` is true for 'oct16' and '2x16float', so those members skip the raw-array copy loop. That loop writ
+gkjohnson__three-mesh-bvh CR-3adeb65d low src/webgpu/shapecastFns/getShapecastFn.js:213 Reverts the maintainer's per-object caching of geometry offsets without saying so or why
+    why: is real and is introduced by this range (commit 372f9d8e, the only commit after the merge-base). The base version set indexOffset/attributesOffset once when ent
+gkjohnson__three-mesh-bvh CR-6927aa8e medium src/webgpu/tsl/fns.js:169 No GPU test covers the WGSL decode or the TLAS/BLAS frame handoff
+    why: is real but low severity: GPU suites are opt-in (skipIf BVH_WEBGPU_TESTS) and CI runs plain npm test, so none of the GPU coverage runs in CI; and the far-offset
+gkjohnson__three-mesh-bvh CR-f548a683 low src/webgpu/nodes/NodeProxy.js:136 New public export NodeProxyObject has no CHANGELOG entry
+    why: is real (index.js re-exports NodeProxy.js; package.json exposes ./webgpu), but since the maintainer adds the entry, this is not a defect. Dropped. Severity woul
+gkjohnson__three-mesh-bvh CR-d967ae73 important src/webgpu/tsl/fns.js:134 Public ndcToCameraRay signature change breaks existing WGSL callers
+    why: is real. `ndcToCameraRay` went from `(ndc, inverseModelViewProjection)` to `(ndc, cameraToWorld, inverseProjection)`, so an external WGSL caller passing two arg
+gkjohnson__three-mesh-bvh CR-72bb965d low WEBGPU_API.md:31 Generated API docs still describe the old inverse model-view-projection parameter
+    why: is real and caused by this change, but it is the documented, deferred workflow. Contributors are not expected to hand-edit it in a feature PR, and the owner wil
+gkjohnson__three-mesh-bvh CR-3820ef68 low PR_DRAFT.md:1 PR body has a placeholder issue reference and no whitespace-diff note
+    why: is real. `git diff --stat HEAD~1 HEAD` shows 247 insertions/174 deletions (parallelMeshBVH.worker.js 376 lines changed), but `git diff -w --stat` shows only 74 
+gkjohnson__three-mesh-bvh CR-fb8d31bd important src/webgpu/tsl/fns.js:134 Public ndcToCameraRay signature changes with no backward-compatible path
+    why: is real. It went from (ndc, inverseModelViewProjection) to (ndc, cameraToWorld, inverseProjection), with no overload or compatibility path. The only in-repo cal
+gkjohnson__three-mesh-bvh CR-deac6bd5 important src/webgpu/BVHComputeData.js:445 Public storage.attributes changes type from array<struct> to array<u32> with no deprecation
+    why: is real for anyone who hand-wrote WGSL against `storage.attributes[i].position`, since `array<struct>` becomes a tightly packed `array<u32>`. But it falls withi
+gkjohnson__three-mesh-bvh CR-f6022acf medium src/webgpu/utils/packBVHBufferUtils.js:248 No default-CI test covers TLAS packing: leaf frame handoff and refit rewrite
+    why: is real in default CI, but not on every matrix leg. Not a defect to report as "no test covers this".
+gkjohnson__three-mesh-bvh CR-a9405368 low src/webgpu/shapecastFns/getVertexFn.js:89 Traversal now does 3 scalar u32 loads per vertex, with no benchmark
+    why: is real: getVertexPositionFn (getVertexFn.js:89-90) emits three bitcast<f32>(attributes[base + k]) loads, where the old code did one `attributes[i0].position.xy
+gkjohnson__three-mesh-bvh CR-3f5b0394 low src/utils/BufferUtils.js:51 Magic `4` for Float32 byte size, and sentence-case header comment unlike house style
+    why: not reachable in real use
+gkjohnson__three-mesh-bvh CR-8563dd76 medium src/webgpu/shapecastFns/getRaycastFirstHitFn.js:71 Raycast inner loop reads every attribute of each corner, not just position
+    why: claim holds. getVertex (getVertexFn.js:37-45) builds the whole bvh_GeometryStruct with one bitcast read per attribute member. The raycast loop (line 71-73) then
+gkjohnson__three-mesh-bvh CR-605a713a low src/webgpu/tsl/structs.js:13 Exported bvhNodeStruct layout / boundsOrderFn change has no CHANGELOG entry and the public JSDoc is stale
+    why: is real. If it's reported at all, it should be re-filed narrowly, as "no CHANGELOG entry for the bvhNodeStruct layout and boundsOrderFn signature change", at lo
+lutris__lutris CR-9f6fdd5a low lutris/util/wine/prefix.py:161 Parallel lists are kept in step by a non-strict `zip`
+    why: not reachable in real use
+lutris__lutris CR-6c8c1d64 low PR_DRAFT.md:1 PR is stacked on the unmerged Templates commit and doesn't say so
+    why: claim holds (ed28f00b5 is not on origin/master, and neither is the Templates test file), but the disclosure half is false, so the claim as written does not surv
+lutris__lutris CR-bac48fe0 medium lutris/util/wine/prefix.py:252 Prefixes that once had integration on still lose user-made absolute links
+    why: is real: with assignment == $HOME (set by install), `integrated` is True, so `_is_wine_link` returns True at line 252 for any absolute link, and remove_desktop_
+lutris__lutris CR-f7160312 low tests/services/_test_steam_installed_games.py:185 Re-install test for installer-made entry doesn't check name/categories are kept
+    why: is real: line 185 asserts runner and appid but not name or categories. However, the falsification's second premise is wrong: test_reinstall_keeps_what_was_chang
+lutris__lutris CR-a7274abd medium lutris/util/wine/prefix.py:249 Absolute user link to an unmounted drive is still replaced by an empty folder
+    why: is real and reachable (remove_desktop_integration is called from lutris/runners/wine.py:1474 when integration is turned off). But it is not caused by this chang
+lutris__lutris CR-b7d8b1f4 medium po/zh_TW.po:6782 Full catalog regeneration is bundled with a 1-line markup fix
+    why: is real and the test would catch the pre-fix string. 5. Master precedent: master commits touching po/ are catalog-only (for example 2e558ef, f599d00, 24daec0) o
+lutris__lutris CR-32832a1f low lutris/runners/wine.py:866 Missing pinned Proton version on a Proton prefix still silently upgrades to the latest GE-Proton
+    why: not caused by this change
+lutris__lutris CR-cad08445 medium lutris/runners/wine.py:869 Error message says the prefix "can't" be switched and points only to Runner options
+    why: real but separate point: for a game set to 'ge-proton' whose runner version is missing, read_version_from_config returns the runner's missing version (game-leve
+lutris__lutris CR-bb527b31 important tests/_test_translation_markup.py:20 The markup test strips <a> tags before validating, so broken link attributes always pass
+    why: real but theoretical gap: no current po/ entry has an unescaped & in an href, and I did not verify whether GTK's own parser would reject it, so I am not keeping
+lutris__lutris CR-f2626771 low lutris/runners/wine.py:151 Prefix folder is created before the save is known to succeed, and is never cleaned up
+    why: not reachable in real use
+maplibre__maplibre-gl-js CR-c2416e60 medium PR_DRAFT.md:2 Benchmark numbers don't exercise the changed code and imply a speedup that is noise
+    why: claim holds: feature_index.bench.ts never reaches the changed evaluate path. It passes styleLayers {} and filterLayerIDs of non-existing layer names, so it retu
+pnpm__pnpm CR-aceb1255 medium PR_DRAFT.md:1 PR body still has RESULTS_PLACEHOLDER and no statement of what was run
+    why: is real in the draft: `PR_BODY.md:15` is a bare line `RESULTS_PLACEHOLDER`. The draft also has no sentence naming a command that was run or its result. So the d
+pyinfra-dev__pyinfra CR-9cb72060 important src/pyinfra/operations/crontab.py:190 Edit path now overwrites backslash-containing jobs with an unescaped replacement (e.g. `\%` becomes `%`)
+    why: is real but not caused by this change. `_sed_command` (files.py:123-136) escapes `/`, `&` and quotes in the replacement but never backslashes. So a command cont
+supabase__supabase-js CR-f73f4338 low packages/core/postgrest-js/src/PostgrestFilterBuilder.ts:1906 `not`/`filter` with an array value still stringifies Date elements via toString
+    why: not caused by this change
+supabase__supabase-js CR-ac9bea91 low packages/core/postgrest-js/src/PostgrestClient.ts:578 Invalid Date: GET sends 'Invalid Date' but POST sends null, so the parity claim doesn't hold here
+    why: is real: POST gives {"since":null} and GET gives "Invalid Date". I still recommend dropping the finding, for three reasons. (1) The change did not cause it. Bef
+supabase__supavisor CR-85edab6a low lib/supavisor/protocol/startup_options.ex:183 PostgreSQL's `jit` setting is still dropped without a notice
+    why: not caused by this change
+supabase__supavisor CR-0ab757d9 low lib/supavisor/client_handler/cancel.ex:91 The owning ClientHandler now blocks up to 5s in `recv` while busy
+    why: is real: maybe_forward_cancel_to_db runs inline in the ClientHandler gen_statem process (client_handler.ex:167, no separate process), so a busy session's proces
+supabase__supavisor CR-6d2a1294 low lib/supavisor/client_handler.ex:158 No test covers the clause that closes the cancel connection only after the ack
+    why: is real: lib/supavisor/client_handler.ex:158 is the only clause matching `{_, _, Server.cancel_message(pid, key)}` (no earlier handle_event clause intercepts it
+supabase__supavisor CR-a4c199ef low test/supavisor/client_handler/cancel_test.exs:66 Timeout test is tied to private @upstream_timeout and adds about 1 s to the suite
+    why: not reachable in real use
+tox-dev__tox CR-70da823e low PR_DRAFT.md:1 PR body has no issue reference or pinned code link
+    why: claim holds: PR_DRAFT.md has no `Fixes #N` or issue pointer and no SHA-pinned link to _identify_cycle (graph.py:71). It fails the other conditions. (1) Not caus
+
+reviews read 512; unique confirmed drops 95; per review 0.19 (G3 bar <= 0.50)
