@@ -28,7 +28,7 @@ out of the token figures, where its near-zero tokens would pull the per-review m
 import collections, glob, json, math, os, re
 
 from .review import budget_cut
-from .util import SEV, TOKEN_KINDS, no_review_pass, read_json
+from .util import FAILURES, SEV, TOKEN_KINDS, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
 
@@ -126,7 +126,45 @@ def _load(root, include_self, project, since=None, until=None):
               "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
               "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
               "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None]}
+    window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
     return reviews, answers, window
+
+
+def _failures(path, include_self, project, since, until):
+    """-> {"started": first time the record covers or None, "rows": failures in the window}. Read from the
+    append-only failures.jsonl, since review.json keeps only the last round on a commit."""
+    started, rows = None, []
+    try:
+        with open(path) as fh:
+            for ln in fh:
+                try:
+                    x = json.loads(ln)
+                except ValueError:
+                    continue
+                if "started" in x:
+                    started = started or x["started"]
+                    continue
+                repo, t = x.get("repo") or "", x.get("time") or ""
+                if (not include_self and repo.endswith("__crucible")) or (project and repo != project.replace("/", "__")):
+                    continue
+                if (not since or t >= since) and (not until or t < until):
+                    rows.append(x)
+    except OSError:
+        pass
+    return {"started": started, "rows": rows}
+
+
+def failed_line(w):
+    """Failed reviews in the window, from the append-only record. Before the record starts the count is unknown,
+    not zero, and the line says so."""
+    f = w.get("failed") or {}
+    if not f.get("started"):
+        return "Failed: not recorded (no failure record yet; review.json keeps only a commit's last round)."
+    start = f["started"].replace("T", " ")[:16]
+    gap = f" Failures before {start} are not recorded." if not w.get("since") or w["since"] < f["started"] else ""
+    rows = f.get("rows") or []
+    eg = f", e.g. \"{rows[0]['reason'][:80]}\"" if rows else ""
+    return f"Failed: {len(rows)} review{'' if len(rows) == 1 else 's'} (record since {start}{eg}).{gap}"
 
 
 def collect(root, include_self=False, project=None, since=None, metered_only=False, until=None):
@@ -267,7 +305,7 @@ def report(s):
             f" {span(w)}" if windowed(w) else " stored")
         where = "in this window" if windowed(w) else "here"
         return (f"No data: no finished review{scope}. {_source(w)}\n"
-                f"That is missing data, not a zero: nothing {where} was reviewed or stored.")
+                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}")
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
     out = [head, "-" * len(head)] + [_line(p.replace("__", "/", 1), r) for p, r in s["projects"].items()]
@@ -288,6 +326,7 @@ def report(s):
     out.append(other_answers_line(o))
     out.append(no_work_line(w))
     out.append(partial_line(w))
+    out.append(failed_line(w))
     out.append(tokens_line(s))
     if windowed(w):
         out.append(f"Window: reviews finished {span(w)}: {w['in_window']} of {w['stored']}.")
