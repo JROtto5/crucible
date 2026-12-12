@@ -5154,6 +5154,30 @@ class TestStatsWindow(unittest.TestCase):
             quiet = ST.collect(root, since="2026-12-10", until="2026-12-11", project="nope")
             self.assertTrue(ST.report(quiet).startswith("No data"))
 
+    def test_answers_on_rule_and_unsourced_findings_and_none_line(self):
+        """Self-review CR-77806e89 on df77bdd: the footer's other branches. A review-source finding verified by a
+        rule counts as "rule", a finding with no source as "?", and a window whose only answers are on model
+        findings prints the "none in this window" line."""
+        from crucible import stats as ST
+        f = TestStats._f
+        with tempfile.TemporaryDirectory() as root:
+            rule = dict(f("RU-1", "pinned version"), verification={"method": "rule"})
+            bare = f("NS-1", "no source")
+            del bare["source"]
+            self._store(root, "s1", {"finished": "2026-12-10T20:00:00"}, [f("CR-1", "a"), rule, bare],
+                        answers={"RU-1": {"disposition": "deferred", "at": "2026-12-10T20:08"},
+                                 "NS-1": {"disposition": "fixed", "at": "2026-12-10T20:09"}})
+            o = ST.collect(root, since="2026-12-10", until="2026-12-11")["overall"]
+            self.assertEqual(o["unique"], 1)                                         # only CR-1 is the reviewer's
+            self.assertEqual(o["other_answers"], {"?": {"fixed": 1}, "rule": {"deferred": 1}})
+            self.assertIn("not in the held figure: ? fixed 1; rule deferred 1.", ST.other_answers_line(o))
+            self._store(root, "s2", {"finished": "2026-12-11T20:00:00"}, [f("CR-2", "b")],
+                        answers={"CR-2": {"disposition": "fixed", "at": "2026-12-11T20:09"}})
+            day2 = ST.collect(root, since="2026-12-11", until="2026-12-12")
+            self.assertEqual(day2["overall"]["other_answers"], {})
+            self.assertIn("Answers on non-model findings (style/scanner/rule): none in this window; not in the held "
+                          "figure.", ST.report(day2))
+
     def test_empty_window_is_no_data_not_zero(self):
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
