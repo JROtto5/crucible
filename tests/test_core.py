@@ -5092,7 +5092,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
-                                 "no_work": [], "partial": []})
+                                 "no_work": [], "partial": [], "failed": {"started": None, "rows": []}})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5102,6 +5102,35 @@ class TestStatsWindow(unittest.TestCase):
             j = json.loads(ST.to_json(s))
             self.assertTrue(j["answered"])
             self.assertEqual((j["held_up"]["held"], j["held_up"]["answered"], j["held_up"]["quotable"]), (1, 1, False))
+
+    def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
+        """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE
+        12-12 asked for FAILED per ET day; 1,138 stored reviews all read `done`). failures.jsonl only grows: a failed
+        round stays counted after the retry, the window splits it like any review, and before the record starts the
+        count is "not recorded", never 0."""
+        from crucible import stats as ST
+        from crucible.util import record_review_outcome
+        f = TestStats._f
+        with tempfile.TemporaryDirectory() as home:
+            root = os.path.join(home, "reviews")
+            os.makedirs(root)
+            self._store(root, "s1", {"finished": "2026-12-12T00:10:00"}, [f("CR-1", "a")], cost=1.0)
+            self.assertIn("Failed: not recorded", ST.report(ST.collect(root)))
+            record_review_outcome(home, "o__p", "s1", {"status": "failed", "reason": "empty diff"})
+            record_review_outcome(home, "o__p", "s1", {"status": "done"})          # the retry: no new line, nothing erased
+            record_review_outcome(home, "o__crucible", "s9", {"status": "failed", "reason": "self"})
+            lines = [json.loads(x) for x in open(os.path.join(root, "failures.jsonl"))]
+            self.assertEqual(len(lines), 3)                                         # started + two failures
+            self.assertIn("started", lines[0])
+            text = ST.report(ST.collect(root))
+            self.assertIn('Failed: 1 review (record since', text)
+            self.assertIn('e.g. "empty diff"', text)
+            self.assertIn("are not recorded.", text)                                # no --since: earlier ones unknown
+            self.assertIn("Failed: 2 reviews", ST.report(ST.collect(root, include_self=True)))
+            later = ST.collect(root, since="2999-01-01T00:00:00")
+            self.assertTrue(ST.report(later).startswith("No data"))
+            self.assertIn("Failed: 0 reviews (record since", ST.report(later))        # a real zero once the record covers it
+            self.assertNotIn("not recorded", ST.report(later))
 
     def test_until_splits_days_exactly(self):
         """BLAZE 12-10 asked for per-day rows; differencing two --since windows was off by findings repeated across

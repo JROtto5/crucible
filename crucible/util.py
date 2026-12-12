@@ -1,5 +1,5 @@
 """Shared helpers: git, state paths, the model call, budget tracking."""
-import hashlib, json, os, re, shutil, subprocess, threading
+import datetime as dt, hashlib, json, os, re, shutil, subprocess, threading
 
 HOME = os.path.expanduser(os.environ.get("CRUCIBLE_HOME", "~/.crucible"))
 
@@ -253,6 +253,25 @@ def write_json(path, obj):
     with open(tmp, "w") as fh:
         json.dump(obj, fh, indent=1)
     os.replace(tmp, path)
+
+
+FAILURES = "failures.jsonl"   # in reviews/: one line per failed review, never rewritten
+
+
+def record_review_outcome(home, project, sha, record):
+    """Append a failed review to <home>/reviews/failures.jsonl (repo, sha, time, reason). review.json is overwritten by a
+    later round on the same commit, so a failure there is lost once a retry succeeds; this file only grows. The first
+    write of any outcome starts the file with a `started` line, so a reader can tell "no failure since X" from
+    "not recorded" (BLAZE 2026-12-12: an exact zero is a broken read until a second source agrees)."""
+    os.makedirs(os.path.join(home, "reviews"), exist_ok=True)
+    p = os.path.join(home, "reviews", FAILURES)
+    now = dt.datetime.now().isoformat(timespec="seconds")
+    lines = [] if os.path.exists(p) else [{"started": now}]
+    if record.get("status") == "failed":
+        lines.append({"repo": project, "sha": sha, "time": now, "reason": str(record.get("reason") or "")[:300]})
+    if lines:
+        with open(p, "a") as fh:
+            fh.writelines(json.dumps(x) + "\n" for x in lines)
 
 
 def exclude_locally(repo, names=("PR_DRAFT.md", "PR_DRAFT.polished.md", "PR_DRAFT.polish-notes.md", "PR.diff", "PREP.md", "REPLIES.md")):
