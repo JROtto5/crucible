@@ -5167,6 +5167,22 @@ class TestStatsWindow(unittest.TestCase):
             self.assertTrue(ST.report(empty).startswith("No data"))            # only broken records left: say so
             self.assertIn("Unreadable records: 3 files", ST.report(empty))
             self.assertEqual(json.loads(ST.to_json(empty))["window"]["unreadable"][0], os.path.join("o__p", "s2", "review.json"))
+            # self-review CR-ed856072: files are scoped by their project folder, like any review
+            for repo in ("x__y", "me__crucible"):
+                os.makedirs(os.path.join(root, repo, "s1"))
+                with open(os.path.join(root, repo, "s1", "review.json"), "w") as fh:
+                    fh.write("[]")
+            self.assertEqual(len(ST.collect(root, project="o/p")["window"]["unreadable"]), 3)
+            self.assertEqual(ST.collect(root, project="x/y")["window"]["unreadable"], [os.path.join("x__y", "s1", "review.json")])
+            self.assertEqual(len(ST.collect(root)["window"]["unreadable"]), 4)                  # no me__crucible
+            self.assertEqual(len(ST.collect(root, include_self=True)["window"]["unreadable"]), 5)
+            self.assertEqual(ST.collect(root, project="x/y")["window"]["failed"]["unreadable"], 1)  # no project: every scope
+            # a bad byte or a non-string repo in failures.jsonl spoils its own line only (the dropped finding of that round)
+            with open(os.path.join(root, U.FAILURES), "ab") as fh:
+                fh.write(b'{"repo": "o__p", "time": "\xff"}\n\xff\xfe\n{"repo": 5, "time": 7, "reason": "x"}\n')
+            w = ST.collect(root)["window"]
+            self.assertEqual(w["failed"]["unreadable"], 2)
+            self.assertEqual(len(w["failed"]["rows"]), 3)
 
     def test_run_review_records_a_failed_round_that_a_retry_does_not_erase(self):
         """Self-review CR-b1f76d57: the hook in run_review, end to end. A round that raises mid-review ends `failed`;

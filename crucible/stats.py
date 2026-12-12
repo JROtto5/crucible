@@ -104,16 +104,15 @@ def partial_input(rev):
 def _load(root, include_self, project, since=None, until=None):
     reviews, answers, seen, bad = [], {}, [], []
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
-        rev = read_json(p, _BAD)
+        rev, folder = read_json(p, _BAD), os.path.basename(os.path.dirname(os.path.dirname(p)))
         if not isinstance(rev, dict):              # cut short, not JSON, or not an object: a logged skip, never a stop
-            bad.append(os.path.relpath(p, root))
+            if not _out_of_scope(folder, include_self, project):    # its folder names the project it belongs to
+                bad.append(os.path.relpath(p, root))
             continue
         if rev.get("status") != "done":
             continue
-        repo = rev.get("repo") or os.path.basename(os.path.dirname(os.path.dirname(p)))
-        if not include_self and repo.endswith("__crucible"):
-            continue
-        if project and repo != project.replace("/", "__"):
+        repo = str(rev.get("repo") or folder)
+        if _out_of_scope(repo, include_self, project):
             continue
         seen.append(when(rev))
         t = when(rev)
@@ -140,12 +139,16 @@ def _load(root, include_self, project, since=None, until=None):
     return reviews, answers, window
 
 
+def _out_of_scope(repo, include_self, project):
+    return (not include_self and repo.endswith("__crucible")) or bool(project and repo != project.replace("/", "__"))
+
+
 def _failures(path, include_self, project, since, until):
     """-> {"started": first time the record covers or None, "rows": failures in the window}. Read from the
     append-only failures.jsonl, since review.json keeps only the last round on a commit."""
     started, rows, bad = None, [], 0
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8", errors="replace") as fh:     # a bad byte spoils its line, not the read
             for ln in fh:
                 try:
                     x = json.loads(ln)
@@ -157,8 +160,8 @@ def _failures(path, include_self, project, since, until):
                 if "started" in x:
                     started = started or x["started"]
                     continue
-                repo, t = x.get("repo") or "", x.get("time") or ""
-                if (not include_self and repo.endswith("__crucible")) or (project and repo != project.replace("/", "__")):
+                repo, t = str(x.get("repo") or ""), str(x.get("time") or "")
+                if _out_of_scope(repo, include_self, project):
                     continue
                 if (not since or t >= since) and (not until or t < until):
                     rows.append(x)
@@ -403,7 +406,9 @@ def partial_line(w):
 def unreadable_line(w):
     """Stored records stats could not read (BLAZE 12-12: one bad item is a logged skip, never a stop). A review.json
     that is cut short, not JSON, or not an object is left out of every figure above, at any date, since its date
-    can't be read either; so are an unreadable answers.json's answers and failures.jsonl lines that are not objects."""
+    can't be read either; so are an unreadable answers.json's answers and failures.jsonl lines that are not objects.
+    Files are scoped by their project folder like any review; a failure line that isn't an object names no project,
+    so those are counted in every scope."""
     files, lines = w.get("unreadable") or [], (w.get("failed") or {}).get("unreadable", 0)
     if not files and not lines:
         return "Unreadable records: none (every stored review.json and answers.json, and every failure line, parsed)."
