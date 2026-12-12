@@ -5177,12 +5177,13 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(len(ST.collect(root)["window"]["unreadable"]), 4)                  # no me__crucible
             self.assertEqual(len(ST.collect(root, include_self=True)["window"]["unreadable"]), 5)
             self.assertEqual(ST.collect(root, project="x/y")["window"]["failed"]["unreadable"], 1)  # no project: every scope
-            # a bad byte or a non-string repo in failures.jsonl spoils its own line only (the dropped finding of that round)
+            # never a crash on failures.jsonl: a bad byte inside a string is replaced and its row kept; a line that is not
+            # JSON at all is counted unreadable; a non-string repo/time is read as text (a finding round 2's verifier dropped)
             with open(os.path.join(root, U.FAILURES), "ab") as fh:
                 fh.write(b'{"repo": "o__p", "time": "\xff"}\n\xff\xfe\n{"repo": 5, "time": 7, "reason": "x"}\n')
             w = ST.collect(root)["window"]
             self.assertEqual(w["failed"]["unreadable"], 2)
-            self.assertEqual(len(w["failed"]["rows"]), 3)
+            self.assertEqual([(r["repo"], r["time"]) for r in w["failed"]["rows"][1:]], [("o__p", "\ufffd"), (5, 7)])
 
     def test_run_review_records_a_failed_round_that_a_retry_does_not_erase(self):
         """Self-review CR-b1f76d57: the hook in run_review, end to end. A round that raises mid-review ends `failed`;
