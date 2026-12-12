@@ -5092,7 +5092,8 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
-                                 "no_work": [], "partial": [], "failed": {"started": None, "rows": []}})
+                                 "no_work": [], "partial": [], "unreadable": [],
+                                 "failed": {"started": None, "rows": [], "unreadable": 0}})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5131,6 +5132,114 @@ class TestStatsWindow(unittest.TestCase):
             self.assertTrue(ST.report(later).startswith("No data"))
             self.assertIn("Failed: 0 reviews (record since", ST.report(later))        # a real zero once the record covers it
             self.assertNotIn("not recorded", ST.report(later))
+
+    def test_unreadable_records_are_counted_skips_not_a_crash(self):
+        """BLAZE 12-12: one bad item in a loop is a logged skip, never a stop. A review.json holding a list, or a
+        failures.jsonl line holding a number, raised and stopped `stats`; a cut-short review.json was dropped silently,
+        so a store of broken records printed "No data ... nothing was stored". Each is now skipped and counted."""
+        from crucible import stats as ST
+        f = TestStats._f
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "s1", {"finished": "2026-12-12T00:10:00"}, [f("CR-1", "a")], cost=1.0)
+            self.assertIn("Unreadable records: none", ST.report(ST.collect(root)))
+            for sha, body in (("s2", "[1]"), ("s3", '{"status": "done",'), ("s4", "")):
+                os.makedirs(os.path.join(root, "o__p", sha))
+                with open(os.path.join(root, "o__p", sha, "review.json"), "w") as fh:
+                    fh.write(body)
+            with open(os.path.join(root, "o__p", "s1", "answers.json"), "w") as fh:
+                fh.write('{"CR-1": "fixed"}')                     # an object, but an answer that isn't one: skipped
+            with open(os.path.join(root, U.FAILURES), "w") as fh:
+                fh.write('{"started": "2026-12-12T00:00:00"}\n5\n{"repo": "o__p", "sha": "s9", "time": "2026-12-12T01:00:00",'
+                         ' "reason": "limit"}\n\n')
+            s = ST.collect(root)
+            self.assertEqual((s["overall"]["reviews"], s["overall"]["unique"], s["overall"]["unanswered"]), (1, 1, 1))
+            self.assertEqual(sorted(s["window"]["unreadable"]),
+                             [os.path.join("o__p", x, "review.json") for x in ("s2", "s3", "s4")])
+            self.assertEqual(s["window"]["failed"]["unreadable"], 1)          # the blank line is not counted
+            text = ST.report(s)
+            self.assertIn("Failed: 1 review", text)
+            self.assertIn("Unreadable records: 3 files, e.g. o__p/s2/review.json; 1 failure line. Skipped", text)
+            with open(os.path.join(root, "o__p", "s1", "answers.json"), "w") as fh:
+                fh.write("[]")                                    # not an object: the whole file is counted
+            self.assertIn(os.path.join("o__p", "s1", "answers.json"), ST.collect(root)["window"]["unreadable"])
+            os.remove(os.path.join(root, "o__p", "s1", "review.json"))
+            empty = ST.collect(root)
+            self.assertTrue(ST.report(empty).startswith("No data"))            # only broken records left: say so
+            self.assertIn("Unreadable records: 3 files", ST.report(empty))
+            self.assertEqual(json.loads(ST.to_json(empty))["window"]["unreadable"][0], os.path.join("o__p", "s2", "review.json"))
+
+    def test_run_review_records_a_failed_round_that_a_retry_does_not_erase(self):
+        """Self-review CR-b1f76d57: the hook in run_review, end to end. A round that raises mid-review ends `failed`;
+        a --force retry of the same commit ends `done` and rewrites review.json, but failures.jsonl keeps the failed
+        round."""
+        from unittest import mock
+        from crucible import stats as ST
+        repo = make_repo({"app.py": "x = 1\n"}, {"app.py": "x = 2\n"})
+        parse, state = V.diff_mod.parse, {"fail": True}
+
+        def flaky_parse(text):
+            if state["fail"]:
+                raise RuntimeError("disk read cut short")
+            return parse(text)
+
+        def fake(prompt, model, schema, cwd, *a, **kw):
+            if "findings" in schema["properties"]:
+                return {"summary": "ok", "findings": []}, 0.01
+            return {"keep": True, "severity": "low", "method": "read", "actions": "", "evidence": "", "confidence": "high"}, 0
+        home = tempfile.mkdtemp(prefix="crucible-home-")
+        with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
+                mock.patch.object(V, "claude", fake), mock.patch.object(V.diff_mod, "parse", flaky_parse), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}):
+            d = V.run_review(repo, "main", offline=True, skip_checks=True, log=lambda *_: None)
+            self.assertEqual(U.read_json(os.path.join(d, "review.json"))["reason"], "RuntimeError: disk read cut short")
+            state["fail"] = False
+            d2 = V.run_review(repo, "main", force=True, fresh=True, offline=True, skip_checks=True, log=lambda *_: None)
+            self.assertEqual(d2, d)
+            self.assertEqual(U.read_json(os.path.join(d, "review.json"))["status"], "done")
+        rows = [json.loads(x) for x in open(os.path.join(home, "reviews", U.FAILURES))]
+        self.assertEqual(len([r for r in rows if "started" not in r]), 1)
+        self.assertIn("Failed: 1 review", ST.report(ST.collect(os.path.join(home, "reviews"))))
+        shutil.rmtree(home, ignore_errors=True)
+
+    def test_failed_line_window_before_the_record_and_a_row_without_reason(self):
+        """Self-review CR-fb84dc3c: a window that ends at or before the record's start is unknown, not "Failed: 0";
+        one that straddles it counts and says what's missing. CR-cfe520e9: a row with no reason still prints."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, U.FAILURES), "w") as fh:
+                fh.write('{"started": "2026-12-12T00:10:00"}\n{"repo": "o__p", "sha": "s1", "time": "2026-12-12T05:00:00"}\n')
+            line = lambda **kw: ST.failed_line(ST.collect(root, **kw)["window"])
+            self.assertEqual(line(since="2026-12-11T00:00:00", until="2026-12-12T00:00:00"),
+                             "Failed: not recorded (this window ends before the failure record starts, 2026-12-12 00:10).")
+            self.assertTrue(line(until="2026-12-12T00:10:00").startswith("Failed: not recorded"))   # ends at the start
+            straddle = line(since="2026-12-11T00:00:00", until="2026-12-13T00:00:00")
+            self.assertTrue(straddle.startswith('Failed: 1 review (record since 2026-12-12 00:10, e.g. "?").'), straddle)
+            self.assertIn("Failures before 2026-12-12 00:10 are not recorded.", straddle)
+            self.assertNotIn("not recorded", line(since="2026-12-12T00:10:00", until="2026-12-13T00:00:00"))
+
+    def test_an_unwritable_failure_record_does_not_fail_the_review(self):
+        """Self-review CR-d87d6cb4: the failure record is written after review.json; an OSError there (here
+        failures.jsonl is a directory) is logged, and run_review still updates the branch history and returns."""
+        from unittest import mock
+        repo = make_repo({"app.py": "x = 1\n"}, {"app.py": "x = 2\n"})
+
+        def broken_parse(text):
+            raise RuntimeError("parse failed")
+
+        def fake(prompt, model, schema, cwd, *a, **kw):
+            if "findings" in schema["properties"]:
+                return {"summary": "ok", "findings": []}, 0.01
+            return {"keep": True, "severity": "low", "method": "read", "actions": "", "evidence": "", "confidence": "high"}, 0
+        home, logged = tempfile.mkdtemp(prefix="crucible-home-"), []
+        os.makedirs(os.path.join(home, "reviews", U.FAILURES))
+        with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
+                mock.patch.object(V, "claude", fake), mock.patch.object(V.diff_mod, "parse", broken_parse), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}):
+            d = V.run_review(repo, "main", offline=True, skip_checks=True, log=logged.append)
+            self.assertEqual(U.read_json(os.path.join(d, "review.json"))["status"], "failed")
+            self.assertTrue(U.read_json(os.path.join(U.project_dir(os.path.basename(os.path.dirname(d))), "branches.json")))
+        self.assertTrue(any("couldn't append to the failure record" in str(x) for x in logged))
+        shutil.rmtree(home, ignore_errors=True)
 
     def test_until_splits_days_exactly(self):
         """BLAZE 12-10 asked for per-day rows; differencing two --since windows was off by findings repeated across

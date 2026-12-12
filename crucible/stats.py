@@ -31,6 +31,7 @@ from .review import budget_cut
 from .util import FAILURES, SEV, TOKEN_KINDS, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
+_BAD = object()     # read_json's default: the file is there but could not be parsed
 
 
 def _norm(title):
@@ -101,10 +102,13 @@ def partial_input(rev):
 
 
 def _load(root, include_self, project, since=None, until=None):
-    reviews, answers, seen = [], {}, []
+    reviews, answers, seen, bad = [], {}, [], []
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
-        rev = read_json(p)
-        if not rev or rev.get("status") != "done":
+        rev = read_json(p, _BAD)
+        if not isinstance(rev, dict):              # cut short, not JSON, or not an object: a logged skip, never a stop
+            bad.append(os.path.relpath(p, root))
+            continue
+        if rev.get("status") != "done":
             continue
         repo = rev.get("repo") or os.path.basename(os.path.dirname(os.path.dirname(p)))
         if not include_self and repo.endswith("__crucible"):
@@ -115,8 +119,13 @@ def _load(root, include_self, project, since=None, until=None):
         t = when(rev)
         if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
             reviews.append((repo, rev))
-        for fid, a in (read_json(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}).items():
-            if a and a.get("disposition") in DISPOSITIONS:
+        ap = os.path.join(os.path.dirname(p), "answers.json")
+        ans = read_json(ap, _BAD) if os.path.exists(ap) else {}
+        if not isinstance(ans, dict):
+            bad.append(os.path.relpath(ap, root))
+            ans = {}
+        for fid, a in ans.items():
+            if isinstance(a, dict) and a.get("disposition") in DISPOSITIONS:
                 prev = answers.get((repo, fid))
                 if prev is None or (a.get("at") or "") >= (prev.get("at") or ""):
                     answers[(repo, fid)] = a
@@ -125,7 +134,8 @@ def _load(root, include_self, project, since=None, until=None):
               "newest": max(dated) if dated else None, "in_window": len(reviews),
               "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
               "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
-              "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None]}
+              "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None],
+              "unreadable": bad}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
     return reviews, answers, window
 
@@ -133,13 +143,16 @@ def _load(root, include_self, project, since=None, until=None):
 def _failures(path, include_self, project, since, until):
     """-> {"started": first time the record covers or None, "rows": failures in the window}. Read from the
     append-only failures.jsonl, since review.json keeps only the last round on a commit."""
-    started, rows = None, []
+    started, rows, bad = None, [], 0
     try:
         with open(path) as fh:
             for ln in fh:
                 try:
                     x = json.loads(ln)
                 except ValueError:
+                    x = None
+                if not isinstance(x, dict):
+                    bad += ln.strip() != ""
                     continue
                 if "started" in x:
                     started = started or x["started"]
@@ -151,7 +164,7 @@ def _failures(path, include_self, project, since, until):
                     rows.append(x)
     except OSError:
         pass
-    return {"started": started, "rows": rows}
+    return {"started": started, "rows": rows, "unreadable": bad}
 
 
 def failed_line(w):
@@ -161,9 +174,11 @@ def failed_line(w):
     if not f.get("started"):
         return "Failed: not recorded (no failure record yet; review.json keeps only a commit's last round)."
     start = f["started"].replace("T", " ")[:16]
+    if w.get("until") and w["until"] <= f["started"]:     # the whole window is before the record: unknown, not 0
+        return f"Failed: not recorded (this window ends before the failure record starts, {start})."
     gap = f" Failures before {start} are not recorded." if not w.get("since") or w["since"] < f["started"] else ""
     rows = f.get("rows") or []
-    eg = f", e.g. \"{rows[0]['reason'][:80]}\"" if rows else ""
+    eg = f", e.g. \"{str(rows[0].get('reason') or '?')[:80]}\"" if rows else ""
     return f"Failed: {len(rows)} review{'' if len(rows) == 1 else 's'} (record since {start}{eg}).{gap}"
 
 
@@ -305,7 +320,8 @@ def report(s):
             f" {span(w)}" if windowed(w) else " stored")
         where = "in this window" if windowed(w) else "here"
         return (f"No data: no finished review{scope}. {_source(w)}\n"
-                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}")
+                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n"
+                f"{unreadable_line(w)}")
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
     out = [head, "-" * len(head)] + [_line(p.replace("__", "/", 1), r) for p, r in s["projects"].items()]
@@ -327,6 +343,7 @@ def report(s):
     out.append(no_work_line(w))
     out.append(partial_line(w))
     out.append(failed_line(w))
+    out.append(unreadable_line(w))
     out.append(tokens_line(s))
     if windowed(w):
         out.append(f"Window: reviews finished {span(w)}: {w['in_window']} of {w['stored']}.")
@@ -381,6 +398,19 @@ def partial_line(w):
     files = sum(len(p) for p in part)
     return (f"Partial input: {len(part)} of {worked} reviews with model work (coverage incomplete; {files} changed "
             f"file{'' if files == 1 else 's'} never reviewed). Their findings stay in the held figure.")
+
+
+def unreadable_line(w):
+    """Stored records stats could not read (BLAZE 12-12: one bad item is a logged skip, never a stop). A review.json
+    that is cut short, not JSON, or not an object is left out of every figure above, at any date, since its date
+    can't be read either; so are an unreadable answers.json's answers and failures.jsonl lines that are not objects."""
+    files, lines = w.get("unreadable") or [], (w.get("failed") or {}).get("unreadable", 0)
+    if not files and not lines:
+        return "Unreadable records: none (every stored review.json and answers.json, and every failure line, parsed)."
+    parts = ([f"{len(files)} file{'' if len(files) == 1 else 's'}, e.g. {files[0]}"] if files else []) + (
+        [f"{lines} failure line{'' if lines == 1 else 's'}"] if lines else [])
+    return (f"Unreadable records: {'; '.join(parts)}. Skipped and left out of every figure here, "
+            f"whatever their date; the figures may undercount.")
 
 
 def builds_line(w):

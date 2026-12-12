@@ -3562,7 +3562,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     if lens:
         record["lens"] = True
     write_json(os.path.join(d, "review.json"), record)
-    record_review_outcome(HOME, project, sha, record)   # append-only: a later round can't erase this failure
+    try:
+        record_review_outcome(HOME, project, sha, record)   # append-only: a later round can't erase this failure
+    except OSError as e:                                    # a count aid only: never fail the finished review over it
+        log(f"  note: couldn't append to the failure record: {e}")
     if lens:
         tracked_now = {p for p in git(repo, "ls-files", "-z", check=False).split("\0") if p}   # an untracked draft never anchors a row
         write_json(os.path.join(d, "lens.json"), lens_findings(record, repo, nits, tracked_now))
