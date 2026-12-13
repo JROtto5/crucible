@@ -5091,7 +5091,7 @@ class TestStatsWindow(unittest.TestCase):
             o, w = s["overall"], s["window"]
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
-                                 "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2},
+                                 "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [],
                                  "failed": {"started": None, "rows": [], "unreadable": 0}})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
@@ -5132,6 +5132,22 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(json.loads(ST.to_json(s))["spread"]["cost_usd"]["max"], 4.8)
         self.assertEqual(ST._tail([]), {"n": 0})
         self.assertEqual(ST._seconds({"started": "x", "finished": "2026-12-12T10:00:00"}), None)
+
+    def test_stats_counts_the_stored_verdict(self):
+        """Check-ins to BLAZE quoted GREEN by reading review.json by hand; stats now counts the stored `verdict` per
+        window, and a review without the field (stored before 377bc85, or holding junk) is counted apart, never as
+        GREEN or NOT_GREEN."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            for sha, v in (("g1", "GREEN"), ("g2", "GREEN"), ("n1", "NOT_GREEN"), ("old", None), ("junk", 7)):
+                self._store(root, sha, dict({"finished": "2026-12-13T08:00:00"}, **({"verdict": v} if v else {})))
+            self._store(root, "early", {"finished": "2026-12-12T08:00:00", "verdict": "NOT_GREEN"})
+            s = ST.collect(root, since="2026-12-13")
+            self.assertEqual(s["window"]["verdicts"], {"GREEN": 2, "NOT_GREEN": 1, "none": 2})
+            self.assertIn("Stored verdict: 2 GREEN, 1 NOT_GREEN, 2 without the field", ST.report(s))
+            self.assertEqual(json.loads(ST.to_json(s))["window"]["verdicts"]["GREEN"], 2)
+            self._store(root, "f1", {"finished": "2026-12-13T09:00:00", "verdict": "FAILED"})
+            self.assertIn("1 NOT_GREEN, 1 FAILED, 2 without", ST.report(ST.collect(root, since="2026-12-13")))
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
         """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE

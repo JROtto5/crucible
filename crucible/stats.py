@@ -132,6 +132,7 @@ def _load(root, include_self, project, since=None, until=None):
     window = {"since": since, "until": until, "project": project, "stored": len(seen), "undated": len(seen) - len(dated),
               "newest": max(dated) if dated else None, "in_window": len(reviews),
               "builds": dict(collections.Counter(rev.get("crucible_sha") or "unstamped" for _, rev in reviews)),
+              "verdicts": dict(collections.Counter(_stored_verdict(rev) for _, rev in reviews)),
               "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
               "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None],
               "unreadable": bad}
@@ -398,6 +399,7 @@ def report(s):
     out.append(partial_line(w))
     out.append(failed_line(w))
     out.append(unreadable_line(w))
+    out.append(verdicts_line(w))
     out.append(tokens_line(s))
     if windowed(w):
         out.append(f"Window: reviews finished {span(w)}: {w['in_window']} of {w['stored']}.")
@@ -467,6 +469,22 @@ def unreadable_line(w):
         [f"{lines} failure line{'' if lines == 1 else 's'}"] if lines else [])
     return (f"Unreadable records: {'; '.join(parts)}. Skipped and left out of every figure here, "
             f"whatever their date; the figures may undercount.")
+
+
+def _stored_verdict(rev):
+    """review.json's stored `verdict` (377bc85; rewritten by `crucible answer` since 8c8de3e), or "none" when the
+    record predates the field or holds something else. Never recomputed here: this counts what the store says."""
+    v = rev.get("verdict")
+    return v if v in ("GREEN", "NOT_GREEN", "FAILED") else "none"
+
+
+def verdicts_line(w):
+    """The window's reviews by their stored verdict, so a check-in can quote GREEN counts from the store, not a SHA
+    chain. A review without the field is counted apart, never as GREEN or NOT_GREEN."""
+    v = w.get("verdicts") or {}
+    failed = f", {v['FAILED']} FAILED" if v.get("FAILED") else ""
+    return (f"Stored verdict: {v.get('GREEN', 0)} GREEN, {v.get('NOT_GREEN', 0)} NOT_GREEN{failed}, "
+            f"{v.get('none', 0)} without the field (stored before 2026-12-12 377bc85).")
 
 
 def builds_line(w):
