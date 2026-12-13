@@ -12327,6 +12327,26 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self.assertEqual(sorted(U.read_json(os.path.join(d, "answers.json"))), ["f-1-x", "f-2-y"])
         self.assertEqual(U.read_json(p)["verdict"], "GREEN")
 
+    def test_two_answers_at_once_both_land_on_an_ancestor(self):
+        """Self-review CR-97f6ca92: the same race on the ancestor path (the review is HEAD~1's): another answer written
+        after the ancestor lookup is kept."""
+        from unittest import mock
+        cli, repo, d = self._setup()
+        p = os.path.join(d, "review.json")
+        rev = U.read_json(p)
+        rev["findings"].append({"id": "f-2-y", "severity": "low"})
+        U.write_json(p, rev)
+        real = cli._answer_ancestor
+
+        def found_then_other_answer(*a, **kw):
+            out = real(*a, **kw)
+            U.write_json(os.path.join(d, "answers.json"), {"f-2-y": {"disposition": "refuted", "note": "o"}})
+            return out
+        with mock.patch.object(cli, "_answer_ancestor", found_then_other_answer):
+            self._answer(cli, repo, "f-1-x")
+        self.assertEqual(sorted(U.read_json(os.path.join(d, "answers.json"))), ["f-1-x", "f-2-y"])
+        self.assertEqual(U.read_json(p)["verdict"], "GREEN")
+
     def test_answer_rereads_a_review_that_finished_meanwhile(self):
         """CR-c3c8daca's other half: a review that finished between the read and the lock is re-read under the lock.
         If it no longer has the finding, nothing is written; if it does, its record (not the old one) is kept."""

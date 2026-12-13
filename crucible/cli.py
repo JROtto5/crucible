@@ -95,7 +95,6 @@ def cmd_answer(a):
                          + ". Pass --any-branch to answer it there.")
             via = (f"{sha[:10]} ({where}: not on HEAD's last {ANSWER_ANCESTORS} first-parent commits"
                    + (f"; newest of {others + 1} stored reviews with it" if others else "") + ")")
-        ans = read_json(os.path.join(d, "answers.json"), {}) or {}
         # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
         print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
               "reaches it only if that is the last reviewed commit and the cited lines are unchanged.")
