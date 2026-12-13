@@ -5218,6 +5218,36 @@ class TestStatsWindow(unittest.TestCase):
         self.assertIn("Failed: 1 review", ST.report(ST.collect(os.path.join(home, "reviews"))))
         shutil.rmtree(home, ignore_errors=True)
 
+    def test_stored_review_carries_its_verdict(self):
+        """Check-in 2026-12-12 18:00 ET: review.json had no verdict field, so check-ins cited a SHA chain. The stored
+        record now carries the verdict `crucible answer` would print at that moment: FAILED for a failed round, and
+        for a done one the same verdict() rule (here GREEN: no findings, full coverage)."""
+        from unittest import mock
+        repo = make_repo({"app.py": "x = 1\n"}, {"app.py": "x = 2\n"})
+        parse, state = V.diff_mod.parse, {"fail": True}
+
+        def flaky_parse(text):
+            if state["fail"]:
+                raise RuntimeError("cut short")
+            return parse(text)
+
+        def fake(prompt, model, schema, cwd, *a, **kw):
+            if "findings" in schema["properties"]:
+                return {"summary": "ok", "findings": []}, 0.01
+            return {"keep": True, "severity": "low", "method": "read", "actions": "", "evidence": "", "confidence": "high"}, 0
+        home = tempfile.mkdtemp(prefix="crucible-home-")
+        with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), \
+                mock.patch.object(V, "claude", fake), mock.patch.object(V.diff_mod, "parse", flaky_parse), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}):
+            d = V.run_review(repo, "main", offline=True, skip_checks=True, log=lambda *_: None)
+            self.assertEqual(U.read_json(os.path.join(d, "review.json"))["verdict"], "FAILED")
+            state["fail"] = False
+            V.run_review(repo, "main", force=True, fresh=True, offline=True, skip_checks=True, log=lambda *_: None)
+            rev = U.read_json(os.path.join(d, "review.json"))
+            self.assertEqual(rev["verdict"], V.verdict(rev, {})[0])
+            self.assertEqual(rev["verdict"], "GREEN")
+        shutil.rmtree(home, ignore_errors=True)
+
     def test_failed_line_window_before_the_record_and_a_row_without_reason(self):
         """Self-review CR-fb84dc3c: a window that ends at or before the record's start is unknown, not "Failed: 0";
         one that straddles it counts and says what's missing. CR-cfe520e9: a row with no reason still prints."""
