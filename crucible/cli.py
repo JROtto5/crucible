@@ -101,7 +101,11 @@ def cmd_answer(a):
               "reaches it only if that is the last reviewed commit and the cited lines are unchanged.")
     ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
     write_json(os.path.join(d, "answers.json"), ans)
-    print(f"{a.id} → {a.disposition}. Verdict now {verdict(rev, ans)[0]}" + (f" for {via}, not HEAD" if via else ""))
+    v = verdict(rev, ans)[0]
+    if rev and rev.get("verdict") != v:   # review.json's stored verdict follows the answers (377bc85 set it at write only)
+        rev["verdict"] = v
+        write_json(os.path.join(d, "review.json"), rev)
+    print(f"{a.id} → {a.disposition}. Verdict now {v}" + (f" for {via}, not HEAD" if via else ""))
 
 
 ANSWER_ANCESTORS = 10
