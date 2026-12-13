@@ -5104,6 +5104,35 @@ class TestStatsWindow(unittest.TestCase):
             self.assertTrue(j["answered"])
             self.assertEqual((j["held_up"]["held"], j["held_up"]["answered"], j["held_up"]["quotable"]), (1, 1, False))
 
+    def test_cost_and_wall_time_tail_next_to_the_mean(self):
+        """BLAZE 12-13: a median (or the table's mean) alone reads healthy while the tail is the problem. stats prints
+        cost and wall time per review as median, p90 and max, names the max review, never quotes a p90 under 10
+        reviews, and counts a review without both times apart instead of as 0 s."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            for i in range(9):          # nine 2-minute $0.40 reviews
+                self._store(root, f"s{i}", {"started": f"2026-12-12T0{i}:00:00", "finished": f"2026-12-12T0{i}:02:00"},
+                            cost=0.40)
+            text = ST.report(ST.collect(root))
+            self.assertIn("p90 not quoted (n=9 < 10)", text)
+            self._store(root, "big", {"started": "2026-12-12T10:00:00", "finished": "2026-12-12T10:30:05"}, cost=4.80)
+            self._store(root, "old", {"finished": "2026-12-12T11:00:00"}, cost=0.40)         # no start time
+            s = ST.collect(root)
+            sp = s["spread"]
+            self.assertEqual((sp["cost_usd"]["n"], sp["cost_usd"]["median"], sp["cost_usd"]["max"]), (11, 0.40, 4.80))
+            self.assertEqual(sp["cost_usd"]["p90"], 0.40)              # nearest rank: the 10th of 11
+            self.assertEqual(sp["cost_usd"]["max_at"], "o/p @ big")
+            self.assertEqual((sp["wall_s"]["n"], sp["wall_s"]["median"], sp["wall_s"]["max"]), (10, 120.0, 1805.0))
+            self.assertEqual(sp["wall_untimed"], 1)
+            text = ST.report(s)
+            self.assertIn("Per review (n=11; the $/rev column is the mean): cost median $0.40, p90 $0.40, max $4.80 "
+                          "(o/p @ big); wall time median 2m00s, p90 2m00s, max 30m05s (o/p @ big); 1 without a "
+                          "usable start and finish time left out of wall time.", text)
+            self.assertIn("  $0.80  ", text)                           # the mean column: twice the median here
+            self.assertEqual(json.loads(ST.to_json(s))["spread"]["cost_usd"]["max"], 4.8)
+        self.assertEqual(ST._tail([]), {"n": 0})
+        self.assertEqual(ST._seconds({"started": "x", "finished": "2026-12-12T10:00:00"}), None)
+
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
         """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE
         12-12 asked for FAILED per ET day; 1,138 stored reviews all read `done`). failures.jsonl only grows: a failed

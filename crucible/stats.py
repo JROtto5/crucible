@@ -25,7 +25,7 @@ reviews. A failed review's tokens are not counted, as its cost isn't.
 A "done" review whose review passes all failed (a limit, a refused model, the budget) reviewed nothing. Its empty
 findings are not a clean change, so the report counts it on its own line ("done with no model work") and leaves it
 out of the token figures, where its near-zero tokens would pull the per-review mean down."""
-import collections, glob, json, math, os, re
+import collections, datetime as dt, glob, json, math, os, re
 
 from .review import budget_cut
 from .util import FAILURES, SEV, TOKEN_KINDS, no_review_pass, read_json
@@ -273,10 +273,60 @@ def collect(root, include_self=False, project=None, since=None, metered_only=Fal
         if a:
             oa.setdefault(src, collections.Counter())[a["disposition"]] += 1
     overall["other_answers"] = {k: dict(v) for k, v in sorted(oa.items())}
-    out = {"overall": overall, "projects": dict(sorted(per.items())), "window": window}
+    out = {"overall": overall, "projects": dict(sorted(per.items())), "window": window, "spread": spread(reviews)}
     if not metered_only:
         out["metered"] = collect(root, include_self, project, since, metered_only=True, until=until)["overall"]
     return out
+
+
+TAIL_N = 10      # reviews before a p90 means more than "the second-largest"
+
+
+def _seconds(rev):
+    """Wall time of a stored review (started -> finished) in seconds; None when either end is missing or unreadable."""
+    try:
+        return (dt.datetime.fromisoformat(rev["finished"]) - dt.datetime.fromisoformat(rev["started"])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _tail(vals):
+    """(value, label) pairs -> {"n", "median", "p90", "max", "max_at"}; p90 is nearest-rank and None below TAIL_N."""
+    if not vals:
+        return {"n": 0}
+    v = sorted(vals, key=lambda x: x[0])
+    n = len(v)
+    mid = (v[(n - 1) // 2][0] + v[n // 2][0]) / 2
+    return {"n": n, "median": mid, "p90": v[math.ceil(0.9 * n) - 1][0] if n >= TAIL_N else None,
+            "max": v[-1][0], "max_at": v[-1][1]}
+
+
+def spread(reviews):
+    """Cost and wall time per review as median, p90 and max (BLAZE 12-13: a median, or the table's mean, alone reads
+    healthy while the tail is the problem). Same reviews as the $/rev mean. Wall time needs both `started` and
+    `finished`; a review missing one, or finishing before it started, is counted apart, never as 0 s."""
+    label = lambda repo, rev: f"{repo.replace('__', '/', 1)} @ {str(rev.get('sha') or '?')[:7]}"
+    cost = [(float(rev.get("cost_usd") or 0), label(repo, rev)) for repo, rev in reviews]
+    wall = [(t, label(repo, rev)) for repo, rev in reviews if (t := _seconds(rev)) is not None and t >= 0]
+    return {"cost_usd": _tail(cost), "wall_s": _tail(wall), "wall_untimed": len(reviews) - len(wall)}
+
+
+def _dur(s):
+    s = round(s)
+    return f"{s // 60}m{s % 60:02d}s" if s >= 60 else f"{s}s"
+
+
+def spread_line(sp):
+    """One line: cost and wall time per review, median / p90 / max, the max named so its review can be opened."""
+    def part(name, t, fmt):
+        if not t["n"]:
+            return f"{name} not recorded"
+        p90 = fmt(t["p90"]) if t["p90"] is not None else f"not quoted (n={t['n']} < {TAIL_N})"
+        return f"{name} median {fmt(t['median'])}, p90 {p90}, max {fmt(t['max'])} ({t['max_at']})"
+    c, w = sp["cost_usd"], sp["wall_s"]
+    untimed = f"; {sp['wall_untimed']} without a usable start and finish time left out of wall time" if sp["wall_untimed"] else ""
+    return (f"Per review (n={c['n']}; the $/rev column is the mean): {part('cost', c, lambda x: f'${x:.2f}')}; "
+            f"{part('wall time', w, _dur)}{untimed}.")
 
 
 def held_up(r):
@@ -341,6 +391,7 @@ def report(s):
             out.append(f"Held up covers only answered findings: {o['unanswered']} of {o['kept']} kept are unanswered.")
             if h[0]:
                 out.append(f"Cost per held-up finding: ${o['cost'] / h[0]:.2f} (${o['cost']:.2f} over {h[0]}).")
+    out.append(spread_line(s["spread"]))
     out.append(later_touched_line(o))
     out.append(other_answers_line(o))
     out.append(no_work_line(w))
@@ -481,6 +532,7 @@ def to_json(s):
     ci = wilson(*h) if h else None
     return json.dumps({"answered": True, "overall": plain(s["overall"]),
                        "projects": {k: plain(v) for k, v in s["projects"].items()}, "window": s["window"],
+                       "spread": s["spread"],
                        "held_up": {"held": h[0], "answered": h[1], "wilson95": [round(ci[0], 4), round(ci[1], 4)],
                                    "quotable": h[1] >= QUOTE_N} if h else None,
                        "tokens": tokens(s) or {"answered": False, "reason": "not recorded"}}, indent=1)
