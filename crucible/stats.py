@@ -475,15 +475,14 @@ def _stored_verdict(rev):
     """review.json's stored `verdict` (377bc85; rewritten by `crucible answer` since 8c8de3e), or "none" when the
     record predates the field or holds something else. Never recomputed here: this counts what the store says."""
     v = rev.get("verdict")
-    return v if v in ("GREEN", "NOT_GREEN", "FAILED") else "none"
+    return v if v in ("GREEN", "NOT_GREEN") else "none"     # stats reads only done reviews, which never store FAILED
 
 
 def verdicts_line(w):
     """The window's reviews by their stored verdict, so a check-in can quote GREEN counts from the store, not a SHA
     chain. A review without the field is counted apart, never as GREEN or NOT_GREEN."""
     v = w.get("verdicts") or {}
-    failed = f", {v['FAILED']} FAILED" if v.get("FAILED") else ""
-    return (f"Stored verdict: {v.get('GREEN', 0)} GREEN, {v.get('NOT_GREEN', 0)} NOT_GREEN{failed}, "
+    return (f"Stored verdict: {v.get('GREEN', 0)} GREEN, {v.get('NOT_GREEN', 0)} NOT_GREEN, "
             f"{v.get('none', 0)} without the field (stored before 2026-12-12 377bc85).")
 
 
