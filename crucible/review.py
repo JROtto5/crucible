@@ -3561,6 +3561,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     record.update(token_fields(budget, tok_split), crucible_sha=crucible_build())
     if lens:
         record["lens"] = True
+    try:   # the verdict `crucible answer` would print now, so a check-in can cite it (recomputed on answer: not yet)
+        record["verdict"] = verdict(record, read_json(os.path.join(d, "answers.json"), {}) or {})[0]
+    except (KeyError, TypeError, AttributeError) as e:   # a record missing a field: no verdict stored, said so
+        log(f"  note: couldn't compute the stored verdict: {type(e).__name__}: {e}")
     write_json(os.path.join(d, "review.json"), record)
     try:
         record_review_outcome(HOME, project, sha, record)   # append-only: a later round can't erase this failure
