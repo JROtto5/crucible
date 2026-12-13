@@ -12305,6 +12305,28 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self._answer(cli, repo, "f-1-x")                                   # lock released: it goes through
         self.assertEqual(U.read_json(os.path.join(d, "review.json"))["verdict"], "GREEN")
 
+    def test_two_answers_at_once_both_land(self):
+        """Self-review of 3cd9694 (dropped as pre-existing, fixed anyway): answers.json was read before the lock, so
+        an answer written by another `crucible answer` in between was overwritten. It is re-read under the lock."""
+        from unittest import mock
+        from crucible import review as R
+        cli, repo, _ = self._setup()
+        d = os.path.join(V.HOME, "reviews", U.project_key(repo), sh(repo, "git", "rev-parse", "HEAD"))
+        os.makedirs(d, exist_ok=True)     # HEAD's own review: answers.json is read once, by load()
+        p = os.path.join(d, "review.json")
+        U.write_json(p, {"status": "done", "coverage": {"complete": True}, "checks": {},
+                         "findings": [{"id": "f-1-x", "severity": "low"}, {"id": "f-2-y", "severity": "low"}]})
+        real_load = R.load
+
+        def load_then_other_answer(r):   # the other answer lands after this one read answers.json
+            out = real_load(r)
+            U.write_json(os.path.join(d, "answers.json"), {"f-2-y": {"disposition": "refuted", "note": "o"}})
+            return out
+        with mock.patch.object(R, "load", load_then_other_answer):
+            self._answer(cli, repo, "f-1-x")
+        self.assertEqual(sorted(U.read_json(os.path.join(d, "answers.json"))), ["f-1-x", "f-2-y"])
+        self.assertEqual(U.read_json(p)["verdict"], "GREEN")
+
     def test_answer_rereads_a_review_that_finished_meanwhile(self):
         """CR-c3c8daca's other half: a review that finished between the read and the lock is re-read under the lock.
         If it no longer has the finding, nothing is written; if it does, its record (not the old one) is kept."""

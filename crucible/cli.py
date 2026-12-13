@@ -110,7 +110,7 @@ def cmd_answer(a):
                 sys.exit(f"the review of {sha[:10]} changed while answering and no longer has {a.id} "
                          "(nothing was written); run `crucible status` and answer again")
             rev = now
-            ans = dict(read_json(os.path.join(d, "answers.json"), {}) or {})
+        ans = dict(read_json(os.path.join(d, "answers.json"), {}) or {})   # another answer may have written since
         ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
         write_json(os.path.join(d, "answers.json"), ans)
         v = verdict(rev, ans)[0]
