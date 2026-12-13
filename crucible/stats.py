@@ -25,7 +25,7 @@ reviews. A failed review's tokens are not counted, as its cost isn't.
 A "done" review whose review passes all failed (a limit, a refused model, the budget) reviewed nothing. Its empty
 findings are not a clean change, so the report counts it on its own line ("done with no model work") and leaves it
 out of the token figures, where its near-zero tokens would pull the per-review mean down."""
-import collections, datetime as dt, glob, json, math, os, re
+import collections, datetime as dt, fcntl, glob, json, math, os, re
 
 from .review import budget_cut
 from .util import FAILURES, SEV, TOKEN_KINDS, no_review_pass, read_json
@@ -137,7 +137,39 @@ def _load(root, include_self, project, since=None, until=None):
               "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None],
               "unreadable": bad}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
+    window["unfinished"] = _unfinished(root, include_self, project, since, until, window["failed"]["rows"])
     return reviews, answers, window
+
+
+def _unfinished(root, include_self, project, since, until, failed):
+    """Review dirs holding a `.lock` but no review.json and no failure line: a run that died before it wrote anything
+    (21325fd's 12:06 ET run). A lock still held is a review running now, not counted. Dated by the lock's mtime."""
+    gone = {(str(x.get("repo") or ""), str(x.get("sha") or "")) for x in failed}
+    out = []
+    for lk in sorted(glob.glob(os.path.join(root, "*", "*", ".lock"))):
+        d = os.path.dirname(lk)
+        repo, sha = os.path.basename(os.path.dirname(d)), os.path.basename(d)
+        if os.path.exists(os.path.join(d, "review.json")) or _out_of_scope(repo, include_self, project) \
+                or (repo, sha) in gone:
+            continue
+        t = dt.datetime.fromtimestamp(os.path.getmtime(lk)).isoformat(timespec="seconds")
+        if (since and t < since) or (until and t >= until):
+            continue
+        try:
+            with open(lk) as fh:
+                fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)      # released on close; held = still running
+        except BlockingIOError:
+            continue
+        except OSError:
+            pass
+        out.append(f"{repo.replace('__', '/', 1)} @ {sha[:10]} ({t.replace('T', ' ')[:16]})")
+    return out
+
+
+def unfinished_line(w):
+    """Runs that started but stored neither a record nor a failure line, so "Failed: 0" can't hide a dead run."""
+    u = w.get("unfinished") or []
+    return f"Started, not finished: {len(u)}" + (f" (e.g. {u[0]})." if u else " (no review dir holds only a stale lock).")
 
 
 def _out_of_scope(repo, include_self, project):
@@ -374,7 +406,7 @@ def report(s):
             f" {span(w)}" if windowed(w) else " stored")
         where = "in this window" if windowed(w) else "here"
         return (f"No data: no finished review{scope}. {_source(w)}\n"
-                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n"
+                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n{unfinished_line(w)}\n"
                 f"{unreadable_line(w)}")
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
@@ -398,6 +430,7 @@ def report(s):
     out.append(no_work_line(w))
     out.append(partial_line(w))
     out.append(failed_line(w))
+    out.append(unfinished_line(w))
     out.append(unreadable_line(w))
     out.append(verdicts_line(w))
     out.append(tokens_line(s))

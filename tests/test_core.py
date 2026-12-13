@@ -5093,7 +5093,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [],
-                                 "failed": {"started": None, "rows": [], "unreadable": 0}})
+                                 "failed": {"started": None, "rows": [], "unreadable": 0}, "unfinished": []})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5150,6 +5150,31 @@ class TestStatsWindow(unittest.TestCase):
             # so a FAILED value here is junk and counts as "without", like any other value
             self._store(root, "f1", {"finished": "2026-12-13T09:00:00", "verdict": "FAILED"})
             self.assertIn("1 NOT_GREEN, 3 without", ST.report(ST.collect(root, since="2026-12-13")))
+
+    def test_stats_counts_runs_that_started_but_never_finished(self):
+        """21325fd's 12:06 ET self-review died and left only `.lock`: no review.json, no failure line, so "Failed: 0"
+        hid it. stats counts such dirs as "Started, not finished"; a lock still held (a review running now), a dir with
+        a failure line, and a dir with a review.json are not counted."""
+        import fcntl
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as home:
+            root = os.path.join(home, "reviews")
+            os.makedirs(root)
+            self._store(root, "done1", {"finished": "2026-12-13T08:00:00"})
+            open(os.path.join(root, "o__p", "done1", ".lock"), "w").close()       # finished: has review.json
+            for sha in ("dead1", "run1", "fail1"):
+                os.makedirs(os.path.join(root, "o__p", sha))
+                open(os.path.join(root, "o__p", sha, ".lock"), "w").close()
+            from crucible.util import record_review_outcome
+            record_review_outcome(home, "o__p", "fail1", {"status": "failed", "reason": "x"})
+            with open(os.path.join(root, "o__p", "run1", ".lock")) as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                s = ST.collect(root)
+                self.assertEqual(len(s["window"]["unfinished"]), 1)
+                self.assertIn("o/p @ dead1", s["window"]["unfinished"][0])
+                self.assertIn("Started, not finished: 1 (e.g. o/p @ dead1", ST.report(s))
+            self.assertEqual(len(ST.collect(root)["window"]["unfinished"]), 2)          # lock released: run1 now counts
+            self.assertIn("Started, not finished: 0", ST.report(ST.collect(root, since="2099-01-01")))  # no-data path
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
         """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE
