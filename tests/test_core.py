@@ -5146,8 +5146,10 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(s["window"]["verdicts"], {"GREEN": 2, "NOT_GREEN": 1, "none": 2})
             self.assertIn("Stored verdict: 2 GREEN, 1 NOT_GREEN, 2 without the field", ST.report(s))
             self.assertEqual(json.loads(ST.to_json(s))["window"]["verdicts"]["GREEN"], 2)
+            # stats reads only done reviews, and a done review never stores FAILED (failures are on the Failed line),
+            # so a FAILED value here is junk and counts as "without", like any other value
             self._store(root, "f1", {"finished": "2026-12-13T09:00:00", "verdict": "FAILED"})
-            self.assertIn("1 NOT_GREEN, 1 FAILED, 2 without", ST.report(ST.collect(root, since="2026-12-13")))
+            self.assertIn("1 NOT_GREEN, 3 without", ST.report(ST.collect(root, since="2026-12-13")))
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
         """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE
