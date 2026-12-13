@@ -12198,6 +12198,16 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self.assertIn("HEAD~1", out)
         self.assertEqual(U.read_json(os.path.join(d, "answers.json"))["f-1-x"]["disposition"], "fixed")
 
+    def test_answer_recomputes_the_stored_verdict(self):
+        """Check-in 2026-12-12 21:00 ET: 377bc85 stored `verdict` at write only, so an answer left it stale. Answering
+        the last open finding turns the stored verdict GREEN; a record from before 377bc85 gains the field."""
+        cli, repo, d = self._setup()
+        self.assertNotIn("verdict", U.read_json(os.path.join(d, "review.json")))
+        self._answer(cli, repo, "f-1-x")
+        rev = U.read_json(os.path.join(d, "review.json"))
+        self.assertEqual(rev["verdict"], "GREEN")
+        self.assertEqual(rev["findings"], [{"id": "f-1-x", "severity": "low"}])   # nothing else rewritten
+
     def test_unknown_finding_still_refuses(self):
         cli, repo, d = self._setup()
         with self.assertRaises(SystemExit) as e:
