@@ -21,7 +21,7 @@
 
 The CLI never pushes, comments, approves or posts. A human submits. (action.yml, the GitHub Action, posts
 the report as a PR comment when a workflow uses it.)"""
-import argparse, datetime as dt, os, re, sys
+import argparse, datetime as dt, fcntl, os, re, sys
 from . import __version__
 from . import util
 from .util import Failed, HOME, MODELS, project_dir, project_key, read_json, write_json
@@ -99,12 +99,24 @@ def cmd_answer(a):
         # carry_forward only reads the last reviewed commit and drops answers whose cited lines changed, so no promise
         print(f"{head}; answering on the review of {via}. HEAD still needs its own completed review; the answer "
               "reaches it only if that is the last reviewed commit and the cited lines are unchanged.")
-    ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
-    write_json(os.path.join(d, "answers.json"), ans)
-    v = verdict(rev, ans)[0]
-    if rev and rev.get("verdict") != v:   # review.json's stored verdict follows the answers (377bc85 set it at write only)
-        rev["verdict"] = v
-        write_json(os.path.join(d, "review.json"), rev)
+    with open(os.path.join(d, ".lock"), "w") as lock:   # run_review's lock: its final write would race this rewrite
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(f"a review of {sha[:10]} is running; answer {a.id} after it finishes (nothing was written)")
+        now = read_json(os.path.join(d, "review.json"))     # a review may have finished since it was read above
+        if now != rev:
+            if not now or a.id not in {f.get("id") for f in now.get("findings") or []}:
+                sys.exit(f"the review of {sha[:10]} changed while answering and no longer has {a.id} "
+                         "(nothing was written); run `crucible status` and answer again")
+            rev = now
+            ans = dict(read_json(os.path.join(d, "answers.json"), {}) or {})
+        ans[a.id] = {"disposition": a.disposition, "note": a.note, "at": dt.datetime.now().isoformat(timespec="seconds")}
+        write_json(os.path.join(d, "answers.json"), ans)
+        v = verdict(rev, ans)[0]
+        if rev and rev.get("verdict") != v:   # review.json's stored verdict follows the answers (377bc85 set it at write only)
+            rev["verdict"] = v
+            write_json(os.path.join(d, "review.json"), rev)
     print(f"{a.id} → {a.disposition}. Verdict now {v}" + (f" for {via}, not HEAD" if via else ""))
 
 

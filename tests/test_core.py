@@ -5248,6 +5248,41 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(rev["verdict"], "GREEN")
         shutil.rmtree(home, ignore_errors=True)
 
+    def test_stored_verdict_counts_carried_answers_and_survives_a_bad_record(self):
+        """Self-review CR-485af4f7: the stored verdict is computed after carry_forward, so a refuted answer carried
+        into the next round makes that round's stored verdict GREEN (it is NOT_GREEN while unanswered). And when
+        verdict() raises on a record, the review is still written, with no `verdict` and a log line."""
+        from unittest import mock
+        repo = make_repo({"app.py": "x = 1\n", "b.py": "y = 1\n"}, {"app.py": "x = 2\n"})
+
+        def fake(prompt, model, schema, cwd, *a, **kw):
+            if "findings" in schema["properties"]:
+                return {"summary": "s", "findings": [
+                    {"severity": "low", "file": "app.py", "line": 1, "title": "x is a magic number", "problem": "p",
+                     "caused_by_this_change": True, "reachable_in_real_use": True, "wrong_if": "w", "fix": "name it"}]}, 0
+            return {"keep": True, "severity": "low", "method": "read", "actions": "a", "evidence": "e", "confidence": "high"}, 0
+        home, logs = tempfile.mkdtemp(prefix="crucible-home-"), []
+        with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), mock.patch.object(V, "claude", fake), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}):
+            run = lambda **kw: V.run_review(repo, "main", offline=True, skip_checks=True, no_tiers=True, log=logs.append, **kw)
+            d1 = run()
+            r1 = U.read_json(os.path.join(d1, "review.json"))
+            self.assertEqual((len(r1["findings"]), r1["verdict"]), (1, "NOT_GREEN"))
+            U.write_json(os.path.join(d1, "answers.json"), {r1["findings"][0]["id"]: {"disposition": "refuted", "note": "n"}})
+            open(os.path.join(repo, "b.py"), "w").write("y = 2\n")             # elsewhere: app.py's line is untouched
+            sh(repo, "git", "commit", "-qam", "b")
+            d2 = run()
+            r2 = U.read_json(os.path.join(d2, "review.json"))
+            self.assertEqual(r2["carried_answers"], [r1["findings"][0]["id"]])
+            self.assertEqual(r2["verdict"], "GREEN")
+            with mock.patch.object(V, "verdict", side_effect=KeyError("coverage")):
+                d3 = run(force=True, fresh=True)
+            r3 = U.read_json(os.path.join(d3, "review.json"))
+            self.assertEqual(r3["status"], "done")
+            self.assertNotIn("verdict", r3)
+            self.assertTrue(any("couldn't compute the stored verdict: KeyError" in str(x) for x in logs))
+        shutil.rmtree(home, ignore_errors=True)
+
     def test_failed_line_window_before_the_record_and_a_row_without_reason(self):
         """Self-review CR-fb84dc3c: a window that ends at or before the record's start is unknown, not "Failed: 0";
         one that straddles it counts and says what's missing. CR-cfe520e9: a row with no reason still prints."""
@@ -12184,9 +12219,9 @@ class TestAnswerAfterCommit(unittest.TestCase):
         sh(repo, "git", "commit", "-qam", "fix")
         return cli, repo, d
 
-    def _answer(self, cli, repo, fid, any_branch=False):
+    def _answer(self, cli, repo, fid, any_branch=False, disposition="fixed"):
         import argparse, contextlib, io
-        a = argparse.Namespace(id=fid, disposition="fixed", note="in the next commit", repo=repo, any_branch=any_branch)
+        a = argparse.Namespace(id=fid, disposition=disposition, note="in the next commit", repo=repo, any_branch=any_branch)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             cli.cmd_answer(a)
@@ -12207,6 +12242,68 @@ class TestAnswerAfterCommit(unittest.TestCase):
         rev = U.read_json(os.path.join(d, "review.json"))
         self.assertEqual(rev["verdict"], "GREEN")
         self.assertEqual(rev["findings"], [{"id": "f-1-x", "severity": "low"}])   # nothing else rewritten
+
+    def test_stored_verdict_follows_a_blocking_answer_both_ways(self):
+        """Self-review CR-997c29ce: a blocking finding answered `deferred` keeps the stored verdict NOT_GREEN, `fixed`
+        turns it GREEN, and an answer that leaves the verdict as it is does not rewrite review.json."""
+        from unittest import mock
+        cli, repo, d = self._setup()
+        p = os.path.join(d, "review.json")
+        rev = U.read_json(p)
+        rev["findings"] = [{"id": "f-1-x", "severity": "important"}]
+        U.write_json(p, rev)
+        self._answer(cli, repo, "f-1-x", disposition="deferred")
+        self.assertEqual(U.read_json(p)["verdict"], "NOT_GREEN")
+        self._answer(cli, repo, "f-1-x")
+        self.assertEqual(U.read_json(p)["verdict"], "GREEN")
+        with mock.patch.object(cli, "write_json", wraps=U.write_json) as w:
+            self._answer(cli, repo, "f-1-x", disposition="refuted")       # still GREEN: answers.json only
+        self.assertEqual([os.path.basename(c.args[0]) for c in w.call_args_list], ["answers.json"])
+
+    def test_answer_waits_for_a_running_review_of_that_commit(self):
+        """Self-review CR-c3c8daca: answer now rewrites review.json, and run_review's final write of the same file
+        would race it. While run_review's lock on the commit is held, answer refuses and writes nothing."""
+        import fcntl
+        cli, repo, d = self._setup()
+        before = open(os.path.join(d, "review.json")).read()
+        with open(os.path.join(d, ".lock"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(SystemExit) as e:
+                self._answer(cli, repo, "f-1-x")
+        self.assertIn("is running", str(e.exception.code))
+        self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
+        self.assertEqual(open(os.path.join(d, "review.json")).read(), before)
+        self._answer(cli, repo, "f-1-x")                                   # lock released: it goes through
+        self.assertEqual(U.read_json(os.path.join(d, "review.json"))["verdict"], "GREEN")
+
+    def test_answer_rereads_a_review_that_finished_meanwhile(self):
+        """CR-c3c8daca's other half: a review that finished between the read and the lock is re-read under the lock.
+        If it no longer has the finding, nothing is written; if it does, its record (not the old one) is kept."""
+        from unittest import mock
+        cli, repo, d = self._setup()
+        p = os.path.join(d, "review.json")
+        newer = dict(U.read_json(p), findings=[{"id": "f-2-y", "severity": "low"}], summary="newer round")
+        orig, calls = cli.read_json, {"n": 0}
+
+        def later(path, *a, **kw):       # the ancestor lookup reads the old record; the read under the lock, a newer one
+            if path == p:
+                calls["n"] += 1
+                if calls["n"] > 1:
+                    return newer
+            return orig(path, *a, **kw)
+        with mock.patch.object(cli, "read_json", later):
+            with self.assertRaises(SystemExit) as e:
+                self._answer(cli, repo, "f-1-x")
+        self.assertIn("changed while answering", str(e.exception.code))
+        self.assertEqual(calls["n"], 2)
+        self.assertFalse(os.path.exists(os.path.join(d, "answers.json")))
+        newer["findings"].append({"id": "f-1-x", "severity": "low"})
+        calls["n"] = 0
+        with mock.patch.object(cli, "read_json", later):
+            self._answer(cli, repo, "f-1-x")
+        rev = U.read_json(p)
+        self.assertEqual(rev["summary"], "newer round")                    # the newer record, with the new verdict
+        self.assertEqual(rev["verdict"], "NOT_GREEN")                      # f-2-y is unanswered
 
     def test_unknown_finding_still_refuses(self):
         cli, repo, d = self._setup()
