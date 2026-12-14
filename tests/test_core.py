@@ -5153,8 +5153,9 @@ class TestStatsWindow(unittest.TestCase):
 
     def test_stats_counts_runs_that_started_but_never_finished(self):
         """21325fd's 12:06 ET self-review died and left only `.lock`: no review.json, no failure line, so "Failed: 0"
-        hid it. stats counts such dirs as "Started, not finished"; a lock still held (a review running now), an
-        unreadable lock and a dir with a review.json are not counted. The count follows --project, --include-self and
+        hid it. stats counts such dirs as "Started, not finished"; a lock still held (a review running now) and a dir
+        with a review.json (done or failed: a failed run writes review.json before its failure line) are not counted.
+        An unreadable or unlockable lock is no sign of a running review, so it is counted; a vanished one is not. The count follows --project, --include-self and
         --since/--until by the lock's mtime."""
         import fcntl
         from crucible import stats as ST
@@ -5163,6 +5164,8 @@ class TestStatsWindow(unittest.TestCase):
             os.makedirs(root)
             self._store(root, "done1", {"finished": "2026-12-13T08:00:00"})
             open(os.path.join(root, "o__p", "done1", ".lock"), "w").close()       # finished: has review.json
+            self._store(root, "fail1", {"finished": "2026-12-13T08:30:00", "status": "failed"})
+            open(os.path.join(root, "o__p", "fail1", ".lock"), "w").close()       # failed: review.json, not counted
             def lock(repo, sha, when):
                 os.makedirs(os.path.join(root, repo, sha))
                 lk = os.path.join(root, repo, sha, ".lock")
@@ -5188,8 +5191,12 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(un(until="2026-12-12T10:00:00"), [])                      # until is exclusive
             self.assertEqual(un(since="2026-12-13T00:00:00"), ["o/p @ run1"])
             os.chmod(os.path.join(root, "o__p", "dead1", ".lock"), 0)
-            if os.geteuid() != 0:                                                        # root reads any file
-                self.assertEqual(un(project="o/p"), ["o/p @ run1"])                     # unreadable lock: skipped
+            self.assertEqual(un(project="o/p"), ["o/p @ dead1", "o/p @ run1"])          # unreadable lock: still counted
+            from unittest import mock
+            with mock.patch.object(ST.fcntl, "flock", side_effect=OSError(37, "No locks available")):
+                self.assertEqual(un(project="o/p"), ["o/p @ dead1", "o/p @ run1"])      # no flock here: counted
+            with mock.patch.object(ST.os.path, "getmtime", side_effect=FileNotFoundError):
+                self.assertEqual(un(project="o/p"), [])                                 # vanished mid-scan: skipped
             self.assertIn("Started, not finished: 0", ST.report(ST.collect(root, since="2099-01-01")))  # no-data path
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
