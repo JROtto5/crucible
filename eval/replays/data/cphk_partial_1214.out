@@ -246,3 +246,176 @@ cp-hk-s1  NestDevLab_nestjs-yalc 2
    nits:low:OmniCollectionService is a line-for-line copy of OmniDocumentService; record DTO fields ar
 cp-hk-s1  edercnj_ia-dev-environ 1
    findings:important:New core skill is auto-emitted into every profile but no golden files or tests were added
+## --raw: every non-trace string field
+dotnet_android_11084-a cp-s1.summary
+    'based swap from `obj/.../prelink/`) never invalidates or cleans old prelink copies, so a stale rewritten library can be silently linked into the app. The rest are nits: no test for the new incremental path, inert FileWrites and '
+Gibbs-Morris_mississip cp-s1.nits[1].verification.evidence
+    "SagaReminderReconciler.cs:80-81 calls GetReminderAsync unconditionally, before ShouldArmReminder's Enabled/ForceManualOnly result is used for anything. There is no cache. The lookup does let a stale reminder be cleared, bu"
+Gibbs-Morris_mississip cp-s1.findings[4].problem
+    ' without adding a reminder provider therefore fail saga grain activation. `SagaRecoveryOptions.Enabled=false` and `ForceManualOnly` do not help, because the reconciler is still resolved and still calls `GetReminderAsync`. Only the'
+Gibbs-Morris_mississip cp-s1.findings[4].verification.evidence
+    ' 67). Neither states that a reminder provider is mandatory for any saga silo, including with recovery disabled or `ForceManualOnly`. The Spring `Program.cs` configures `UseAzureTableReminderService`.\n\nRated medium because it is a '
+NestDevLab_nestjs-yalc cp-s1.summary
+    'neither is visible to the suite:\n\n- **Sync helpers cannot create a row:** the create path never sets the non-generated `guid` primary key.\n- **Upsert identity ignores absent account/container:** TypeORM 0.3.27 drops `null` w'
+NestDevLab_nestjs-yalc cp-s1.findings[0].title
+    'External-ref upsert/sync create path never sets the `guid` primary key, so first-time syncs fail'
+NestDevLab_nestjs-yalc cp-s1.findings[0].problem
+    "`OmniBaseEntity.guid` is a plain `@PrimaryColumn('varchar')` with no generation strategy, no `@BeforeInsert` and no DB d"
+NestDevLab_nestjs-yalc cp-s1.findings[0].wrong_if
+    'Something generates `guid` for `OmniExternalRefEntity` on insert (a `@BeforeInsert` hook, subscriber, column default or `@Pri'
+NestDevLab_nestjs-yalc cp-s1.findings[0].fix
+    'Generate the id on the create branch (e.g. `this.createEntity({ ...input, guid: input.guid ?? randomUUID() })`) or add a `@BeforeInsert` guid generator on `OmniBaseEntity`; add a'
+NestDevLab_nestjs-yalc cp-s1.findings[0].verification.actions
+    'I grepped the module, crud-gen/generic.service.ts, database/src, the module README and docs/todo/FEAT-omnikernel.md for guid, uuid, BeforeInsert and generation. I ran git log on the cited files in the range. I could not run '
+NestDevLab_nestjs-yalc cp-s1.findings[0].verification.evidence
+    "Nothing generates `guid` on insert for OmniExternalRefEntity. `OmniBaseEntity` declares `@PrimaryColumn('varchar', { name: "
+NestDevLab_nestjs-yalc cp-s1.findings[1].verification.evidence
+    "f a row exists with the same provider and externalId but a non-null account or container, it is returned. updateEntity({guid: existing.guid}, input) then overwrites that other row's internalType, internalId and payload, inst"
+NestDevLab_nestjs-yalc cp-s1.findings[3].problem
+    "a free-form `kind: string` input. Two things follow.\n\n(1) `OmniKernel_update…` on the record resolver with a document's guid and `kind: 'task'` rewrites the document row's `kind`. After that the document API is stuck on that"
+edercnj_ia-dev-environ cp-s1.summary
+    'ormula is wrong; TPP ordering and MERGE/AUGMENT rules contradict each other. The PR also ships with no test and without golden updates, although core skills are auto-discovered and `GoldenFileTest` fails on extra generated fil'
+edercnj_ia-dev-environ cp-s1.findings[2].title
+    'New core skill ships with no test and without golden updates; GoldenFileTest should fail on the extra generated files'
+edercnj_ia-dev-environ cp-s1.findings[2].problem
+    "ipeline now emits `.claude/skills/x-story-plan/{SKILL.md,README.md,references/planning-guide.md}` for all 17 profiles. `GoldenFileTest.validateCompleteness` fails on 'Extra files (generated, not in golden)', and the goldens co"
+edercnj_ia-dev-environ cp-s1.findings[2].wrong_if
+    '`./mvnw verify` is green at this commit, i.e. GoldenFileTest tolerates generated files that are absent from the golden directories, or the goldens alrea'
+edercnj_ia-dev-environ cp-s1.findings[2].fix
+    'Regenerate the 17 golden directories in this PR (or land it together with story-0028-0007), and add a content test for the s'
+edercnj_ia-dev-environ cp-s1.findings[2].anchor_files[1]
+    'java/src/test/resources/golden/java-spring/.claude/skills/x-story-plan/SKILL.md'
+edercnj_ia-dev-environ cp-s1.findings[2].verification.actions
+    'Read GoldenFileTest.java (validateCompleteness) and SkillsAssembler.java (selectCoreSkills/assembleCore). Globb'
+edercnj_ia-dev-environ cp-s1.findings[2].verification.evidence
+    'ree files, all under targets/claude/skills/core/x-story-plan/: SKILL.md, README.md and references/planning-guide.md. No golden or test file is touched. A glob for **/x-story-plan/** in java/src matches only those three main-re'
+edercnj_ia-dev-environ cp-s1.findings[6].verification.actions
+    'strator. (6) `git show 949c62fe2ace:` template: `Cenario:` count 3, so the Portuguese keyword predates this change. (7) Golden `Scenario:` hits are unrelated run-perf-test text. A bash probe (python count of literal lines) was'
+dotnet_android_11084-a fb-s1.nits[3].verification.evidence
+    'en adds nothing on incremental builds. The prelink copies can be pruned by IncrementalClean, and the Exists() swap then silently falls back to the unmodified dlls. The .pdb and stamp are never added to FileWrites.'
+dotnet_android_11084-a fb-s1.findings[0].verification.evidence
+    "ileWrites while the prelink DLLs are, so if prelink output is removed but the stamp survives, the swap's Exists() check silently falls back to unmodified assemblies. I did not verify whether Clean or other paths can produce that"
+Gibbs-Morris_mississip fb-s1.nits_dropped[9].problem
+    '`SagaRecoveryOptions` (`Enabled`, `ForceManualOnly`, `MaxAutomaticAttempts`, `ReminderPeriod`, `InitialReminderDueTime`), `ISagaAccessContextProvider`'
+Gibbs-Morris_mississip fb-s1.nits_dropped[32].problem
+    'nd GrainReminderManager.GetReminderAsync, even when state is null, the saga is terminal, or recovery is disabled / ForceManualOnly. It runs in OnActivate and after every event-producing command, so every saga grain (including comp'
+Gibbs-Morris_mississip fb-s1.findings[1].problem
+    'provider will therefore fail to activate every saga grain after upgrading. `SagaRecoveryOptions.Enabled = false`, `ForceManualOnly` and `[SagaRecovery(ManualOnly)]` do not help: the dependency is resolved at construction, and `Rec'
+Gibbs-Morris_mississip fb-s1.findings[1].verification.evidence
+    "hatever the recovery mode. Nothing guards it; AddSagaOrchestration does not look at SagaRecoveryOptions.Enabled or ForceManualOnly. The repo's own sample suggests IReminderRegistry is absent by default. SpringSagaReminderOptionsVa"
+Gibbs-Morris_mississip fb-s1.findings[2].problem
+    'running that step and every later step, and appends a second `SagaCompleted`/`SagaCompensated` on a terminal saga. For `ManualOnly` (non-idempotent) steps this is exactly the double execution the policy exists to prevent. `ResumeS'
+Gibbs-Morris_mississip fb-s1.findings[3].problem
+    'uses sagas without a reminder provider breaks on upgrade, including with `SagaRecoveryOptions.Enabled = false` or `ForceManualOnly = true`. This contradicts the docs (`sagas-and-orchestration.md:62`: "When automatic recovery is en'
+Gibbs-Morris_mississip fb-s1.findings[7].problem
+    "Disposition.AutomaticPending`, and that disposition comes from the planner's reminder plan. The planner only considers `ManualOnly`, `Enabled` and `ForceManualOnly`. `SagaReminderReconciler.ShouldArmReminder` additionally stops ar"
+NestDevLab_nestjs-yalc fb-s1.nits[3].title
+    'External-ref upsert create path inserts a row with no primary key (guid is never supplied or generated)'
+NestDevLab_nestjs-yalc fb-s1.nits[3].problem
+    "`upsertExternalRef` falls through to `this.createEntity(input)` when no existing ref is found, but nothing ever sets `guid`. `OmniBaseEntity.guid` is a plain `@PrimaryColumn('varchar')` (not generated, no `@BeforeInsert`),"
+NestDevLab_nestjs-yalc fb-s1.nits[3].wrong_if
+    'Some layer generates `guid` on insert for OmniExternalRefEntity (a DB default, subscriber, or BeforeInsert hook) — none exists'
+NestDevLab_nestjs-yalc fb-s1.nits[3].fix
+    'Generate the id on the create path (e.g. `this.createEntity({ ...input, guid: input.guid ?? randomUUID() })`) or make `OmniBaseEntity.guid` generated (`@PrimaryGeneratedColumn('
+NestDevLab_nestjs-yalc fb-s1.nits[3].verification.evidence
+    "guid is declared as a plain `@PrimaryColumn('varchar', { name: 'guid', length: 36 })` with no generation"
+NestDevLab_nestjs-yalc fb-s1.nits[13].problem
+    't, update) is duplicated in the collection, document and external-ref service specs, differing only in entity class and guid. The two kind-forcing specs are otherwise line-for-line copies.'
+NestDevLab_nestjs-yalc fb-s1.nits[13].fix
+    'Extract a shared `createRepositoryPair(entity, guid)` helper under `src/__tests__/` (or `__mocks__`) and reuse it.'
+NestDevLab_nestjs-yalc fb-s1.nits[14].fix
+    's by kind is intended, add it explicitly in the service (and for delete) and comment the test; otherwise assert only `{ guid }` on the conditions.'
+NestDevLab_nestjs-yalc fb-s1.summary
+    'sted. - **First sync cannot insert:** `syncDocumentReference`/`syncCollectionReference` never supply the non-generated `guid` primary key. - **Upsert identity is too loose:** `account: null`/`container: null` in a TypeORM `w'
+NestDevLab_nestjs-yalc fb-s1.findings[0].title
+    'upsertExternalRef/sync* create path never supplies the guid primary key'
+NestDevLab_nestjs-yalc fb-s1.findings[0].problem
+    "`OmniBaseEntity.guid` is a plain `@PrimaryColumn('varchar')` with no generation strategy, default or `@BeforeInsert`, an"
+NestDevLab_nestjs-yalc fb-s1.findings[0].wrong_if
+    "Calling `syncDocumentReference('doc-guid', { provider: 'github', externalId: '1' })` against a real sqlite DataSource with `OmniExternalRefE"
+NestDevLab_nestjs-yalc fb-s1.findings[0].fix
+    'Generate the guid in the create branch (e.g. `guid: input.guid ?? randomUUID()`), strip `guid` from the payload passe'
+NestDevLab_nestjs-yalc fb-s1.findings[0].verification.actions
+    'rm/generic.service.ts and database/src/timestamp.entity.ts. I grepped for uuid, BeforeInsert, Generated, Subscriber and guid across the omnikernel module. I grepped for callers of upsertExternalRef and the sync* methods. I d'
+NestDevLab_nestjs-yalc fb-s1.findings[0].verification.evidence
+    "Nothing in the create path supplies a guid.\n- `guid` is declared as a plain `@PrimaryColumn('varchar', { name: 'guid', length: 36 })` in OmniB"
+NestDevLab_nestjs-yalc fb-s1.findings[1].verification.evidence
+    "ccount='acme' would be found by a lookup that omits the account. It is then the `existing` row passed to `updateEntity({guid: existing.guid}, input)`, so an upsert with no account or container would overwrite another account"
+NestDevLab_nestjs-yalc fb-s1.findings[2].verification.evidence
+    '30-39). upsertExternalRef (lines 71-76) normalises missing values to null and calls it, then updates the first match by guid (lines 78-82). The repo depends on typeorm ^0.3.14. From my recollection of the 0.3.x source (not v'
+NestDevLab_nestjs-yalc fb-s1.findings[9].verification.evidence
+    "Loader constructor, which Nest's factory inject does not use. CrudGenDependencyFactory with `dataloader: {databaseKey: 'guid'}` builds these providers for each of the six Omni entities.\n- **OmniKernelModule neither provides "
+edercnj_ia-dev-environ fb-s1.nits[19].problem
+    '"All 5521 existing tests pass" sits next to "Golden files will be updated in story-0028-0007". The new core directory changes generated output for ever'
+edercnj_ia-dev-environ fb-s1.nits[19].fix
+    'State the exact command and outcome (including GoldenFileTest), list the deferred items with their story IDs, and note the spec deviations.'
+edercnj_ia-dev-environ fb-s1.nits[19].verification.evidence
+    'PR_DRAFT.md is committed, but whether the 5521-test claim is correct cannot be checked. It also notes a golden-file deferral. This is a matter of taste.'
+edercnj_ia-dev-environ fb-s1.nits_dropped[0].fix
+    'tory-plan.md, add "x-story-plan" to the \'story\' list in SkillGroupRegistry, and update the registry/assembler tests and golden outputs that count Copilot skills.'
+edercnj_ia-dev-environ fb-s1.summary
+    "nd 9 require files the skill never writes**, and the reuse path has no agent output to check at all.\n- **No test and no golden update:** the story's DoD asks for at least one automated test, and GoldenFileTest fails on extra g"
+edercnj_ia-dev-environ fb-s1.findings[2].title
+    'New core skill ships with no test and no golden/expected-artifacts update'
+edercnj_ia-dev-environ fb-s1.findings[2].problem
+    'o every profile, plus the `.agents/` and `.codex/` copies made by CodexSkillsAssembler and the generated skill tables. `GoldenFileTest.validateCompleteness` fails on any extra generated file, and no golden directory or `smoke/'
+edercnj_ia-dev-environ fb-s1.findings[2].wrong_if
+    "`./mvnw verify` at this HEAD passes GoldenFileTest and the smoke tests with the new directory present, and a test asserting x-story-plan's fro"
+edercnj_ia-dev-environ fb-s1.findings[2].fix
+    'embles the skill and asserts frontmatter (name, user-invocable, argument-hint) and the 6 phase headings. Regenerate the golden directories and expected-artifacts.json in this PR, or state plainly in the PR that golden tests ar'
+edercnj_ia-dev-environ fb-s1.findings[2].anchor_files[2]
+    'java/src/test/resources/golden/java-spring/.claude/skills/x-story-plan/SKILL.md'
+edercnj_ia-dev-environ fb-s1.findings[2].verification.actions
+    'ped for `x-story-plan` across the repo and `java/src/test`. Read `SkillsAssembler.java`, `SkillGroupRegistry.java` and `GoldenFileTest.java`. Globbed the golden and smoke fixture directories. I could not run `./mvnw verify`: t'
+edercnj_ia-dev-environ fb-s1.findings[2].verification.evidence
+    ' `README.md` and `references/planning-guide.md`. Nothing under `java/src/test` mentions `x-story-plan`. That covers the golden dirs (the `java-spring` golden `.claude/skills/` has no `x-story-plan` dir, although it has `x-stor'
+edercnj_ia-dev-environ fb-s1.findings[3].title
+    'New skill ships with no golden files and no automated test'
+edercnj_ia-dev-environ fb-s1.findings[3].problem
+    'Assembler.selectCoreSkills()` discovers core skills by directory scan and copies `references/` into the output (compare golden `.claude/skills/x-story-epic-full/references/decomposition-guide.md`). `GoldenFileTest.validateComp'
+edercnj_ia-dev-environ fb-s1.findings[3].wrong_if
+    '`./mvnw verify` passes at HEAD, or golden directories already contain `.claude/skills/x-story-plan/**` (a search of `java/src/test/resources/'
+edercnj_ia-dev-environ fb-s1.findings[3].fix
+    'Regenerate golden files for all profiles (`.claude`, `.codex`, `.agents` copies and README tables). Add an `XStoryPla'
+edercnj_ia-dev-environ fb-s1.findings[3].anchor_files[0]
+    'java/src/test/resources/golden/java-spring/.claude/skills/x-story-plan/references/planning-guide.md'
+edercnj_ia-dev-environ fb-s1.findings[3].verification.actions
+    ' java/src and the repo for `x-story-plan`. I read SkillsAssembler.java (selectCoreSkills, assembleCore, copyCoreSkill), GoldenFileTest.java (profiles, validateCompleteness) and the surefire/failsafe sections of pom.xml. I list'
+edercnj_ia-dev-environ fb-s1.findings[3].verification.evidence
+    ' adds only 3 files, all under skills/core/x-story-plan/ (SKILL.md, README.md, references/planning-guide.md). No test or golden file was added.\n\nTests: `x-story-plan` appears in no Java file, test or golden resource. The only o'
+dotnet_android_11084-a cp-op-s1.findings[0].problem
+    'y timestamps), the target is skipped and the rewritten copy of the old version is swapped in for the new one. Both give silently wrong output, not a build error.'
+Gibbs-Morris_mississip cp-op-s1.nits[2].wrong_if
+    'ReconcileAsync returns without calling GetReminderAsync for a completed or ManualOnly saga. If so, this nit is wrong.'
+Gibbs-Morris_mississip cp-op-s1.summary
+    "le. The command handler then never re-checks it. Two concurrent resumes, or a resume racing a reminder tick, will run a ManualOnly, non-idempotent step twice. That contradicts the docs' promise that ManualOnly protects against dup"
+Gibbs-Morris_mississip cp-op-s1.findings[0].title
+    'Stale manual-resume plan can re-execute a ManualOnly (non-idempotent) step'
+Gibbs-Morris_mississip cp-op-s1.findings[0].verification.evidence
+    'arted appended) is not what the code does. Planner.TryCreateReminderBlockedPlan blocks only reminder-sourced resumes of ManualOnly steps, so a manual resume is meant to run the step. That makes a double-click or retry the realisti'
+Gibbs-Morris_mississip cp-op-s1.findings[3].verification.evidence
+    'Falsification path traced by reading. Input: Automatic saga, Recovery enabled and not ForceManualOnly, checkpoint with AutomaticAttemptCount == MaxAutomaticAttempts (10 by default), BlockedReason null,'
+Gibbs-Morris_mississip cp-op-s1.findings[5].verification.evidence
+    'ts Phase, and SagaStepFailed does not change it), RecoveryMode Automatic, SagaRecoveryOptions default Enabled=true/ForceManualOnly=false, source=Reminder: IsReminderResumeBlocked=false; PendingDirection non-null; PendingStepIndex '
+NestDevLab_nestjs-yalc cp-op-s1.findings[0].problem
+    "th provider github and externalId 123, including one for account 'acme'. `upsertExternalRef` then calls `updateEntity({ guid: existing.guid }, input)`, which rewrites that other ref's `internalType`/`internalId`/`payload` an"
+NestDevLab_nestjs-yalc cp-op-s1.findings[0].verification.evidence
+    "') would then be found for `syncDocumentReference('doc-2', { provider: 'github', externalId: '123' })`. `updateEntity({ guid: existing.guid }, input)` would then overwrite that row's internalId and internalType, and no secon"
+NestDevLab_nestjs-yalc cp-op-s1.findings[2].verification.evidence
+    'reachability is inferred from code.\n\nDesign context: kind-as-identity is deliberate. The query spec mocks return plain {guid, kind} objects (omnikernel.query.service.spec.ts:40-115), and no test covers generic records with a'
+edercnj_ia-dev-environ cp-op-s1.summary
+    'oth disagree with the repo\'s own templates. The skill directory is picked up automatically by SkillsAssembler, so every golden profile now generates extra files. That breaks GoldenFileTest under `./mvnw verify`, which the "all'
+edercnj_ia-dev-environ cp-op-s1.findings[1].title
+    'New core skill auto-discovered with no golden files, so GoldenFileTest under `mvnw verify` fails for every profile'
+edercnj_ia-dev-environ cp-op-s1.findings[1].problem
+    " under skills/core, so x-story-plan (SKILL.md, README.md, references/planning-guide.md) is emitted for all 17 profiles. GoldenFileTest.validateCompleteness fails on any 'extra' generated file, and no golden directory contains "
+edercnj_ia-dev-environ cp-op-s1.findings[1].wrong_if
+    '`./mvnw verify` passes GoldenFileTest at this HEAD, or golden directories already contain .claude/skills/x-story-plan.'
+edercnj_ia-dev-environ cp-op-s1.findings[1].fix
+    'Regenerate and commit golden files (and smoke expected-artifacts.json) for all profiles in this PR, rather than deferring to sto'
+edercnj_ia-dev-environ cp-op-s1.findings[1].anchor_files[0]
+    'java/src/test/resources/golden'
+edercnj_ia-dev-environ cp-op-s1.findings[1].verification.actions
+    'EAD. It adds only x-story-plan/{SKILL.md,README.md,references/planning-guide.md} under targets/claude/skills/core. Read GoldenFileTest.java and SkillsAssembler.java (selectCoreSkills, assembleCore). Listed golden/java-spring/.'
+edercnj_ia-dev-environ cp-op-s1.findings[1].verification.evidence
+    'filter, and assembleCore copies each one. So x-story-plan is emitted to .claude/skills/x-story-plan/ for every profile. GoldenFileTest.validateCompleteness computes `extra = generatedFiles - goldenFiles` and calls fail() if it'
