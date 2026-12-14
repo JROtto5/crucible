@@ -5153,8 +5153,9 @@ class TestStatsWindow(unittest.TestCase):
 
     def test_stats_counts_runs_that_started_but_never_finished(self):
         """21325fd's 12:06 ET self-review died and left only `.lock`: no review.json, no failure line, so "Failed: 0"
-        hid it. stats counts such dirs as "Started, not finished"; a lock still held (a review running now), a dir with
-        a failure line, and a dir with a review.json are not counted."""
+        hid it. stats counts such dirs as "Started, not finished"; a lock still held (a review running now), an
+        unreadable lock and a dir with a review.json are not counted. The count follows --project, --include-self and
+        --since/--until by the lock's mtime."""
         import fcntl
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as home:
@@ -5162,18 +5163,33 @@ class TestStatsWindow(unittest.TestCase):
             os.makedirs(root)
             self._store(root, "done1", {"finished": "2026-12-13T08:00:00"})
             open(os.path.join(root, "o__p", "done1", ".lock"), "w").close()       # finished: has review.json
-            for sha in ("dead1", "run1", "fail1"):
-                os.makedirs(os.path.join(root, "o__p", sha))
-                open(os.path.join(root, "o__p", sha, ".lock"), "w").close()
-            from crucible.util import record_review_outcome
-            record_review_outcome(home, "o__p", "fail1", {"status": "failed", "reason": "x"})
+            def lock(repo, sha, when):
+                os.makedirs(os.path.join(root, repo, sha))
+                lk = os.path.join(root, repo, sha, ".lock")
+                open(lk, "w").close()
+                import datetime as dt
+                t = dt.datetime.fromisoformat(when).timestamp()
+                os.utime(lk, (t, t))
+                return lk
+            lock("o__p", "dead1", "2026-12-12T10:00:00")
+            lock("o__p", "run1", "2026-12-13T09:00:00")
+            lock("o__q", "other1", "2026-12-12T11:00:00")
+            lock("o__crucible", "self1", "2026-12-12T12:00:00")
             with open(os.path.join(root, "o__p", "run1", ".lock")) as held:
                 fcntl.flock(held, fcntl.LOCK_EX)
                 s = ST.collect(root)
-                self.assertEqual(len(s["window"]["unfinished"]), 1)
-                self.assertIn("o/p @ dead1", s["window"]["unfinished"][0])
-                self.assertIn("Started, not finished: 1 (e.g. o/p @ dead1", ST.report(s))
-            self.assertEqual(len(ST.collect(root)["window"]["unfinished"]), 2)          # lock released: run1 now counts
+                self.assertEqual(s["window"]["unfinished"], ["o/p @ dead1 (2026-12-12 10:00)", "o/q @ other1 (2026-12-12 11:00)"])
+                self.assertIn("Started, not finished: 2 (e.g. o/p @ dead1", ST.report(s))
+            un = lambda **kw: [x.split(" (")[0] for x in ST.collect(root, **kw)["window"]["unfinished"]]
+            self.assertEqual(un(), ["o/p @ dead1", "o/p @ run1", "o/q @ other1"])       # lock released: run1 counts
+            self.assertEqual(un(include_self=True), ["o/crucible @ self1", "o/p @ dead1", "o/p @ run1", "o/q @ other1"])
+            self.assertEqual(un(project="o/p"), ["o/p @ dead1", "o/p @ run1"])
+            self.assertEqual(un(since="2026-12-12T00:00:00", until="2026-12-13T00:00:00"), ["o/p @ dead1", "o/q @ other1"])
+            self.assertEqual(un(until="2026-12-12T10:00:00"), [])                      # until is exclusive
+            self.assertEqual(un(since="2026-12-13T00:00:00"), ["o/p @ run1"])
+            os.chmod(os.path.join(root, "o__p", "dead1", ".lock"), 0)
+            if os.geteuid() != 0:                                                        # root reads any file
+                self.assertEqual(un(project="o/p"), ["o/p @ run1"])                     # unreadable lock: skipped
             self.assertIn("Started, not finished: 0", ST.report(ST.collect(root, since="2099-01-01")))  # no-data path
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):

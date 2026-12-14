@@ -137,31 +137,29 @@ def _load(root, include_self, project, since=None, until=None):
               "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None],
               "unreadable": bad}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
-    window["unfinished"] = _unfinished(root, include_self, project, since, until, window["failed"]["rows"])
+    window["unfinished"] = _unfinished(root, include_self, project, since, until)
     return reviews, answers, window
 
 
-def _unfinished(root, include_self, project, since, until, failed):
-    """Review dirs holding a `.lock` but no review.json and no failure line: a run that died before it wrote anything
-    (21325fd's 12:06 ET run). A lock still held is a review running now, not counted. Dated by the lock's mtime."""
-    gone = {(str(x.get("repo") or ""), str(x.get("sha") or "")) for x in failed}
+def _unfinished(root, include_self, project, since, until):
+    """Review dirs holding a `.lock` but no review.json: a run that died before it wrote anything (21325fd's 12:06 ET
+    run). A failed run writes review.json before its failure line, so it is never here. A lock still held is a review
+    running now, not counted. Dated by the lock's mtime. A lock that vanishes or can't be opened mid-scan can't be told
+    apart from a running review, so it is skipped, never counted and never a crash."""
     out = []
     for lk in sorted(glob.glob(os.path.join(root, "*", "*", ".lock"))):
         d = os.path.dirname(lk)
         repo, sha = os.path.basename(os.path.dirname(d)), os.path.basename(d)
-        if os.path.exists(os.path.join(d, "review.json")) or _out_of_scope(repo, include_self, project) \
-                or (repo, sha) in gone:
-            continue
-        t = dt.datetime.fromtimestamp(os.path.getmtime(lk)).isoformat(timespec="seconds")
-        if (since and t < since) or (until and t >= until):
+        if os.path.exists(os.path.join(d, "review.json")) or _out_of_scope(repo, include_self, project):
             continue
         try:
+            t = dt.datetime.fromtimestamp(os.path.getmtime(lk)).isoformat(timespec="seconds")
+            if (since and t < since) or (until and t >= until):
+                continue
             with open(lk) as fh:
                 fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)      # released on close; held = still running
-        except BlockingIOError:
+        except OSError:                                             # held (BlockingIOError), gone, or unreadable
             continue
-        except OSError:
-            pass
         out.append(f"{repo.replace('__', '/', 1)} @ {sha[:10]} ({t.replace('T', ' ')[:16]})")
     return out
 
