@@ -4875,3 +4875,42 @@ contributor's), and its verifier hid each one. Two mechanisms, one per row:
    (case-insensitive) over `verification.evidence`, deduped by (repo, id), finds this premise in **8 of 891** unique stored upstream drops; 1 of the 8 (U31) was later caught by a maintainer. Too few to call a class.
    Watch it as the list grows.
 No code change. Data: `flaws_upstream.tsv` (U30-U31), `flaws_upstream_scored.tsv`.
+
+### 2026-12-14 · cp-hk-s1 as far as stored files go: **C FAILS ($1.22 > $1.20, CLI $)**; G/L/P **unread** (judge 5 of 13); hand forecast says the re-judge is worth it ($0)
+**Status.** The 12-05 stop was resumed on 12-07: all 13 PRs reviewed (rc 0, Fable pass, no model fallback). The judge then hit its 4 h
+cap (`JUDGED rc 124`, `judge.log`: the Sonnet classifier/matcher gave no answer within 1800-5040 s on mississippi, nestjs-yalc and entebus),
+so only `results.checkpoint.json` exists, with **5 of 13 judged** (Maui, AO, course-platform, agent-paradise, lossless-claw). It sat 7 days
+unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are not read here**. Data, scripts:
+`eval/replays/data/cphk_partial_1214.out`, `eval/replays/handread_1214/` (TRAIN keys only).
+| bar | result |
+|---|---|
+| C ≤ $1.20/PR (CLI $, as registered) | **FAIL, $1.22** (13/13 review.json `cost_usd`; mississippi $2.10, android $2.30, swarmbase $1.87) |
+| G, L, P | **not read** (8 PRs unjudged) |
+- Paired with cp-s1 on the 13: $1.22 against $1.64 (−$0.42; the replay forecast −$0.51). The 12-05 arithmetic ("≈ $1.27, reachable but
+  unlikely") was close.
+- **Judged part (checkpoint, 5 PRs):** Maui #3 (T) **reached**; AO #4/17 (T) not; Maui #22 not (its claim, "non-seekable streams fail
+  silently on every platform", was raised and **dropped** by Haiku).
+- **Hand forecast for the 8 unjudged PRs (a grep of kept findings/nits by flaw keywords, then a read of each hit; not a bar, the judge
+  decides):**
+  - T flaws with a claim at the flaw: nestjs #0 (`[important]` "cannot create a new ref: no guid for a non-generated primary key"),
+    ia-dev #28 (`[important]` "new core skill ... no golden files or tests"), **mississippi #20** (`[important]` "a stalled ManualOnly step
+    never becomes 'blocked' in the status projection", a near match to "pending disposition ignores step-level ManualOnly"),
+    **dotnet/android #0** (`low` nit "task succeeds silently when the designer assembly cannot be resolved"). No claim at entebus #32 or obot #0.
+    With Maui #3, that's **3 likely + 2 possible of 8**: G ≥ 3 looks likely.
+  - mississippi #20 and android #0 are two of the 12-10 note's three T flaws "reached by **no stored run of any arm**". In cp-s1, fb-s1 and
+    cp-op-s1, no claim in findings, nits, dropped or nits_dropped (title + problem, `prior.py`; a raw walk of every non-trace field for
+    ManualOnly too) makes either claim. Their keyword hits are other claims: android "stale prelink copies" (cp-op-s1); mississippi
+    "reminder provider required", "stale resume plan", and fb-s1's "status says AutomaticPending after the **attempt ceiling**", which is the
+    same status surface with another mechanism (the attention shape). So if the judge credits them, the pass's own draw found them, not the
+    Haiku verifier. The android claim is a low nit; its text names the mechanism (`ProcessAssemblyDesigner` returns false for every library,
+    the task reports success with zero rewrites).
+  - r8train-credited flaws (L): claims are present for mississippi #12, entebus #0/22/27/28 (ownerName), katana (variant cache not synced),
+    swarmbase #43 (a medium nit), and probably mississippi #16/19 (gateway DI plumbing). Maui #22 is lost (judged), and android #2 is unclear.
+    L ≤ 2 looks likely.
+- **Per the 12-05 registered outcomes:** C has failed. If G/L/P pass in the completed judging, it is "C fails alone → the pass is the cost",
+  and the next arm is cp-med-s1 with **parent cp-hk-s1** (image `crucible-rb:cphkmed`, already built and smoke-checked 12-06, C ≤ $0.85).
+  If G or L fails, the registered branch is Haiku-first with escalation only on drops (Maui #22's drop is the case to read first).
+- **Ask (main session; lanes don't run ReviewBench):** finish the judging, then read the bars:
+  `SET=train60 TOK=tok<NN> ~/rb-work/rb-run-set.sh cp-hk-s1 judge-only` (resumes from the checkpoint; 8 PRs, Sonnet judge). The 5 judged
+  PRs keep their first judging (same judge, same config, same run, as cr-w47 on 12-05). Then `arm_reach.py cp-hk-s1 --cost 1.20` and
+  `vs_reach.py cp-s1 cp-hk-s1`. If the classifier hangs again on mississippi (27 candidates), it's the same 3 PRs as on 12-07: re-run them alone.
