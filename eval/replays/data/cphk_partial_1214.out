@@ -15,11 +15,11 @@ obot-platform_obot_6351-343e5688                     0.82 claude-fable-5-2 fb=Fa
 swarmbase_swarmbase_161-46963834                     1.87 claude-fable-5-2 fb=False kept=12 nits=20 drop=0 12-07 15:05
 13 1.22
 ## judged PRs in the checkpoint: covered golden indices
-CommunityToolkit_Maui_3181-1e8d2e2f [0, 2, 3, 4, 6, 9, 15, 26] T/flaw hits: [3]
-Asjas_course-platform_946-ef3adc91 [0, 3, 4, 16] T/flaw hits: []
-ComposioHQ_agent-orchestrator_1277-76652c7c [0, 1, 2, 3, 11] T/flaw hits: []
-AgentParadise_agent-paradise-standards-system [0, 3, 6, 7, 12, 15, 21, 38, 40, 41] T/flaw hits: []
-Martian-Engineering_lossless-claw_307-9b9a04b [0, 10] T/flaw hits: []
+CommunityToolkit_Maui_3181-1e8d2e2f [0, 2, 3, 4, 6, 9, 15, 26] flaw hits: [3]
+Asjas_course-platform_946-ef3adc91 [0, 3, 4, 16] flaw hits: []
+ComposioHQ_agent-orchestrator_1277-76652c7c [0, 1, 2, 3, 11] flaw hits: []
+AgentParadise_agent-paradise-standards-system [0, 3, 6, 7, 12, 15, 21, 38, 40, 41] flaw hits: []
+Martian-Engineering_lossless-claw_307-9b9a04b [0, 10] flaw hits: []
 ## hand read: T-flaw keywords, kept findings/nits/dropped
 ===== Gibbs-Morris_mississippi_471-fdc4ff8d
  [findings] important src/DomainModeling.Runtime/ResumeSagaCommandHandler.cs:102 :: Stale or duplicate manual resume re-executes saga steps, even on a completed saga
