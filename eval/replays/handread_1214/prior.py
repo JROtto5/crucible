@@ -4,7 +4,7 @@ and PR, findings/nits/dropped/nits_dropped whose title + problem match the flaw 
 lists) and prints the path and context of each match of the same regex."""
 import json, os, re, sys
 os.chdir(os.path.expanduser("~/rb-work/ReviewBench"))
-pat={"dotnet_android_11084-ac02d09a":r"designer[^.]{0,80}(cannot|can't|not) (be )?resolv|silently|unresolved",
+pat={"dotnet_android_11084-ac02d09a":r"designer[^.]{0,80}(cannot|can't|not) (be )?resolv|silently|unresolved",  # deliberately loose: the top-level | lets "silently"/"unresolved" match anywhere; every hit is read by hand (a superset, so no claim is missed)
 "Gibbs-Morris_mississippi_471-fdc4ff8d":r"ManualOnly",
 "NestDevLab_nestjs-yalc_123-3ce6ba57":r"guid",
 "edercnj_ia-dev-environment_198-76a99258":r"golden"}
