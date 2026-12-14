@@ -4896,10 +4896,11 @@ unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are
     ia-dev #28 (`[important]` "new core skill ... no golden files or tests"), **mississippi #20** (`[important]` "a stalled ManualOnly step
     never becomes 'blocked' in the status projection", a near match to "pending disposition ignores step-level ManualOnly"),
     **dotnet/android #0** (`low` nit "task succeeds silently when the designer assembly cannot be resolved"). No claim at entebus #32 or obot #0.
-    With Maui #3, that's **3 likely + 2 possible of 8**: G ≥ 3 looks likely.
+    Of the 8 T flaws: **likely 3** (Maui #3, judged; nestjs #0 and ia-dev #28, whose claims name the flaw as cp-s1's/fb-s1's credited ones
+    did) and **possible 2** (mississippi #20, a near match: the projection stays AutomaticPending for a ManualOnly step; android #0, a low nit). G ≥ 3 looks likely.
   - mississippi #20 and android #0 are two of the 12-10 note's three T flaws "reached by **no stored run of any arm**". In cp-s1, fb-s1 and
-    cp-op-s1, no claim in findings, nits, dropped or nits_dropped (title + problem, `prior.py`; a raw walk of every non-trace field for
-    ManualOnly too) makes either claim. Their keyword hits are other claims: android "stale prelink copies" (cp-op-s1); mississippi
+    cp-op-s1, no claim in findings, nits, dropped or nits_dropped (title + problem, `prior.py`) makes either claim, nor does any non-trace
+    string field of the record (`prior.py --raw`, saved in the .out). Their keyword hits are other claims: android "stale prelink copies" (cp-op-s1); mississippi
     "reminder provider required", "stale resume plan", and fb-s1's "status says AutomaticPending after the **attempt ceiling**", which is the
     same status surface with another mechanism (the attention shape). So if the judge credits them, the pass's own draw found them, not the
     Haiku verifier. The android claim is a low nit; its text names the mechanism (`ProcessAssemblyDesigner` returns false for every library,
