@@ -1,4 +1,6 @@
-import json,os,re,glob
+"""prior.py : do earlier runs (cp-s1, fb-s1, cp-op-s1) hold a claim at the cp-hk-s1 hand-read T flaws? Prints, per run
+and PR, findings/nits/dropped/nits_dropped whose title + problem match the flaw regex (eval/NOTES 2026-12-14). blaze-3, TRAIN only."""
+import json, os, re
 os.chdir(os.path.expanduser("~/rb-work/ReviewBench"))
 pat={"dotnet_android_11084-ac02d09a":r"designer[^.]{0,80}(cannot|can't|not) (be )?resolv|silently|unresolved",
 "Gibbs-Morris_mississippi_471-fdc4ff8d":r"ManualOnly",

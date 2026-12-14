@@ -1,4 +1,5 @@
-import json,glob,os,time
+"""hkcost.py : per-PR cost_usd, model, fallback and finding counts of cp-hk-s1 review.json, and the 13-PR mean (the C bar, CLI $)."""
+import glob, json, os, time
 os.chdir(os.path.expanduser("~/rb-work/ReviewBench"))
 tot=[]
 for p in sorted(glob.glob(".try-agent-cp-hk-s1/out/*/review.json")):
