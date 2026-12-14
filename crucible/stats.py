@@ -144,8 +144,9 @@ def _load(root, include_self, project, since=None, until=None):
 def _unfinished(root, include_self, project, since, until):
     """Review dirs holding a `.lock` but no review.json: a run that died before it wrote anything (21325fd's 12:06 ET
     run). A failed run writes review.json before its failure line, so it is never here. A lock still held is a review
-    running now, not counted. Dated by the lock's mtime. A lock that vanishes or can't be opened mid-scan can't be told
-    apart from a running review, so it is skipped, never counted and never a crash."""
+    running now, not counted. Dated by the lock's mtime. A lock that vanishes mid-scan is gone, so it is skipped. A lock
+    that can't be opened or locked (permissions, a filesystem without flock) is no sign of a running review, so it is
+    counted, as a dead run would be. Never a crash."""
     out = []
     for lk in sorted(glob.glob(os.path.join(root, "*", "*", ".lock"))):
         d = os.path.dirname(lk)
@@ -154,18 +155,24 @@ def _unfinished(root, include_self, project, since, until):
             continue
         try:
             t = dt.datetime.fromtimestamp(os.path.getmtime(lk)).isoformat(timespec="seconds")
-            if (since and t < since) or (until and t >= until):
-                continue
+        except OSError:                                             # vanished mid-scan
+            continue
+        if (since and t < since) or (until and t >= until):
+            continue
+        try:
             with open(lk) as fh:
                 fcntl.flock(fh, fcntl.LOCK_SH | fcntl.LOCK_NB)      # released on close; held = still running
-        except OSError:                                             # held (BlockingIOError), gone, or unreadable
+        except (BlockingIOError, FileNotFoundError):                # held (a review running now), or gone
             continue
+        except OSError:                                             # unreadable or unlockable: no sign it runs
+            pass
         out.append(f"{repo.replace('__', '/', 1)} @ {sha[:10]} ({t.replace('T', ' ')[:16]})")
     return out
 
 
 def unfinished_line(w):
-    """Runs that started but stored neither a record nor a failure line, so "Failed: 0" can't hide a dead run."""
+    """Runs that started but never wrote review.json (a failed run always writes it before its failure line), so
+    "Failed: 0" can't hide a dead run."""
     u = w.get("unfinished") or []
     return f"Started, not finished: {len(u)}" + (f" (e.g. {u[0]})." if u else " (no review dir holds only a stale lock).")
 
