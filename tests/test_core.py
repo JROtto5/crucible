@@ -5093,7 +5093,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [],
-                                 "failed": {"started": None, "rows": [], "unreadable": 0}, "unfinished": []})
+                                 "failed": {"started": None, "rows": [], "unreadable": 0}, "unfinished": [], "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5448,6 +5448,16 @@ class TestStatsWindow(unittest.TestCase):
             self.assertFalse(json.loads(ST.to_json(empty))["answered"])
             self.assertEqual(day["metered"]["reviews"], ST.collect(root, since="2026-12-09", until="2026-12-10",
                                                                    metered_only=True)["overall"]["reviews"])
+            # BLAZE 2026-12-15: the three windowed lines use three clocks; a windowed report names each, an unwindowed one
+            # (nothing filtered by time) doesn't, and the no-data path names them too
+            clocks = ("Clocks (local time): Window counts by finish time (start time for a record without one); Failed by "
+                      "when the failure was recorded (the run's end); Started, not finished by the lock file's mtime "
+                      "(the latest attempt's start).")
+            self.assertIn(clocks, text)
+            self.assertIn(clocks, ST.report(empty))
+            self.assertNotIn("Clocks", ST.report(ST.collect(root)))
+            self.assertEqual(sorted(json.loads(ST.to_json(day))["window"]["clocks"]), ["failed", "unfinished", "window"])
+            self.assertNotIn("clocks", ST.collect(root)["window"])
 
     def test_answers_on_style_findings_are_shown_not_dropped(self):
         """ZERO-CHECK 12-11: a refuted style finding was left out of stats silently. It stays out of the held

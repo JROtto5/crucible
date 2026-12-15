@@ -138,6 +138,8 @@ def _load(root, include_self, project, since=None, until=None):
               "unreadable": bad}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
     window["unfinished"] = _unfinished(root, include_self, project, since, until)
+    if since or until:
+        window["clocks"] = dict(CLOCKS)
     return reviews, answers, window
 
 
@@ -389,6 +391,20 @@ def _source(w):
     return f"Read {n} finished review{'' if n == 1 else 's'}{of}{undated}; the newest is from {newest}."
 
 
+CLOCKS = {"window": "finish time (start time for a record without one)",
+          "failed": "when the failure was recorded (the run's end)",
+          "unfinished": "the lock file's mtime (the latest attempt's start)"}
+
+
+def clocks_line(w):
+    """Window, Failed and Started-not-finished each filter by a different event time; on a windowed read, say which
+    (BLAZE 2026-12-15: key every count to one event time, or name the clock). All are local time, as stored."""
+    if not windowed(w):
+        return None
+    return ("Clocks (local time): Window counts by " + CLOCKS["window"] + "; Failed by " + CLOCKS["failed"]
+            + "; Started, not finished by " + CLOCKS["unfinished"] + ".")
+
+
 def windowed(w):
     return bool(w.get("since") or w.get("until"))
 
@@ -412,7 +428,7 @@ def report(s):
         where = "in this window" if windowed(w) else "here"
         return (f"No data: no finished review{scope}. {_source(w)}\n"
                 f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n{unfinished_line(w)}\n"
-                f"{unreadable_line(w)}")
+                f"{unreadable_line(w)}" + (f"\n{clocks_line(w)}" if windowed(w) else ""))
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
     out = [head, "-" * len(head)] + [_line(p.replace("__", "/", 1), r) for p, r in s["projects"].items()]
@@ -441,6 +457,7 @@ def report(s):
     out.append(tokens_line(s))
     if windowed(w):
         out.append(f"Window: reviews finished {span(w)}: {w['in_window']} of {w['stored']}.")
+        out.append(clocks_line(w))
     out.append(builds_line(w))
     out.append(_source(w))
     out.append("Counts are unique findings (same id, or same title in one project, count once); model findings only.")
