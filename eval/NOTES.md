@@ -4926,3 +4926,33 @@ unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are
 - Per the 12-05 registered outcomes ("C fails alone → the pass is the cost"): next arm cp-med-s1 on `crucible-rb:cphkmed` (C ≤ $0.85).
   Blocker found: every `crucible-rb:*` image is gone from blaze-3's docker (pruned); the Dockerfiles in ~/rb-work/img* remain, so the
   chain (… → cpmed → cphkmed) is rebuilt before the run.
+
+### 2026-12-15 · cp-med-s1 read (main session): **all four bars pass** (G 3/8 at the floor, L −1, P 100%, C $0.62); vs cp-hk-s1 the parent wins (10 vs 8)
+- **Images rebuilt** on blaze-3 (no rebuild beyond the recorded recipe): `crucible-rb:cpmed` (040c15d340d8, 2026-12-15 15:25:49Z) from
+  `~/rb-work/img13cpmed`, whose `src` is byte-identical to `git archive 23a9689` (sha256 of all 564 files compared with the desktop's archive),
+  agent.sh/to_findings.py/claude identical to img11cp's (claude 2.1.319). Then `crucible-rb:cphkmed` (2d0ce31344a1, 15:25:50Z) = `FROM cpmed`
+  + the two Haiku ENV lines (`img13cphkmed`). Smoke ($0, `--network none`): FIRST_PASS single, REVIEW_EFFORT medium, reviewer Fable,
+  verifier and nit verifier Haiku, `knobs.check()` clean. The chain needed nothing older (cpmed builds from python:3.13-slim).
+- **Run** `SET=train60 IMG=cphkmed TOK=tok28` (pick-account), the 13 TRAIN PRs: 13/13 rc 0, no model fallback, 155-670 s per PR; the Sonnet
+  judge then finished in one go (`JUDGED rc 0`, no hang this time). Token file removed at exit.
+- `arm_reach.py cp-med-s1 --cost 0.85` (from `git archive HEAD` 97e244b on blaze-3, $0):
+| bar | result |
+|---|---|
+| G ≥ 3 of 8 T | **PASS, 3** (Maui #3, nestjs #0, ia-dev #28, all as first findings): exactly the floor |
+| L ≤ 2 of r8train's 6 lost | PASS, 1 lost (Maui #22, as in cp-hk-s1) |
+| high-view P ≥ 90% | PASS, 100.0 (15/15) |
+| C ≤ $0.85/PR (CLI $, as registered) | **PASS, $0.62**; `list_price.py`: CHECK 0/13 off, $2.03/PR at list (cp-hk-s1 $4.12, cp-s1 $4.29) |
+- `vs_reach.py cp-hk-s1 cp-med-s1`: cp-hk-s1 10/15 flaws (T 5/8), high R 17/23, all-sev P 90.2, $1.22; cp-med-s1 **8/15** (T 3/8), high R
+  15/23, all-sev P 88.5 (85/96), $0.62. Verdict at the 2-flaw margin: **cp-hk-s1 beats cp-med-s1**. The two flaws lost are mississippi #20
+  and android #0, the two that cp-hk-s1's pass reached and no earlier stored run had. Neither was **raised** by cp-med-s1 (not dropped by
+  the verifier): mississippi shows fb-s1's "AutomaticPending after the attempt ceiling" claim again (same status surface, other mechanism),
+  android only "stale prelink copies" / a missing target / a dropped XA8000 nit. So the medium pass is just under cp-s1's T reach: cp-s1's
+  four (Maui #3, ia-dev #28, nestjs #0, entebus #32; 12-09 entry) minus entebus #32.
+- **Where the money went** (`tokens_by_kind`, mean $/PR): pass **$0.52 against cp-hk-s1's $1.09 (−53%)**, cheap tier 0.07, nit verify 0.03.
+  Pass tokens per PR: output 15.4k vs 40.3k, cache writes 73.2k vs 124.3k, cache reads 0.70M vs 1.89M; split output 30% / writes 57% / reads
+  14% (was 37/46/17). **Median tool calls per pass 14 vs 32** (`pass_reads.py`, PYTHONPATH = the archive): medium shortened the loop, not only
+  the thinking; the changed-file reads fell most (9.3k vs 18.9k mean k tokens of cache_creation).
+- **Per the 12-05 registered outcomes ("All four pass → medium becomes the cheap-pass candidate for the 47, register before any run"):**
+  next step is to **register cp-med on the 47** (bars written before any run), image `crucible-rb:cphkmed`. Read with it: G passed at the
+  floor and vs_reach calls the parent better by exactly the margin, so the 47's bars should hold reach to cp-hk/cp-s1's, not only to the
+  stage-1 floor. A G/L change of 2 is still within the 13's round swing (12-05 note), and this is train only: no rank or held-out claim.
