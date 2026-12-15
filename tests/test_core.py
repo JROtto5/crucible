@@ -12721,6 +12721,31 @@ class TestListPrice(unittest.TestCase):
             self.m.main(["s", "--root", self.t, "--swap", "claude-fable-5-2=gpt-x"])
 
 
+class TestWideReachListPrice(unittest.TestCase):
+    """eval/replays/wide_reach.py's list $ line (cp-med-w47, eval/NOTES 2026-12-15): it averages only PRs with a judged,
+    non-fallback review whose tokens all price, and says how many it priced, so a Fable run's CLI $ and list $ sit side by side."""
+
+    def test_list_mean_prices_only_judged_clean_reviews(self):
+        import importlib, sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        sys.path.insert(0, d); self.addCleanup(sys.path.remove, d)
+        m = importlib.import_module("wide_reach")
+        fab = {"by_model": {"claude-fable-5-2": {"output": 10000, "cache_read": 1000000}}}   # list: 0.40 + 0.20
+        hk = {"by_model": {"claude-haiku-5-5": {"output": 40000}}}                          # list: 0.02
+        docs = {"a": {"tokens_review": fab, "tokens_verify": hk},
+                "b": {"tokens_review": fab, "model_fallbacks": [{"from": "claude-fable-5-2"}]},  # fell back: not priced
+                "c": {"tokens_review": {"by_model": {"gpt-x": {"output": 1}}}},                  # unknown model: not priced
+                "d": {"tokens_review": {"by_model": {"claude-opus-5-5": {"output": 50000}}}},    # list 1.00
+                "e": {"tokens_review": fab}}                                                     # no judged row: skipped
+        orig = m.review; m.review = lambda run, k: docs.get(k)
+        self.addCleanup(setattr, m, "review", orig)
+        mean, n = m.list_mean(["a", "b", "c", "d", "e", "f"], "x", {k: [] for k in "abcd"})
+        self.assertEqual(n, 2)
+        self.assertAlmostEqual(mean, (0.62 + 1.00) / 2, places=6)
+        self.assertEqual(m.fmt_list((mean, n)), "$0.81 (2 priced)")
+        self.assertEqual(m.fmt_list(m.list_mean(["e"], "x", {})), "n/a (0 priced)")
+
+
 class TestCreditSourceTag(unittest.TestCase):
     """eval/replays/credit_source.py tag(): the review.json `stage` field first, the old flags for stored runs."""
     def test_stage_first_flags_for_older_runs(self):

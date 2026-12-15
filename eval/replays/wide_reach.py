@@ -1,4 +1,4 @@
-"""wide_reach.py <run> [--ref r8train] [--with fb-s1] : the pre-registered bars of a one-knob arm on the 47 TRAIN PRs
+"""wide_reach.py <run> [--ref r8train] [--with fb-s1] [--cost X] : the pre-registered bars of a one-knob arm on the 47 TRAIN PRs
 outside stage 1 (eval/NOTES 2026-12-04 "fb-w47 ... pre-registered"), read off a stored ReviewBench run at $0. TRAIN
 only: refuses any key of the sealed held-out 50 or FINAL 84. Written and committed before the arm's run exists.
 
@@ -10,12 +10,15 @@ Bars (numbers fixed in the NOTES entry, from the placebo reads printed there):
   L  of the flaws ref credits on the 47, the arm loses <= L_MAX     (placebo: r8base loses 0 of r8train's 6, r8train 1
                                                                     of r8base's 7)
   P  high-view micro precision over the 47 >= 90%          (stage1.HIGH_P_MIN)
-  C  mean cost_usd over the 47 <= $3.00 x ref's mean on the 47 / ref's TRAIN-60 mean (stage1.cost_cap's rule)
+  C  mean cost_usd over the 47 <= $3.00 x ref's mean on the 47 / ref's TRAIN-60 mean (stage1.cost_cap's rule); --cost X
+     sets the cap to X instead (cp-med-w47, eval/NOTES 2026-12-15: $0.57 CLI)
   R  TRAIN-60 high micro R, the --with run (default fb-s1) on the 13 plus the arm on the 47, >= R60_MIN of 30 (the
      11-24 TRAIN-60 bar: r8train 18 + 3)
 Printed only: G, reach on T47 = flaws on the 47 credited by neither r8base nor r8train (0 at registration, so n/a: the
 47 cannot test reach); all-severity micro P (matched candidates whose golden item is tp) for arm and ref; TRAIN-60
-high-view P and mean $ beside johnr's $3.00/PR.
+high-view P and mean $ beside johnr's $3.00/PR; list $/PR (list_price.py's LIST table on review.json's tokens,
+which differs from cost_usd for Fable on CLI 2.1.319) for the arm on the 47 and for TRAIN-60, with the count of PRs it
+could not price (a PR with no result or a fallback is not priced: it is the n shown).
 RB: the ReviewBench checkout (default ~/rb-work/ReviewBench)."""
 import json, os, sys
 
@@ -23,6 +26,7 @@ from stage1 import HIGH_P_MIN, pr_stats
 from flaws_reach import flaws, where
 from rounds_reach import covered, load, reach, review, targets
 from arm_reach import fell_back, keys13
+from list_price import LIST, merged, price
 
 B = os.path.expanduser(os.environ.get("RB", "~/rb-work/ReviewBench"))
 G_MIN, L_MAX, R60_MIN = 1, 1, 21
@@ -64,7 +68,24 @@ def tally(keys, run, got):
     return hc, ht, tp, n, costs
 
 
-def main(arm, ref="r8train", with_run="fb-s1"):
+def list_mean(keys, run, got):
+    """(mean list $/PR, priced n) over the keys with a judged, non-fallback review whose tokens all price; None if none."""
+    vals = []
+    for k in keys:
+        rev = review(run, k)
+        if k in got and rev and not fell_back(rev):
+            tok = merged(rev)
+            v = price(tok, LIST) if tok else None
+            if v is not None:
+                vals.append(v)
+    return (sum(vals) / len(vals) if vals else None), len(vals)
+
+
+def fmt_list(m):
+    return "n/a (0 priced)" if m[0] is None else f"${m[0]:.2f} ({m[1]} priced)"
+
+
+def main(arm, ref="r8train", with_run="fb-s1", c_max=None):
     sealed = set()
     for name in ("heldout50", "final84"):
         sealed |= set(json.load(open(f"{B}/corpus/{name}/SEAL.json"))["keys"])
@@ -117,10 +138,15 @@ def main(arm, ref="r8train", with_run="fb-s1"):
     shc, sht, stp, sn, scosts = tally(k13, with_run, S)
     r60 = tally(k13 + prs, ref, runs[ref])
     c60 = scosts + costs
-    cap = 3.00 * (sum(rcosts) / len(rcosts)) / (sum(r60[4]) / len(r60[4]))
+    cap = c_max if c_max is not None else 3.00 * (sum(rcosts) / len(rcosts)) / (sum(r60[4]) / len(r60[4]))
     print(f"TRAIN-60 ({with_run} on the 13 + {arm} on the 47): high micro R {shc + hc}/{sht + ht} "
           f"(ref {r60[0]}/{r60[1]}); high-view P {stp + tp}/{sn + n}; mean ${sum(c60) / len(c60):.2f} "
           f"(ref ${sum(r60[4]) / len(r60[4]):.2f}; johnr's target $3.00)")
+    la, l13 = list_mean(prs, arm, A), list_mean(k13, with_run, S)
+    l60 = ((la[0] * la[1] + l13[0] * l13[1]) / (la[1] + l13[1]), la[1] + l13[1]) if la[0] is not None and l13[0] is not None \
+        else (None, 0)
+    print(f"list $/PR: {arm} on the 47 {fmt_list(la)} (ref {fmt_list(list_mean(prs, ref, runs[ref]))}); "
+          f"TRAIN-60 {fmt_list(l60)} beside johnr's $3.00")
     bars = [("G", f"reaches >= {G_MIN} of {len(T)} T47 flaws (printed only)", None if not T else len(reached) >= G_MIN,
              len(reached)),
             ("L", f"loses <= {L_MAX} of {len(ref_cred)} {ref} flaws", len(lost) <= L_MAX, len(lost)),
@@ -138,4 +164,5 @@ if __name__ == "__main__":
     if not a or a[0].startswith("-"):
         sys.exit(__doc__)
     main(a[0], a[a.index("--ref") + 1] if "--ref" in a else "r8train",
-         a[a.index("--with") + 1] if "--with" in a else "fb-s1")
+         a[a.index("--with") + 1] if "--with" in a else "fb-s1",
+         float(a[a.index("--cost") + 1]) if "--cost" in a else None)
