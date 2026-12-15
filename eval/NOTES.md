@@ -4915,3 +4915,14 @@ unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are
   `SET=train60 TOK=tok<NN> ~/rb-work/rb-run-set.sh cp-hk-s1 judge-only` (resumes from the checkpoint; 8 PRs, Sonnet judge). The 5 judged
   PRs keep their first judging (same judge, same config, same run, as cr-w47 on 12-05). Then `arm_reach.py cp-hk-s1 --cost 1.20` and
   `vs_reach.py cp-s1 cp-hk-s1`. If the classifier hangs again on mississippi (27 candidates), it's the same 3 PRs as on 12-07: re-run them alone.
+
+### 2026-12-15 · cp-hk-s1 read (main session): G/L/P pass, C fails alone → next arm cp-med-s1, parent cp-hk-s1 (`cphkmed`)
+- Judging finished on blaze-3 (judge-only resume, Sonnet judge, 8 PRs; the 5 judged 12-07 kept). `arm_reach.py cp-hk-s1 --cost 1.20`:
+  **G PASS** 5 of 8 T (Maui #3 nit, mississippi #20 first, nestjs #0 first, android #0 nit, ia-dev #28 first; the hand forecast's G ≥ 3 held,
+  incl. mississippi #20 and android #0, which no stored run had reached); **L PASS** loses 1 of 6 r8train flaws (Maui #22, as forecast);
+  **P PASS** 100.0 (16/16); **C FAIL** $1.22 > $1.20.
+- `vs_reach.py cp-s1 cp-hk-s1`: cp-s1 9/15 flaws (T 4/8), high R 16/23, all-sev P 89.9, $1.64; cp-hk-s1 10/15 (T 5/8), high R 17/23,
+  all-sev P 90.2, $1.22. Verdict at the 2-flaw margin: **tie** (9 vs 10). Train set only; no rank or held-out claim follows from this.
+- Per the 12-05 registered outcomes ("C fails alone → the pass is the cost"): next arm cp-med-s1 on `crucible-rb:cphkmed` (C ≤ $0.85).
+  Blocker found: every `crucible-rb:*` image is gone from blaze-3's docker (pruned); the Dockerfiles in ~/rb-work/img* remain, so the
+  chain (… → cpmed → cphkmed) is rebuilt before the run.
