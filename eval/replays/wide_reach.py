@@ -81,6 +81,19 @@ def list_mean(keys, run, got):
     return (sum(vals) / len(vals) if vals else None), len(vals)
 
 
+def cap_for(c_max, rcosts, r60costs):
+    """The C cap: the registered --cost when given, else $3.00 x ref's mean on the 47 / ref's TRAIN-60 mean."""
+    return c_max if c_max is not None else 3.00 * (sum(rcosts) / len(rcosts)) / (sum(r60costs) / len(r60costs))
+
+
+def combine_list(la, l13):
+    """TRAIN-60 list (mean, n) from the 47's and the 13's, weighted by priced n; (None, 0) unless both halves priced
+    something, since a TRAIN-60 figure from one half alone would read as the whole set."""
+    if la[0] is None or l13[0] is None:
+        return None, 0
+    return (la[0] * la[1] + l13[0] * l13[1]) / (la[1] + l13[1]), la[1] + l13[1]
+
+
 def fmt_list(m):
     return "n/a (0 priced)" if m[0] is None else f"${m[0]:.2f} ({m[1]} priced)"
 
@@ -138,13 +151,12 @@ def main(arm, ref="r8train", with_run="fb-s1", c_max=None):
     shc, sht, stp, sn, scosts = tally(k13, with_run, S)
     r60 = tally(k13 + prs, ref, runs[ref])
     c60 = scosts + costs
-    cap = c_max if c_max is not None else 3.00 * (sum(rcosts) / len(rcosts)) / (sum(r60[4]) / len(r60[4]))
+    cap = cap_for(c_max, rcosts, r60[4])
     print(f"TRAIN-60 ({with_run} on the 13 + {arm} on the 47): high micro R {shc + hc}/{sht + ht} "
           f"(ref {r60[0]}/{r60[1]}); high-view P {stp + tp}/{sn + n}; mean ${sum(c60) / len(c60):.2f} "
           f"(ref ${sum(r60[4]) / len(r60[4]):.2f}; johnr's target $3.00)")
     la, l13 = list_mean(prs, arm, A), list_mean(k13, with_run, S)
-    l60 = ((la[0] * la[1] + l13[0] * l13[1]) / (la[1] + l13[1]), la[1] + l13[1]) if la[0] is not None and l13[0] is not None \
-        else (None, 0)
+    l60 = combine_list(la, l13)
     print(f"list $/PR: {arm} on the 47 {fmt_list(la)} (ref {fmt_list(list_mean(prs, ref, runs[ref]))}); "
           f"TRAIN-60 {fmt_list(l60)} beside johnr's $3.00")
     bars = [("G", f"reaches >= {G_MIN} of {len(T)} T47 flaws (printed only)", None if not T else len(reached) >= G_MIN,
