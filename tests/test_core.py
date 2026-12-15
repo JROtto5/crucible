@@ -12745,6 +12745,19 @@ class TestWideReachListPrice(unittest.TestCase):
         self.assertEqual(m.fmt_list((mean, n)), "$0.81 (2 priced)")
         self.assertEqual(m.fmt_list(m.list_mean(["e"], "x", {})), "n/a (0 priced)")
 
+    def test_registered_cost_cap_and_train60_list_weighting(self):
+        import importlib, sys
+        d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays")
+        sys.path.insert(0, d); self.addCleanup(sys.path.remove, d)
+        m = importlib.import_module("wide_reach")
+        self.assertAlmostEqual(m.cap_for(None, [2.0, 2.0], [4.0, 2.0]), 2.0)      # the rule: 3.00 x 2.0 / 3.0
+        self.assertEqual(m.cap_for(0.57, [2.0, 2.0], [4.0, 2.0]), 0.57)          # --cost replaces the rule
+        self.assertEqual(m.cap_for(0.0, [2.0], [2.0]), 0.0)                       # a 0 cap is a cap, not "unset"
+        mean, n = m.combine_list((0.20, 47), (0.50, 13))
+        self.assertEqual(n, 60); self.assertAlmostEqual(mean, (0.20 * 47 + 0.50 * 13) / 60)
+        self.assertEqual(m.combine_list((None, 0), (0.50, 13)), (None, 0))      # one half unpriced: no TRAIN-60 figure
+        self.assertEqual(m.combine_list((0.20, 47), (None, 0)), (None, 0))
+
 
 class TestCreditSourceTag(unittest.TestCase):
     """eval/replays/credit_source.py tag(): the review.json `stage` field first, the old flags for stored runs."""
