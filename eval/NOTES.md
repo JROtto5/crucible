@@ -4956,3 +4956,46 @@ unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are
   next step is to **register cp-med on the 47** (bars written before any run), image `crucible-rb:cphkmed`. Read with it: G passed at the
   floor and vs_reach calls the parent better by exactly the margin, so the 47's bars should hold reach to cp-hk/cp-s1's, not only to the
   stage-1 floor. A G/L change of 2 is still within the 13's round swing (12-05 note), and this is train only: no rank or held-out claim.
+
+### 2026-12-15 · cp-med-w47 (cp-med-s1's arm on the other 47 TRAIN PRs): bars pre-registered (before any run)
+**Why.** cp-med-s1 passed all four bars (G 3/8 at the floor, L −1, P 15/15, C $0.62 CLI / $2.03 list). Its registered outcome is "register on
+the 47 before any run". As fb-w47 showed, **T47 is empty**, so the 47 can't test reach. What they can show is whether the cheap arm
+**keeps** what Opus-crucible credits, at what precision and cost, on PRs it wasn't picked for. They also give the cheap arm a paired read
+against the built-in on Fable, which cr-w47 already ran on these 47.
+**Arm.** It is unchanged from cp-med-s1: image `crucible-rb:cphkmed` (2d0ce31344a1, rebuilt 12-15 from the recorded recipe, src = `git archive 23a9689`),
+with the single Fable pass at medium effort, Haiku as the verifier and nit verifier, Claude Code 2.1.319, `--nits`, `RB_CONFIG_BUDGET=5` and
+`RB_CONFIG_KEEP_REVIEW=1`, one round, and the Sonnet judge. The CLI stays at 2.1.319 as registered (the 12-06 rule): C is in CLI $, and list $ is printed beside it.
+Run `cp-med-w47`, main session, blaze-3: `SET=train60 IMG=cphkmed TOK=tok<NN> PRS="34 37 46 50 52 54 57 58 61 64 65 68 69 71 76 88 95 97 99
+102 103 107 109 110 114 123 128 129 135 141 142 143 157 160 163 171 174 178 180 181 182 199 204 209 210 211 215" ~/rb-work/rb-run-set.sh cp-med-w47`
+(fb-w47's list, train60 minus the 13; `wide_reach.keys47()` checks the count). Accounts per FOCUS (#16/#18 ≤ 95% weekly, overflow #26-#29 ≤ 85%).
+**Estimate:** cp-med-s1's $0.62 × r8train's 47/13 ratio ($2.41 / $3.61 = 0.668) ≈ **$0.41/PR CLI, ≈ $19 for the 47** (≈ $1.36/PR, $64
+at list) plus the judge. Worst case is the $5 CLI cap on every PR, $235.
+**Bars, read by `eval/replays/wide_reach.py cp-med-w47 --with cp-med-s1 --cost 0.57`** (this commit adds `--cost` and the list $ line. Fallback,
+no-row and reach rules are unchanged: a PR with a model fallback or no judged row credits nothing and is charged $5):
+- **L**: of the 6 flaws r8train credits on the 47, the arm loses **≤ 1** (as fb-w47). cr-w47 lost 0 and r8base 0.
+- **P**: high-view micro P over the 47 **≥ 90%** (stage1.HIGH_P_MIN). n ≈ 7, so one high-view FP fails it. cr-w47 failed here (7/8, the
+  flatten-js publish/`dist/` claim, 12-05). r8train 6/6 and r8base 7/7.
+- **C**: mean `cost_usd` over the 47 **≤ $0.57/PR (CLI $)**. That is cp-med-s1's registered $0.85 on the 13, scaled to the 47 by r8train's mean on each
+  ($2.41 / $3.61); the scaling rule is fb-w47's. This is a cheapness bar in the lineage's unit. johnr's $3.00 list target is printed, not barred:
+  every placebo below is already under it at list.
+- **R**: TRAIN-60 high micro R, cp-med-s1 on the 13 (15/23) plus the arm on the 47, **≥ 21/30** (the 11-24 bar). It passes when the arm
+  credits **≥ 6 of the 7** items on the 47, so it can pass at registration (fb-w47's R was not passable at registration, as the 12-05 cr-w47 read found).
+Printed only: G (n/a, T47 empty); all-severity micro P; list $/PR on the 47 and TRAIN-60 (`list_price` LIST table, priced n shown);
+`wide_reach.py cp-med-w47 --ref cr-w47 --with cp-med-s1 --cost 0.57` (L against the built-in's credits); `list_price.py cp-med-w47` (CHECK column).
+**Placebo reads at registration** (blaze-3, stored runs, $0, this commit's script copied to /tmp; `--with cp-med-s1 --cost 0.57`):
+| run as arm | L lost of 6 | P | C CLI $ (≤ 0.57) | R /30 | list $ on 47 / TRAIN-60 |
+|---|---|---|---|---|---|
+| r8train | 0 | 6/6 | 2.41 FAIL | 21 | 2.41 / 2.33 |
+| r8base | 0 | 7/7 | 1.97 FAIL | 22 | 1.97 / 1.98 |
+| cr-w47 (built-in, Fable) | 0 | **7/8 FAIL** | 0.34 | 22 | n/a (no tokens before 12-06) |
+| cp-med-s1 (no rows on the 47) | 6 FAIL | 0/0 | 5.00 FAIL | 15 FAIL | n/a (0 priced) |
+The last row shows that a missing run fails, not passes. Without `--cost` and `--with`, `wide_reach.py r8base` still prints the 12-04 reads (L 0, P 7/7,
+C $1.97 ≤ 2.71, R 23); the only new output is the list $ line.
+**Forecast (not a bar):** C passes (≈ $0.41). L probably passes: the built-in on Fable lost 0 of 6 here, and on the 13 cp-med lost only Maui #22.
+P is the risk: the flatten-js claim class (a release-path consequence) is what cr-w47 failed on, and Haiku's handling of that claim is untested
+(`CRUCIBLE_RELEASE_NOTE` is off in this image). R needs 6 of 7.
+**What each outcome leads to.** All four pass → cheap crucible holds Opus-crucible's TRAIN-60 credits at ≈ $0.4 CLI / ≈ $1.4 list per PR on the
+47, below r8train's $2.41. The next gate is the held-out 50 once, totals only (its 4th full use; the count goes with the number), and it needs johnr's go.
+L or R fails → print the lost PRs' cells and name the flaw. If cp-hk-s1 (high effort) would plausibly have kept it, the next arm is the
+parent cp-hk on the 47, registered first. P fails → read each high-view FP by hand. If it is a release-path claim, the one-knob follow-up
+is `CRUCIBLE_RELEASE_NOTE=1` on the same arm (subset first). C fails alone → the per-PR cost tail is read (which PRs, pass vs verify) before any knob.
