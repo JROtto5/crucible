@@ -5455,6 +5455,9 @@ class TestStatsWindow(unittest.TestCase):
                       "(the latest attempt's start).")
             self.assertIn(clocks, text)
             self.assertIn(clocks, ST.report(empty))
+            for one_side in (ST.collect(root, since="2026-12-09"), ST.collect(root, until="2026-12-10")):   # with data
+                self.assertIn(clocks, ST.report(one_side))
+                self.assertEqual(one_side["window"]["clocks"], ST.CLOCKS)
             self.assertNotIn("Clocks", ST.report(ST.collect(root)))
             self.assertEqual(sorted(json.loads(ST.to_json(day))["window"]["clocks"]), ["failed", "unfinished", "window"])
             self.assertNotIn("clocks", ST.collect(root)["window"])
