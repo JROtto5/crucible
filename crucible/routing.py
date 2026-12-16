@@ -10,7 +10,7 @@ whether the author later answered them "fixed"), extra findings kept, and the re
 A rule that would lose an important/critical finding, or lose or downgrade a medium, stays off."""
 import collections, glob, os, re
 
-from .util import MODELS, SEV, read_json
+from .util import MODELS, SEV, local_stamp, read_json
 
 # docs and PR text: prose markup files and the usual extension-less top-level prose files. Not .txt (requirements.txt,
 # CMakeLists.txt) and not "anything under docs/" (docs/conf.py runs). Agent instructions, and prompt/guide files outside
@@ -98,7 +98,7 @@ def replay(root, include_self=False):
                        "sightings": 0, "sightings_lost": 0, "sightings_extra": 0},
          "repeat_full": {"reviews": 0, "cost": 0.0}, "amend_incremental": {"reviews": 0, "cost": 0.0}}
     seen, decided, fixed = set(), {}, set()
-    for p, rev in sorted(_reviews(root, include_self), key=lambda x: x[1].get("started", "")):
+    for p, rev in sorted(_reviews(root, include_self), key=lambda x: local_stamp(x[1].get("started") or "")):
         r["reviews"] += 1
         r["cost"] += rev.get("cost_usd") or 0
         if "cost_review_usd" in rev:               # older reviews only stored the total

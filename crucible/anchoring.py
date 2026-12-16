@@ -12,7 +12,7 @@ deep) into a throwaway repo under the temp dir that borrows the clone's object s
 touched. Needs git 2.44+ (GIT_NO_LAZY_FETCH; --path-format=absolute is 2.31+)."""
 import concurrent.futures as cf, glob, os, shutil, subprocess, tempfile
 
-from .util import Budget, Failed, git, read_json
+from .util import Budget, Failed, git, local_stamp, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
 ARMS = ("without", "with")      # without the argument = today's prompt
@@ -35,7 +35,7 @@ def answered(root, include_self=False):
             if f.get("source") != "review" or not a or a.get("disposition") not in DISPOSITIONS:
                 continue
             key = (repo, f["id"])
-            started = rev.get("started") or ""
+            started = local_stamp(rev.get("started") or "")     # stamps from other zones compare
             if key not in out or started < out[key]["started"]:
                 out[key] = {"repo": repo, "sha": rev["sha"], "started": started, "finding": f,
                             "disposition": a["disposition"], "draft": (rev.get("inputs") or {}).get("draft")}

@@ -25,7 +25,7 @@ costs money (--budget caps each arm's run)."""
 import glob, os, re, shutil, subprocess, sys, tempfile
 
 from . import anchoring, routing
-from .util import HOME, MODELS, TEST_PATH_RX, Failed, git, norm_words, project_key, read_json, write_json
+from .util import HOME, MODELS, TEST_PATH_RX, Failed, git, local_stamp, norm_words, project_key, read_json, write_json
 
 HELD = ("fixed", "deferred")
 INCOMPLETE = "stored round's coverage incomplete"
@@ -111,7 +111,7 @@ def rounds(root, model, include_self=False, skipped=None):
             if skipped is not None:
                 skipped[INCOMPLETE] = skipped.get(INCOMPLETE, 0) + 1
         elif labelled:
-            out.append({"repo": repo, "sha": rev["sha"], "base": rev["base"], "started": rev.get("started") or "",
+            out.append({"repo": repo, "sha": rev["sha"], "base": rev["base"], "started": local_stamp(rev.get("started") or ""),
                         "inputs": rev.get("inputs") or {}, "labelled": labelled,
                         "draft_copy": os.path.join(d, rev["draft_copy"]) if rev.get("draft_copy") else None})
     return sorted(out, key=lambda r: r["started"], reverse=True)
