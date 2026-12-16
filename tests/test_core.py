@@ -5394,6 +5394,78 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("Failures before 2026-12-12 00:10 are not recorded.", straddle)
             self.assertNotIn("not recorded", line(since="2026-12-12T00:10:00", until="2026-12-13T00:00:00"))
 
+    def test_stamps_from_another_zone_land_in_the_readers_window(self):
+        """Crucible check-in 2026-12-16 00:00 ET: the ax1 server's zone is Europe/Berlin and the lanes read stats with
+        TZ=America/New_York, so a colyseus review finished 2026-12-16T00:08:32 Berlin (18:08 ET on 12-15) counted
+        in the 12-16 ET window. A stamp with an offset converts exactly; a legacy naive one is dated by the mtime of
+        the review.json written with it, unless answers.json says that file may have been rewritten later."""
+        import datetime as dt
+        from crucible import stats as ST
+        old_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "America/New_York"
+        time.tzset()
+        try:
+            berlin = 1797376112      # 2026-12-15T23:08:32Z = 00:08:32 in Berlin = 18:08:32 in New York
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32+01:00"), "2026-12-15T18:08:32")
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin + 40), "2026-12-15T18:08:32")
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin - 30), "2026-12-16T00:08:32")       # mtime first
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32"), "2026-12-16T00:08:32")             # no witness
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin + 40 * 60), "2026-12-16T00:08:32")   # rewritten
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin - 20 * 3600), "2026-12-16T00:08:32")  # > 14 h
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32.5", berlin), "2026-12-15T18:08:32")
+            for junk in ("", None, "yesterday"):
+                self.assertEqual(U.local_stamp(junk, berlin), junk)
+            now = U.now_stamp()
+            self.assertRegex(now, r"[+-]\d\d:\d\d$")
+            self.assertLess(abs((dt.datetime.fromisoformat(U.local_stamp(now)) - dt.datetime.now()).total_seconds()), 5)
+            with tempfile.TemporaryDirectory() as root:
+                self._store(root, "legacy", {"started": "2026-12-15T23:55:00", "finished": "2026-12-16T00:08:32"})
+                os.utime(os.path.join(root, "o__p", "legacy", "review.json"), (berlin, berlin))
+                self._store(root, "offset", {"started": "2026-12-16T01:00:00+01:00", "finished": "2026-12-16T01:13:40+01:00"})
+                self._store(root, "rewrote", {"finished": "2026-12-16T00:08:32"})        # a verdict flip rewrote it later
+                for name, t in (("answers.json", berlin + 3 * 3600), ("review.json", berlin + 3 * 3600 + 5)):
+                    p = os.path.join(root, "o__p", "rewrote", name)
+                    if not os.path.exists(p):
+                        U.write_json(p, {})
+                    os.utime(p, (t, t))
+                with open(os.path.join(root, U.FAILURES), "w") as fh:
+                    fh.write('{"started": "2026-12-15T06:00:00+01:00"}\n'
+                             '{"repo": "o__p", "sha": "s", "time": "2026-12-16T02:00:00+01:00", "reason": "limit"}\n')
+                d15 = ST.collect(root, since="2026-12-15T00:00:00", until="2026-12-16T00:00:00")
+                d16 = ST.collect(root, since="2026-12-16T00:00:00", until="2026-12-17T00:00:00")
+                self.assertEqual((d15["window"]["in_window"], d16["window"]["in_window"]), (2, 1))   # rewrote: as before
+                self.assertEqual(len(d15["window"]["failed"]["rows"]), 1)
+                self.assertEqual(d15["window"]["failed"]["started"], "2026-12-15T00:00:00")
+                self.assertEqual(d15["window"]["newest"], "2026-12-16T00:08:32")       # the unconverted rewrite
+                self.assertEqual(ST._seconds({"started": "2026-12-16T01:00:00+01:00",
+                                              "finished": "2026-12-16T01:13:40+01:00"}), 820)
+        finally:
+            if old_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_tz
+            time.tzset()
+
+    def test_run_review_stamps_carry_the_offset(self):
+        """started and finished are written with the box's UTC offset (U.now_stamp), so another zone can read them."""
+        import datetime as dt
+        from unittest import mock
+        repo = make_repo({"app.py": "x = 1\n"}, {"app.py": "x = 2\n"})
+
+        def fake(prompt, model, schema, cwd, *a, **kw):
+            if "findings" in schema["properties"]:
+                return {"summary": "ok", "findings": []}, 0.01
+            return {"keep": True, "severity": "low", "method": "read", "actions": "", "evidence": "", "confidence": "high"}, 0
+        home = tempfile.mkdtemp(prefix="crucible-home-")
+        with mock.patch.object(V, "HOME", home), mock.patch.object(U, "HOME", home), mock.patch.object(V, "claude", fake), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_CACHE": os.path.join(home, "c")}):
+            d = V.run_review(repo, "main", offline=True, skip_checks=True, log=lambda *a: None)
+            rev = U.read_json(os.path.join(d, "review.json"))
+        shutil.rmtree(home, ignore_errors=True)
+        self.assertEqual(rev["status"], "done")
+        for k in ("started", "finished"):
+            self.assertIsNotNone(dt.datetime.fromisoformat(rev[k]).tzinfo, rev[k])
+
     def test_an_unwritable_failure_record_does_not_fail_the_review(self):
         """Self-review CR-d87d6cb4: the failure record is written after review.json; an OSError there (here
         failures.jsonl is a directory) is logged, and run_review still updates the branch history and returns."""
@@ -5450,7 +5522,7 @@ class TestStatsWindow(unittest.TestCase):
                                                                    metered_only=True)["overall"]["reviews"])
             # BLAZE 2026-12-15: the three windowed lines use three clocks; a windowed report names each, an unwindowed one
             # (nothing filtered by time) doesn't, and the no-data path names them too
-            clocks = ("Clocks (local time): Window counts by finish time (start time for a record without one); Failed by "
+            clocks = ("Clocks (this reader's local time; other zones' stamps converted): Window counts by finish time (start time for a record without one); Failed by "
                       "when the failure was recorded (the run's end); Started, not finished by the lock file's mtime "
                       "(the latest attempt's start).")
             self.assertIn(clocks, text)

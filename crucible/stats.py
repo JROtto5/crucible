@@ -28,7 +28,7 @@ out of the token figures, where its near-zero tokens would pull the per-review m
 import collections, datetime as dt, fcntl, glob, json, math, os, re
 
 from .review import budget_cut
-from .util import FAILURES, SEV, TOKEN_KINDS, no_review_pass, read_json
+from .util import FAILURES, SEV, TOKEN_KINDS, local_stamp, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "refuted")
 _BAD = object()     # read_json's default: the file is there but could not be parsed
@@ -59,9 +59,30 @@ class _Groups:
 QUOTE_N = 60      # answered findings before a held-up share is worth quoting (Wilson half-width ~9 pp at 83%)
 
 
-def when(rev):
-    """When a stored review finished (else started), as its ISO string; None for an undated legacy record."""
-    return rev.get("finished") or rev.get("started") or None
+def when(rev, written=None):
+    """When a stored review finished (else started), as a naive ISO string in the reader's zone (`local_stamp`); None
+    for an undated legacy record. `written`, review.json's mtime, dates a legacy naive `finished` stamp; it never
+    dates `started`, which is written a whole review earlier."""
+    t = rev.get("finished") or rev.get("started") or None
+    return t and local_stamp(t, written if rev.get("finished") else None)
+
+
+def _written(review_path):
+    """review.json's mtime when it dates the review's own write, else None. `crucible answer` rewrites review.json
+    right after answers.json when an answer flips the stored verdict (cli.py), so a review.json written within
+    REWRITE_S after answers.json may be that rewrite, hours after the review finished."""
+    try:
+        m = os.path.getmtime(review_path)
+    except OSError:
+        return None
+    try:
+        a = os.path.getmtime(os.path.join(os.path.dirname(review_path), "answers.json"))
+    except OSError:
+        return m
+    return None if 0 <= m - a < REWRITE_S else m
+
+
+REWRITE_S = 120
 
 
 def wilson(k, n, z=1.96):
@@ -114,8 +135,8 @@ def _load(root, include_self, project, since=None, until=None):
         repo = str(rev.get("repo") or folder)
         if _out_of_scope(repo, include_self, project):
             continue
-        seen.append(when(rev))
-        t = when(rev)
+        t = when(rev, _written(p))
+        seen.append(t)
         if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
             reviews.append((repo, rev))
         ap = os.path.join(os.path.dirname(p), "answers.json")
@@ -198,9 +219,9 @@ def _failures(path, include_self, project, since, until):
                     bad += ln.strip() != ""
                     continue
                 if "started" in x:
-                    started = started or x["started"]
+                    started = started or local_stamp(str(x["started"]))
                     continue
-                repo, t = str(x.get("repo") or ""), str(x.get("time") or "")
+                repo, t = str(x.get("repo") or ""), local_stamp(str(x.get("time") or ""))
                 if _out_of_scope(repo, include_self, project):
                     continue
                 if (not since or t >= since) and (not until or t < until):
@@ -325,7 +346,8 @@ TAIL_N = 10      # reviews before a p90 means more than "the second-largest"
 def _seconds(rev):
     """Wall time of a stored review (started -> finished) in seconds; None when either end is missing or unreadable."""
     try:
-        return (dt.datetime.fromisoformat(rev["finished"]) - dt.datetime.fromisoformat(rev["started"])).total_seconds()
+        return (dt.datetime.fromisoformat(local_stamp(rev["finished"]))
+                - dt.datetime.fromisoformat(local_stamp(rev["started"]))).total_seconds()
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -398,10 +420,11 @@ CLOCKS = {"window": "finish time (start time for a record without one)",
 
 def clocks_line(w):
     """Window, Failed and Started-not-finished each filter by a different event time; on a windowed read, say which
-    (BLAZE 2026-12-15: key every count to one event time, or name the clock). All are local time, as stored."""
+    (BLAZE 2026-12-15: key every count to one event time, or name the clock). All are in the reader's zone: a stamp
+    written in another zone is converted (`local_stamp`), a lock's mtime is an instant."""
     if not windowed(w):
         return None
-    return ("Clocks (local time): Window counts by " + CLOCKS["window"] + "; Failed by " + CLOCKS["failed"]
+    return ("Clocks (this reader's local time; other zones' stamps converted): Window counts by " + CLOCKS["window"] + "; Failed by " + CLOCKS["failed"]
             + "; Started, not finished by " + CLOCKS["unfinished"] + ".")
 
 

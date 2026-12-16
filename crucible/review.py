@@ -1,11 +1,11 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
-import concurrent.futures as cf, datetime as dt, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
+import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
 from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
-from .util import attribution_expected, no_review_pass, record_review_outcome
+from .util import attribution_expected, no_review_pass, now_stamp, record_review_outcome
 
 SEVERITY_DEFS = """Severity definitions (use them literally):
 - critical: data loss or corruption, a security hole, or a crash/hang in normal use; or the change does not do what it claims.
@@ -2941,7 +2941,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             return d
         if stale:
             log(f"  re-reviewing this commit: {stale}")
-    started = dt.datetime.now().isoformat(timespec="seconds")
+    started = now_stamp()
     budget, tok_split = Budget(budget_usd), None
     record = {"repo": project, "sha": sha, "base": base, "base_ref": base_ref, "started": started, "status": "running",
               "inputs": inputs}
@@ -3551,7 +3551,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
                                    dropped=by_seat(dropped))
         record.update(status="done", summary=summary[:3000], findings=kept, dropped=dropped,
                       cost_usd=round(budget.spent, 4), cost_review_usd=round(review_cost, 4),
-                      cost_verify_usd=round(budget.spent - review_cost, 4), finished=dt.datetime.now().isoformat(timespec="seconds"),
+                      cost_verify_usd=round(budget.spent - review_cost, 4), finished=now_stamp(),
                       budget_exhausted=budget.exhausted())
         carry_forward(repo, project, sha, record)
     except Failed as e:

@@ -24,7 +24,7 @@ the report as a PR comment when a workflow uses it.)"""
 import argparse, datetime as dt, fcntl, os, re, sys
 from . import __version__
 from . import util
-from .util import Failed, HOME, MODELS, project_dir, project_key, read_json, write_json
+from .util import Failed, HOME, MODELS, local_stamp, project_dir, project_key, read_json, write_json
 
 # stop before any work when the Claude Code CLI is missing (a stored verdict is still readable with `crucible status`)
 MODEL_CMDS = {"review", "learn", "prep", "polish", "reply", "eval", "anchor-replay", "model-replay"}
@@ -153,7 +153,7 @@ def _answer_stored(repo, project, fid, head):
         rev = read_json(os.path.join(d, "review.json"))
         if rev and rev.get("status") == "done" and fid in {f.get("id") for f in rev.get("findings") or []}:
             # this branch's own reviews, then HEAD's other ancestors (e.g. a merged PR's), then the rest (review172)
-            hits.append((2 if sha in hist else 1 if V.is_ancestor(repo, sha, head) else 0, rev.get("finished") or rev.get("started") or "", sha, d, rev))
+            hits.append((2 if sha in hist else 1 if V.is_ancestor(repo, sha, head) else 0, local_stamp(rev.get("finished") or rev.get("started") or ""), sha, d, rev))
     if not hits:
         return None
     hits.sort(key=lambda h: h[:3])
@@ -318,7 +318,7 @@ def _iso_time(v):
     except ValueError:
         raise argparse.ArgumentTypeError(f"not a date or date-time: {v!r} (use YYYY-MM-DD or YYYY-MM-DDTHH:MM)")
     if t.tzinfo:
-        raise argparse.ArgumentTypeError("give a local time without a zone: stored reviews are in local time")
+        raise argparse.ArgumentTypeError("give a local time without a zone: stored stamps are converted to this box's zone")
     return t.isoformat(timespec="seconds")
 
 

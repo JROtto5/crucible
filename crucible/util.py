@@ -240,6 +240,38 @@ def stable_id(file, title):
     return f"CR-{h}"
 
 
+def now_stamp():
+    """The current time as a stored stamp: ISO to the second, with this box's UTC offset (2026-12-16T00:08:32+01:00),
+    so a reader in another zone can place it. Until 2026-12-16 stamps were naive local time, and a review written on
+    the Berlin-zoned server was read as ET by stats, 6 h off."""
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+STAMP_SLACK = 90      # s: how far a file's mtime may trail the naive stamp written with it and still date it
+
+
+def local_stamp(s, written=None):
+    """A stored stamp as a naive ISO string in the reader's local zone, the form `stats --since/--until` take, so
+    stamps written in different zones compare. A stamp with an offset converts exactly. A legacy naive stamp was
+    written in its writer's zone, which is unknown. When `written` (the epoch mtime of the file written with it) is
+    given, the writer's offset is the stamp minus that instant, rounded to the half hour. It is trusted only when the
+    file was written 0..STAMP_SLACK s after the stamp: a file rewritten later has an mtime that no longer dates it (a
+    rewrite at a random later time still passes about 3% of the time; whole and half-hour zones only, 45-minute ones
+    fall back). Otherwise the stamp is read in the reader's zone, as before. Not a stamp: returned unchanged."""
+    try:
+        t = dt.datetime.fromisoformat(s)
+    except (TypeError, ValueError):
+        return s
+    if t.tzinfo is None and written is not None:
+        gap = (t - dt.datetime.fromtimestamp(written, dt.timezone.utc).replace(tzinfo=None)).total_seconds()
+        off = round(gap / 1800) * 1800
+        if -STAMP_SLACK <= gap - off <= 1 and abs(off) <= 14 * 3600:     # stamps are cut to the second
+            t = t.replace(tzinfo=dt.timezone(dt.timedelta(seconds=off)))
+    if t.tzinfo is not None:
+        t = t.astimezone().replace(tzinfo=None)
+    return t.isoformat(timespec="seconds")
+
+
 def read_json(path, default=None):
     try:
         with open(path) as fh:
@@ -265,7 +297,7 @@ def record_review_outcome(home, project, sha, record):
     "not recorded" (BLAZE 2026-12-12: an exact zero is a broken read until a second source agrees)."""
     os.makedirs(os.path.join(home, "reviews"), exist_ok=True)
     p = os.path.join(home, "reviews", FAILURES)
-    now = dt.datetime.now().isoformat(timespec="seconds")
+    now = now_stamp()
     lines = [] if os.path.exists(p) else [{"started": now}]
     if record.get("status") == "failed":
         lines.append({"repo": project, "sha": sha, "time": now, "reason": str(record.get("reason") or "")[:300]})
