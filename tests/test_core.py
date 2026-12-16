@@ -5419,7 +5419,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(U.local_stamp("2026-12-16T00:08:32"), "2026-12-16T00:08:32")             # no witness
             self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin + 40 * 60), "2026-12-16T00:08:32")   # rewritten
             self.assertEqual(U.local_stamp("2026-12-16T00:08:32", berlin - 20 * 3600), "2026-12-16T00:08:32")  # > 14 h
-            self.assertEqual(U.local_stamp("2026-12-16T00:08:32.5", berlin), "2026-12-15T18:08:32")
+            self.assertEqual(U.local_stamp("2026-12-16T00:08:32.500", berlin), "2026-12-15T18:08:32")
             for junk in ("", None, "yesterday"):
                 self.assertEqual(U.local_stamp(junk, berlin), junk)
             now = U.now_stamp()
