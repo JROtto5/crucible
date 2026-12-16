@@ -344,10 +344,14 @@ TAIL_N = 10      # reviews before a p90 means more than "the second-largest"
 
 
 def _seconds(rev):
-    """Wall time of a stored review (started -> finished) in seconds; None when either end is missing or unreadable."""
+    """Wall time of a stored review (started -> finished) in seconds; None when either end is missing or unreadable.
+    Two offset stamps subtract as instants, exact across a DST change (self-review CR-85043163 of e8588b5); only a
+    naive/offset mix goes through the reader's zone, which can be an hour off across one."""
     try:
-        return (dt.datetime.fromisoformat(local_stamp(rev["finished"]))
-                - dt.datetime.fromisoformat(local_stamp(rev["started"]))).total_seconds()
+        a, b = dt.datetime.fromisoformat(rev["started"]), dt.datetime.fromisoformat(rev["finished"])
+        if (a.tzinfo is None) != (b.tzinfo is None):
+            a, b = (dt.datetime.fromisoformat(local_stamp(x)) for x in (rev["started"], rev["finished"]))
+        return (b - a).total_seconds()
     except (KeyError, TypeError, ValueError):
         return None
 

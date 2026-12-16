@@ -4807,6 +4807,13 @@ class TestRouting(unittest.TestCase):
         return dict({"id": fid, "source": "review", "severity": sev, "title": title, "file": "src/a.js",
                      "verification": {"tiers": tiers}}, **kw)
 
+    def test_replay_orders_reviews_by_instant_not_by_string(self):
+        # self-review CR-77a9e550 of e8588b5: the later full review of a key is the repeat, by instant
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "o__p", "early", "2026-11-05T10:00:00+01:00", cost_usd=1.0)
+            self._store(root, "o__p", "late", "2026-11-05T06:00:00-05:00", cost_usd=2.0)
+            self.assertEqual(RT.replay(root)["repeat_full"], {"reviews": 1, "cost": 2.0})
+
     def test_replay_counts_losses_once_at_their_worst(self):
         with tempfile.TemporaryDirectory() as root:
             low_lost = self._f("CR-1", "low", "ruff claim is false", {"keep": False, "severity": "low"},
@@ -5439,6 +5446,11 @@ class TestStatsWindow(unittest.TestCase):
                 self.assertEqual(d15["window"]["newest"], "2026-12-16T00:08:32")       # the unconverted rewrite
                 self.assertEqual(ST._seconds({"started": "2026-12-16T01:00:00+01:00",
                                               "finished": "2026-12-16T01:13:40+01:00"}), 820)
+                # self-review CR-85043163: across New York's spring-forward an hour passes, not two
+                self.assertEqual(ST._seconds({"started": "2027-03-14T01:30:00-05:00",
+                                              "finished": "2027-03-14T03:30:00-04:00"}), 3600)
+                self.assertEqual(ST._seconds({"started": "2026-12-16T00:00:00",
+                                              "finished": "2026-12-16T06:00:00+01:00"}), 0)     # naive read as here (ET)
         finally:
             if old_tz is None:
                 os.environ.pop("TZ", None)
@@ -6253,6 +6265,14 @@ class TestAnchorReplay(unittest.TestCase):
             self.assertEqual([(e["finding"]["id"], e["sha"]) for e in es], [("CR-1", "s1"), ("CR-2", "s1")])
             self.assertEqual([A.on_draft(e) for e in es], [False, True])     # the draft's text isn't stored
             self.assertEqual(len(A.answered(root, include_self=True)), 3)
+
+    def test_answered_orders_rounds_by_instant_not_by_string(self):
+        # self-review CR-77a9e550 of e8588b5: 10:00+01:00 is earlier than 06:00-05:00 though its string sorts later
+        from crucible import anchoring as A
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "o__p", "early", [self.F], {"CR-1": {"disposition": "fixed"}}, "2026-11-05T10:00:00+01:00")
+            self._store(root, "o__p", "late", [self.F], {"CR-1": {"disposition": "fixed"}}, "2026-11-05T06:00:00-05:00")
+            self.assertEqual([e["sha"] for e in A.answered(root)], ["early"])
 
     def test_sample_is_even_and_deterministic(self):
         from crucible import anchoring as A
@@ -7309,6 +7329,14 @@ class TestModelReplay(unittest.TestCase):
             U.write_json(p, answers)
             if mtime:
                 os.utime(p, (mtime, mtime))
+
+    def test_rounds_newest_first_by_instant_not_by_string(self):
+        # self-review CR-77a9e550 of e8588b5: 06:00-05:00 (11:00Z) is newer than 10:00+01:00 (09:00Z)
+        from crucible import modelreplay as M
+        with tempfile.TemporaryDirectory() as root:
+            for sha, t in (("early", "2026-11-05T10:00:00+01:00"), ("late", "2026-11-05T06:00:00-05:00")):
+                self._store(root, "o__p", sha, {"started": t, "findings": [self.L]}, {"CR-a": {"disposition": "fixed"}})
+            self.assertEqual([r["sha"] for r in M.rounds(root, "claude-opus-5-5")], ["late", "early"])
 
     def test_match_needs_same_file_and_nearby_line_or_shared_wording(self):
         from crucible import modelreplay as M
@@ -12629,6 +12657,15 @@ class TestAnswerAfterCommit(unittest.TestCase):
         self.assertIn("(this branch: not on", self._answer(cli, repo, "f-3-z"))
         self.assertIn("f-3-z", U.read_json(os.path.join(mine, "answers.json")))
         self.assertFalse(os.path.exists(os.path.join(anc, "answers.json")))
+
+    def test_store_search_newest_is_by_instant_not_by_string(self):
+        # self-review CR-77a9e550 of e8588b5: 06:00-05:00 (11:00Z) is newer than 10:00+01:00 (09:00Z)
+        cli, repo, d = self._setup()
+        early = self._stored(repo, "a" * 40, "f-3-z", finished="2026-12-01T10:00:00+01:00")
+        late = self._stored(repo, "b" * 40, "f-3-z", finished="2026-12-01T06:00:00-05:00")
+        self._answer(cli, repo, "f-3-z", any_branch=True)
+        self.assertIn("f-3-z", U.read_json(os.path.join(late, "answers.json")))
+        self.assertFalse(os.path.exists(os.path.join(early, "answers.json")))
 
     def test_store_search_prefers_this_branchs_review(self):
         # self-review review170: ids are file + title, so another branch's review can share one; the newer one there
