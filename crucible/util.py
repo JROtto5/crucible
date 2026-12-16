@@ -256,7 +256,7 @@ def local_stamp(s, written=None):
     written in its writer's zone, which is unknown. When `written` (the epoch mtime of the file written with it) is
     given, the writer's offset is the stamp minus that instant, rounded to the half hour. It is trusted only when the
     file was written 0..STAMP_SLACK s after the stamp: a file rewritten later has an mtime that no longer dates it (a
-    rewrite at a random later time still passes about 3% of the time; whole and half-hour zones only, 45-minute ones
+    rewrite at a random later time still passes about 5% of the time, 91 s of every 1800; whole and half-hour zones only, 45-minute ones
     fall back). Otherwise the stamp is read in the reader's zone, as before. Not a stamp: returned unchanged."""
     try:
         t = dt.datetime.fromisoformat(s)
