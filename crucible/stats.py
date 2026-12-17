@@ -30,7 +30,8 @@ import collections, datetime as dt, fcntl, glob, json, math, os, re
 from .review import budget_cut
 from .util import FAILURES, SEV, TOKEN_KINDS, local_stamp, no_review_pass, read_json
 
-DISPOSITIONS = ("fixed", "deferred", "refuted")
+DISPOSITIONS = ("fixed", "deferred", "declined", "refuted")
+HELD = ("fixed", "deferred", "declined")     # the finding is true; only "refuted" says it is false
 _BAD = object()     # read_json's default: the file is there but could not be parsed
 
 
@@ -277,7 +278,7 @@ def collect(root, include_self=False, project=None, since=None, metered_only=Fal
 
     def row():
         return {"unique": 0, "kept": 0, "dropped": 0, "kept_by_severity": collections.Counter(),
-                "fixed": 0, "deferred": 0, "refuted": 0, "unanswered": 0, "reviews": 0, "cost": 0.0,
+                "fixed": 0, "deferred": 0, "declined": 0, "refuted": 0, "unanswered": 0, "reviews": 0, "cost": 0.0,
                 "metered_reviews": 0, "tokens": dict.fromkeys(("total", "review", "verify") + TOKEN_KINDS, 0),
                 "by_kind_reviews": 0, "by_kind": {}, "prior_dropped": 0, "later_touched": 0}
     overall, per = row(), collections.defaultdict(row)
@@ -396,9 +397,11 @@ def spread_line(sp):
 
 
 def held_up(r):
-    """Answered kept findings that were not refuted, as (held, answered); None when nothing is answered."""
-    answered = r["fixed"] + r["deferred"] + r["refuted"]
-    return (r["fixed"] + r["deferred"], answered) if answered else None
+    """Answered kept findings that were not refuted, as (held, answered); None when nothing is answered. A declined
+    finding is true (the author chose not to act on it), so it is held up. A record from before "declined" has none."""
+    held = sum(r.get(d, 0) for d in HELD)
+    answered = held + r["refuted"]
+    return (held, answered) if answered else None
 
 
 def _line(name, r):
@@ -406,7 +409,7 @@ def _line(name, r):
     held = f"{h[0]}/{h[1]} ({h[0] / h[1]:.0%})" if h else "-"
     per = f"${r['cost'] / r['reviews']:.2f}" if r["reviews"] else "-"
     return (f"{name:<44} {r['reviews']:>4} {per:>7} {r['unique']:>6} {r['kept']:>5} {r['dropped']:>5} "
-            f"{r['fixed']:>5} {r['deferred']:>5} {r['refuted']:>5} {r['unanswered']:>6}  {held}")
+            f"{r['fixed']:>5} {r['deferred']:>5} {r.get('declined', 0):>5} {r['refuted']:>5} {r['unanswered']:>6}  {held}")
 
 
 def _source(w):
@@ -457,7 +460,7 @@ def report(s):
                 f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n{unfinished_line(w)}\n"
                 f"{unreadable_line(w)}" + (f"\n{clocks_line(w)}" if windowed(w) else ""))
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
-            f"{'fixed':>5} {'defer':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
+            f"{'fixed':>5} {'defer':>5} {'decl':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
     out = [head, "-" * len(head)] + [_line(p.replace("__", "/", 1), r) for p, r in s["projects"].items()]
     out += ["-" * len(head), _line("overall", o), ""]
     if o["unique"]:

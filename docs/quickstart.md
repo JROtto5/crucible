@@ -53,10 +53,10 @@ Apply the fix #1730 used, `def requires_command(self, *args, **kwargs)` in the f
 Answer each remaining finding:
 
 ```sh
-crucible answer CR-xxxxxxxx fixed|refuted|deferred "why"
+crucible answer CR-xxxxxxxx fixed|refuted|deferred|declined "why"
 ```
 
-A refuted or deferred answer needs a reason, and it's shown in the report. Once nothing blocking is open and everything is answered, the verdict is **GREEN**. `crucible status` shows the verdict and the readiness checklist at any time. The CLI never posts anything: you submit the PR yourself.
+Use `refuted` only when the finding is false; when it is true but you won't act on it (the project doesn't want it, or it's out of scope), answer `declined`. A refuted, deferred or declined answer needs a reason, and it's shown in the report. Once nothing blocking is open and everything is answered, the verdict is **GREEN**. `crucible status` shows the verdict and the readiness checklist at any time. The CLI never posts anything: you submit the PR yourself.
 
 ## The run in numbers
 

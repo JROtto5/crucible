@@ -2,9 +2,9 @@
 
 The verifier is shown a finding's claim and falsification test, not the reviewer's `problem`/`fix` text. This replays
 findings the author has since answered, at the commit they were raised on, through the verifier twice: once with
-today's prompt and once with the argument added back. Answers are the labels: refuted = a false alarm, fixed or
-deferred = a real finding. It reports, per arm, how many false alarms each still keeps and how many real findings it
-drops, and what it cost.
+today's prompt and once with the argument added back. Answers are the labels: refuted = a false alarm, fixed,
+deferred or declined = a real finding. It reports, per arm, how many false alarms each still keeps and how many real
+findings it drops, and what it cost.
 
 Only findings on tracked files are replayed. A finding on the PR draft can't be: the stored review keeps the draft's
 hash, not its text. Each commit is checked out from a local clone that has it (`--clones`, searched a few levels
@@ -14,7 +14,7 @@ import concurrent.futures as cf, glob, os, shutil, subprocess, tempfile
 
 from .util import Budget, Failed, git, local_stamp, read_json
 
-DISPOSITIONS = ("fixed", "deferred", "refuted")
+DISPOSITIONS = ("fixed", "deferred", "declined", "refuted")
 ARMS = ("without", "with")      # without the argument = today's prompt
 
 
@@ -52,7 +52,7 @@ def sample(entries, per_class):
     """Every refuted finding up to `per_class`, and as many held-up ones, taken evenly across the sorted list so one
     busy project doesn't fill the sample. Deterministic, so a re-run replays the same findings."""
     out = []
-    for cls in (("refuted",), ("fixed", "deferred")):
+    for cls in (("refuted",), ("fixed", "deferred", "declined")):
         pool = [e for e in entries if e["disposition"] in cls]
         if per_class and len(pool) > per_class:
             step = len(pool) / per_class
@@ -163,7 +163,7 @@ def report(rows, skipped, votes=1):
     t = tally(rows)
     out = [f"Anchoring replay: {len(rows)} answered findings re-verified at the commit they were raised on, "
            "with and without the reviewer's argument in the verifier prompt.",
-           "Labels are the author's answers: refuted = false alarm; fixed/deferred = real."]
+           "Labels are the author's answers: refuted = false alarm; fixed/deferred/declined = real."]
     if votes > 1:
         out.append(f"{votes} votes per arm: a finding is kept only if every vote keeps it.")
     for k, v in skipped.items():

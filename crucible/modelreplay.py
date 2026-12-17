@@ -2,8 +2,8 @@
 
 The eval set's planted bugs can't say how a reviewer does on the changes we actually send upstream, so this replays
 stored full review rounds (not incremental ones) whose code findings the author has since answered, once per
-reviewer model, at the commit and base they were reviewed at. Answers are the labels: fixed or deferred = held up,
-refuted = a false alarm. Each arm runs the whole pipeline as `review` would pick it for that reviewer (the verifier is
+reviewer model, at the commit and base they were reviewed at. Answers are the labels: fixed, deferred or
+declined = held up, refuted = a false alarm. Each arm runs the whole pipeline as `review` would pick it for that reviewer (the verifier is
 the next model in the preference list), so an arm is a configuration crucible would really run.
 
 Findings get their ids from their titles, so a finding another model words differently has a different id. A replayed
@@ -27,7 +27,7 @@ import glob, os, re, shutil, subprocess, sys, tempfile
 from . import anchoring, routing
 from .util import HOME, MODELS, TEST_PATH_RX, Failed, git, local_stamp, norm_words, project_key, read_json, write_json
 
-HELD = ("fixed", "deferred")
+HELD = ("fixed", "deferred", "declined")
 INCOMPLETE = "stored round's coverage incomplete"
 # settings that would change an arm's pipeline away from the default for its reviewer: the verifier pick, cost
 # routing (which can swap the reviewer on a docs-only round), the cheap tier, and cache/prompt switches
@@ -431,7 +431,7 @@ def report(rows, skipped, models, spent=None):
     t = totals(rows, models)
     out = [f"Reviewer replay: {len(rows)} stored full rounds, each re-reviewed by every arm at its commit and base "
            "(--no-exec --offline --full --fresh). Labels are the author's answers on the stored round: "
-           "fixed/deferred = held up, refuted = false alarm. Code findings only.",
+           "fixed/deferred/declined = held up, refuted = false alarm. Code findings only.",
            f"Labels come only from what {short(models[0])} raised in the stored round, so held-up recall favours it; "
            "the other arms' own real findings are among the unlabelled ones below."]
     out += [f"  skipped {v}: {k}" for k, v in skipped.items() if v]
