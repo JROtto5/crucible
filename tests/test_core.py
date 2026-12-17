@@ -1139,6 +1139,12 @@ class TestReviewLogic(unittest.TestCase):
         ans = U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"))
         self.assertIn("CR-aaaa", ans)          # line 40 untouched → carried
         self.assertNotIn("CR-bbbb", ans)       # line 6 is within 3 of touched line 7 → re-answer
+        # a declined answer carries like a refuted one (self-review of 978423f, CR-c5bd94bb)
+        U.write_json(os.path.join(pd, "answers.json"), {"CR-aaaa": {"disposition": "declined", "note": "n"}})
+        os.remove(os.path.join(U.review_dir(proj, new), "answers.json"))
+        V.carry_forward(d, proj, new, {"findings": [dict(f_near)]})
+        ans = U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"))
+        self.assertEqual(ans["CR-aaaa"]["disposition"], "declined")
 
     def test_carry_forward_same_id_needs_the_line_to_agree(self):
         """eval/NOTES 2026-12-06 id collisions: the id is file + title, so "Over-commented compared with this file"
@@ -12468,6 +12474,15 @@ class TestAnswerAfterCommit(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             cli.cmd_answer(a)
         return out.getvalue()
+
+    def test_answer_declined_through_the_parser(self):
+        """`declined` reaches answers.json through argparse's choices, not only a hand-built Namespace (self-review of
+        978423f, CR-1d87a400)."""
+        import contextlib, io
+        cli, repo, d = self._setup()
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["answer", "f-1-x", "declined", "the project adds changelog lines at release", "--repo", repo])
+        self.assertEqual(U.read_json(os.path.join(d, "answers.json"))["f-1-x"]["disposition"], "declined")
 
     def test_answer_lands_on_first_parent_review(self):
         cli, repo, d = self._setup()

@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/JROtto5/crucible/actions/workflows/tests.yml/badge.svg)](https://github.com/JROtto5/crucible/actions/workflows/tests.yml)
 
-crucible reviews a pull request on your machine before anyone else sees it. It runs the project's own lint and tests, has a Claude model review the diff (a different model from the one that wrote it, when the commits say which), and then gives each finding to a second model whose only job is to disprove it, by reading the code or running it. What survives is pinned to one commit, and you answer each finding (fixed, refuted or deferred) until the verdict is GREEN. It was built for contributions to other people's open-source projects, so it also holds the PR description to the project's template and house style. The CLI never posts, pushes or approves anything; the optional [GitHub Action](#run-it-on-pull-requests-github-action) posts its report as a PR comment. MIT, Python standard library only.
+crucible reviews a pull request on your machine before anyone else sees it. It runs the project's own lint and tests, has a Claude model review the diff (a different model from the one that wrote it, when the commits say which), and then gives each finding to a second model whose only job is to disprove it, by reading the code or running it. What survives is pinned to one commit, and you answer each finding (fixed, refuted, deferred or declined) until the verdict is GREEN. It was built for contributions to other people's open-source projects, so it also holds the PR description to the project's template and house style. The CLI never posts, pushes or approves anything; the optional [GitHub Action](#run-it-on-pull-requests-github-action) posts its report as a PR comment. MIT, Python standard library only.
 
 ## Try it in 5 minutes
 
@@ -42,7 +42,7 @@ page() does return) isn't counted. 45 items gives 2, though page(items, 3) retur
 **PR description doesn't mention the rounding or empty-list choice**
 ```
 
-Each finding in the full report also says what the verifier read or ran, and the readiness checklist follows (this draft links no issue). Fix the bug, add the missing cases to the test, commit, and run the same command again: only what changed is re-reviewed. In a recorded second round after that fix ($0.20), the important findings were dropped as fixed and two low ones were left to answer with `crucible answer CR-… fixed|refuted|deferred "why"`. When nothing blocking is open and every finding is answered, the verdict is GREEN. Models vary from run to run, so your wording and finding count will differ.
+Each finding in the full report also says what the verifier read or ran, and the readiness checklist follows (this draft links no issue). Fix the bug, add the missing cases to the test, commit, and run the same command again: only what changed is re-reviewed. In a recorded second round after that fix ($0.20), the important findings were dropped as fixed and two low ones were left to answer with `crucible answer CR-… fixed|refuted|deferred|declined "why"`. When nothing blocking is open and every finding is answered, the verdict is GREEN. Models vary from run to run, so your wording and finding count will differ.
 
 On your own change, commit it and run `crucible review path/to/repo --budget 3`; the base defaults to `upstream/<default>`, then `origin/<default>`. [docs/quickstart.md](docs/quickstart.md) walks through a real merged PR on a public repo (pyinfra) where crucible finds the crash that shipped.
 
