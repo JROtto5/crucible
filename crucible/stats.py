@@ -134,16 +134,15 @@ def _load(root, include_self, project, since=None, until=None):
         if rev.get("status") != "done":
             continue
         repo = str(rev.get("repo") or folder)
-        if _out_of_scope(repo, include_self, project):
-            if _out_of_scope(repo, True, project):     # another project, not a hidden self-review
-                continue
-            t = when(rev, _written(p))
-            if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
-                hidden_self += 1
+        if _out_of_scope(repo, True, project):         # another project: neither counted nor hidden
             continue
         t = when(rev, _written(p))
+        in_win = not (since or until) or bool(t and (not since or t >= since) and (not until or t < until))
+        if _out_of_scope(repo, include_self, project):  # a self-review that --include-self would count
+            hidden_self += in_win
+            continue
         seen.append(t)
-        if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
+        if in_win:
             reviews.append((repo, rev))
         ap = os.path.join(os.path.dirname(p), "answers.json")
         ans = read_json(ap, _BAD) if os.path.exists(ap) else {}
