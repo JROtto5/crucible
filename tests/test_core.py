@@ -5652,6 +5652,18 @@ class TestStatsWindow(unittest.TestCase):
             self.assertNotIn("self-review", ST.report(ST.collect(root, since="2026-11-10")))
             self.assertNotIn("hidden", ST.report(ST.collect(root, since="2026-11-08", include_self=True)))
             self.assertNotIn("hidden", ST.report(ST.collect(root, since="2026-11-08", project="o/typo")))
+            # --project naming crucible itself, without --include-self: still hidden, still named
+            self.assertIn("2 self-reviews of crucible hidden here",
+                          ST.report(ST.collect(root, since="2026-11-08", project="JROtto5/crucible")))
+            self.assertEqual(json.loads(ST.to_json(ST.collect(root, since="2026-11-08")))["window"]["hidden_self"], 2)
+            # one hidden self-review: singular wording
+            one = ST.report(ST.collect(root, since="2026-11-09T10:30"))
+            self.assertIn("1 self-review of crucible hidden here; add --include-self to count it.", one)
+        with tempfile.TemporaryDirectory() as root:   # unwindowed read of a store holding only self-reviews
+            self._store(root, "s1", {"finished": "2026-11-09T10:00:00"}, [TestStats._f("CR-1", "a")], repo="JROtto5__crucible")
+            text = ST.report(ST.collect(root))
+            self.assertTrue(text.startswith("No data:"), text)
+            self.assertIn("1 self-review of crucible hidden here; add --include-self to count it.", text)
 
     def test_quote_bar_boundary(self):
         from crucible import stats as ST
