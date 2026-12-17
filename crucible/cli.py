@@ -3,7 +3,7 @@
 
   crucible review  [REPO] [--base REF] [--budget USD] [--force]   checks → scanners → review → verification
   crucible status  [REPO]                                         verdict + readiness for the current HEAD
-  crucible answer  ID fixed|refuted|deferred "note" [--repo R] [--any-branch]
+  crucible answer  ID fixed|refuted|deferred|declined "note" [--repo R] [--any-branch]
   crucible learn   [REPO]                                         maintainer rules + house style from merged PRs
   crucible prep    [REPO]                                         likely maintainer questions → PREP.md
   crucible polish  [REPO]                                         PR_DRAFT.md → PR_DRAFT.polished.md in house style
@@ -378,7 +378,7 @@ def main(argv=None):
     an = s.add_parser("answer", help="answer a finding on HEAD's review (else the nearest reviewed "
                                          "ancestor's, else the project's newest stored review with it); the verdict is recomputed")
     an.add_argument("id", help="finding id, e.g. CR-1a2b3c4d")
-    an.add_argument("disposition", choices=["fixed", "refuted", "deferred"])
+    an.add_argument("disposition", choices=["fixed", "refuted", "deferred", "declined"])
     an.add_argument("note", help="the evidence: the fixing commit, or why the claim is wrong")
     an.add_argument("--any-branch", action="store_true",
                     help="when no review on this branch's line has the id, allow answering the newest stored review "
@@ -425,7 +425,7 @@ def main(argv=None):
                     "kept (~/.crucible/replays/model-arms)")
     mr.add_argument("--exclude", nargs="+", default=[], metavar="SHA", type=_sha_prefix,
                     help="leave out stored rounds whose commit starts with one of these (at least 7 characters)")
-    sa = s.add_parser("stats", help="real-PR precision log from stored reviews: unique kept/dropped/fixed/deferred/refuted")
+    sa = s.add_parser("stats", help="real-PR precision log from stored reviews: unique kept/dropped/fixed/deferred/declined/refuted")
     sa.add_argument("--project", help="owner/name (default: every project)")
     sa.add_argument("--include-self", action="store_true", help="include crucible's reviews of itself")
     sa.add_argument("--since", type=_iso_time, help="only reviews finished at or after this local time (YYYY-MM-DD[THH:MM])")

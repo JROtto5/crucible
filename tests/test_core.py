@@ -1111,6 +1111,11 @@ class TestReviewLogic(unittest.TestCase):
         self.assertEqual(V.verdict(rev, {"X": {"disposition": "deferred"}})[0], "GREEN")
         rev["findings"] = [{"id": "Y", "severity": "important"}]
         self.assertEqual(V.verdict(rev, {"Y": {"disposition": "deferred"}})[0], "NOT_GREEN")
+        # declined = true but not acted on: like deferred, it answers a medium but doesn't close an important finding
+        self.assertEqual(V.verdict(rev, {"Y": {"disposition": "declined"}})[0], "NOT_GREEN")
+        self.assertEqual(V.verdict(rev, {"Y": {"disposition": "refuted"}})[0], "GREEN")
+        rev["findings"] = [{"id": "X", "severity": "medium"}]
+        self.assertEqual(V.verdict(rev, {"X": {"disposition": "declined"}})[0], "GREEN")
 
     def test_carry_forward(self):
         d = make_repo({"a.js": "".join(f"line{i}\n" for i in range(1, 60))},
@@ -5044,6 +5049,25 @@ class TestStats(unittest.TestCase):
             self.assertIn("1 of 3 kept are unanswered", text)
             self.assertEqual(json.loads(ST.to_json(s))["overall"]["kept_by_severity"], {"medium": 1, "low": 2})
 
+    def test_declined_is_held_up_and_has_its_own_column(self):
+        """A true finding the author chose not to act on is answered `declined`, not `refuted` (blind sample
+        2026-12-17: 25 of 30 refuted findings judged accurate as written). stats counts it as held up, in its own column."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "o__p", "s1", [self._f("CR-1", "No changelog line"), self._f("CR-2", "Off-by-one"),
+                                             self._f("CR-3", "Missing test")],
+                        answers={"CR-1": {"disposition": "declined", "at": "2026-12-17T03:00:00-05:00"},
+                                 "CR-2": {"disposition": "refuted", "at": "2026-12-17T03:00:00-05:00"},
+                                 "CR-3": {"disposition": "fixed", "at": "2026-12-17T03:00:00-05:00"}})
+            o = ST.collect(root)["overall"]
+            self.assertEqual((o["fixed"], o["deferred"], o["declined"], o["refuted"], o["unanswered"]), (1, 0, 1, 1, 0))
+            self.assertEqual(ST.held_up(o), (2, 3))
+            head, _, row = ST.report(ST.collect(root)).splitlines()[:3]
+            self.assertEqual(head.split()[6:11], ["fixed", "defer", "decl", "refut", "unans"])
+            self.assertEqual(row.split()[6:11], ["1", "0", "1", "1", "0"])
+        # a row built before "declined" existed (e.g. a saved --json) still reads
+        self.assertEqual(ST.held_up({"fixed": 1, "deferred": 1, "refuted": 2}), (2, 4))
+
     def test_dropped_then_touched_counts_each_drop_once(self):
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
@@ -6273,6 +6297,16 @@ class TestAnchorReplay(unittest.TestCase):
             self._store(root, "o__p", "early", [self.F], {"CR-1": {"disposition": "fixed"}}, "2026-11-05T10:00:00+01:00")
             self._store(root, "o__p", "late", [self.F], {"CR-1": {"disposition": "fixed"}}, "2026-11-05T06:00:00-05:00")
             self.assertEqual([e["sha"] for e in A.answered(root)], ["early"])
+
+    def test_declined_answers_are_real_findings(self):
+        """A declined finding is true (the author chose not to act), so the replays sample and score it as held up."""
+        from crucible import anchoring as A, modelreplay as MR
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "o__p", "s1", [self.F], {"CR-1": {"disposition": "declined"}}, "2026-12-17")
+            es = A.answered(root)
+            self.assertEqual([e["disposition"] for e in es], ["declined"])
+        self.assertEqual(A.sample(es + [{"disposition": "refuted"}], 1), [{"disposition": "refuted"}] + es)
+        self.assertIn("declined", MR.HELD)
 
     def test_sample_is_even_and_deterministic(self):
         from crucible import anchoring as A
