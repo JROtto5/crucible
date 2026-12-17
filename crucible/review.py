@@ -3592,8 +3592,9 @@ def carry_forward(repo, project, sha, record):
     An absence finding has a second anchor, where the missing piece would land: a FIXED
     answer isn't carried when that anchor changed and the re-check (split_prev's `anchor_changed`) still holds the
     finding, so an incomplete fix is re-answered instead of passing as fixed (BLAZE's two-anchor rule, 2026-11-18).
-    Deferred and refuted answers still carry. A deferral doesn't depend on the anchor; a refutation can ("the test
-    exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries until one is.
+    Deferred, declined and refuted answers still carry. A deferral or a decline doesn't depend on the anchor; a
+    refutation can ("the test exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries
+    until one is.
     A finding on the PR draft re-verified because the draft's text changed (`draft_changed`) is treated the same way:
     no "fixed" when the re-check still holds it, since whatever edit was meant to fix it didn't. On either rule the
     answer carries only when the re-check said the finding doesn't hold (disputed, or a transcribed "does not hold").
