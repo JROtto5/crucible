@@ -124,7 +124,7 @@ def partial_input(rev):
 
 
 def _load(root, include_self, project, since=None, until=None):
-    reviews, answers, seen, bad = [], {}, [], []
+    reviews, answers, seen, bad, hidden_self = [], {}, [], [], 0
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
         rev, folder = read_json(p, _BAD), os.path.basename(os.path.dirname(os.path.dirname(p)))
         if not isinstance(rev, dict):              # cut short, not JSON, or not an object: a logged skip, never a stop
@@ -135,6 +135,11 @@ def _load(root, include_self, project, since=None, until=None):
             continue
         repo = str(rev.get("repo") or folder)
         if _out_of_scope(repo, include_self, project):
+            if _out_of_scope(repo, True, project):     # another project, not a hidden self-review
+                continue
+            t = when(rev, _written(p))
+            if not (since or until) or (t and (not since or t >= since) and (not until or t < until)):
+                hidden_self += 1
             continue
         t = when(rev, _written(p))
         seen.append(t)
@@ -157,7 +162,7 @@ def _load(root, include_self, project, since=None, until=None):
               "verdicts": dict(collections.Counter(_stored_verdict(rev) for _, rev in reviews)),
               "no_work": [r for r in (no_work_reason(rev) for _, rev in reviews) if r],
               "partial": [p for p in (partial_input(rev) for _, rev in reviews) if p is not None],
-              "unreadable": bad}
+              "unreadable": bad, "hidden_self": hidden_self}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
     window["unfinished"] = _unfinished(root, include_self, project, since, until)
     if since or until:
@@ -456,8 +461,11 @@ def report(s):
         scope = (f" of {w['project']}" if w.get("project") else "") + (
             f" {span(w)}" if windowed(w) else " stored")
         where = "in this window" if windowed(w) else "here"
+        hidden = w.get("hidden_self") or 0
+        hint = (f"{hidden} self-review{'' if hidden == 1 else 's'} of crucible hidden here; add --include-self to count "
+                f"{'it' if hidden == 1 else 'them'}.\n" if hidden else "")
         return (f"No data: no finished review{scope}. {_source(w)}\n"
-                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{failed_line(w)}\n{unfinished_line(w)}\n"
+                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{hint}{failed_line(w)}\n{unfinished_line(w)}\n"
                 f"{unreadable_line(w)}" + (f"\n{clocks_line(w)}" if windowed(w) else ""))
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'decl':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")

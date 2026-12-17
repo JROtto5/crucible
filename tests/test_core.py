@@ -5129,7 +5129,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual((o["reviews"], o["cost"], o["unique"], o["fixed"], o["unanswered"]), (2, 2.5, 3, 1, 2))
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
-                                 "no_work": [], "partial": [], "unreadable": [],
+                                 "no_work": [], "partial": [], "unreadable": [], "hidden_self": 0,
                                  "failed": {"started": None, "rows": [], "unreadable": 0}, "unfinished": [], "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
@@ -5638,6 +5638,20 @@ class TestStatsWindow(unittest.TestCase):
             self.assertTrue(text.startswith("No data: no finished review of o/typo stored. Read 0 finished reviews of o/typo;"), text)
             self.assertIn("nothing here was reviewed", text)
             self.assertIn("Read 1 finished review of o/p; the newest", ST.report(ST.collect(root, project="o/p")))
+
+    def test_no_data_names_hidden_self_reviews(self):
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            self._store(root, "s1", {"finished": "2026-11-06T10:00:00"}, [TestStats._f("CR-1", "a")])
+            self._store(root, "s2", {"finished": "2026-11-09T10:00:00"}, [TestStats._f("CR-2", "b")], repo="JROtto5__crucible")
+            self._store(root, "s3", {"finished": "2026-11-09T11:00:00"}, [TestStats._f("CR-3", "c")], repo="JROtto5__crucible")
+            text = ST.report(ST.collect(root, since="2026-11-08"))
+            self.assertTrue(text.startswith("No data:"), text)
+            self.assertIn("2 self-reviews of crucible hidden here; add --include-self to count them.", text)
+            # outside the window, or with --include-self, or another --project: no hint
+            self.assertNotIn("self-review", ST.report(ST.collect(root, since="2026-11-10")))
+            self.assertNotIn("hidden", ST.report(ST.collect(root, since="2026-11-08", include_self=True)))
+            self.assertNotIn("hidden", ST.report(ST.collect(root, since="2026-11-08", project="o/typo")))
 
     def test_quote_bar_boundary(self):
         from crucible import stats as ST
