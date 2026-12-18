@@ -14817,5 +14817,42 @@ class TestCostProbeStub(unittest.TestCase):
             self.assertEqual(json.loads(self.post("/v1/messages/count_tokens", {"model": "x"})[1]), {"input_tokens": 1})
 
 
+class TestBlindPacket(unittest.TestCase):
+    """eval/replays/blind_frame.py --packet: the blind labeller sees the reviewer's claim and the diff hunk, never a
+    verifier, answer or arm field (BLAZE's 12-17 19:50Z replay trap, taken as a lesson only)."""
+    BANNED = ("verification", "verdict", "verify", "answer", "disposition", "refuted", "held_up", "dismissed_by",
+              "reachable_in_real_use", "caused_by_this_change", "wrong_if", "fix")
+
+    def test_packet_writes_claim_and_hunk_and_no_verifier_or_answer_key(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import blind_frame
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        clone = os.path.join(tmp, "widget")
+        g = lambda *a: subprocess.run(["git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+        os.makedirs(clone); g("init", "-q")
+        with open(os.path.join(clone, "a.py"), "w") as fh: fh.write("".join(f"x{i} = {i}\n" for i in range(40)))
+        g("add", "."); g("commit", "-qm", "base"); base = g("rev-parse", "HEAD")
+        with open(os.path.join(clone, "a.py"), "w") as fh:
+            fh.write("".join((f"x{i} = {i}\n" if i != 30 else "x30 = None\n") for i in range(40)))
+        g("commit", "-qam", "change"); sha = g("rev-parse", "HEAD")
+        f = {"id": "CR-1", "title": "x30 can be None", "problem": "callers add to it", "file": "a.py", "line": 31,
+             "severity": "high", "fix": "keep 30", "wrong_if": "no caller adds", "reachable_in_real_use": True,
+             "caused_by_this_change": True, "source": "review",
+             "verification": {"verdict": "REFUTED", "method": "model", "reason": "verifier says no"},
+             "verdict": "REFUTED", "answer": {"disposition": "refuted"}, "disposition": "refuted"}
+        items = blind_frame.packet(["o__widget:CR-1", "o__widget:CR-missing"],
+                                   [("o__widget", {"base": base, "sha": sha, "findings": [f], "dropped": []})], [clone])
+        self.assertEqual(set(items[0]), {"id", "title", "problem", "file", "line", "hunk"})
+        self.assertIn("+x30 = None", items[0]["hunk"]); self.assertIn("-x30 = 30", items[0]["hunk"])
+        self.assertIsNone(items[1]["hunk"]); self.assertIsNone(items[1]["title"])
+        text = blind_frame.render(items).lower()
+        for k in self.BANNED:
+            self.assertFalse(any(k in key for it in items for key in it), k)
+        for leak in ("refuted", "verifier says no", "keep 30", "no caller adds"):
+            self.assertNotIn(leak, text)
+
+
 if __name__ == "__main__":
     unittest.main()
