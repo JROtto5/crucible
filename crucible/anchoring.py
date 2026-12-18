@@ -83,6 +83,24 @@ def has_commit(clone, sha):
                           env=env).returncode == 0
 
 
+def locate(clones, *shas, prefer=None):
+    """The first clone (`prefer` first, if it is one of them) whose object store holds every commit in `shas`, or None.
+    Worktrees of one repo share a store, so each store is checked once: the oss-grind clones are 171 worktrees over
+    71 stores, and has_commit's miss costs ~2 s there (a blind packet of 60 items took ~10 min)."""
+    order = ([prefer] if prefer in clones else []) + [c for c in clones if c != prefer]
+    seen = set()
+    for c in order:
+        r = subprocess.run(["git", "-C", c, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                           capture_output=True, text=True)
+        store = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else c
+        if store in seen:
+            continue
+        seen.add(store)
+        if all(has_commit(c, s) for s in shas):
+            return c
+    return None
+
+
 def checkout(clone, sha, into):
     """A temp repo that borrows the clone's object store (an alternates file) and checks out `sha`. The commit is often
     reachable from no ref (an amended round), so `git clone --shared`, which only copies what refs reach, can't do
@@ -208,7 +226,7 @@ def run(root, clones, per_class=0, jobs=4, budget=None, include_self=False, vote
     where = {}
     for e in code:          # before sampling, so --per-class N isn't spent on findings that can't be replayed
         if e["sha"] not in where:
-            where[e["sha"]] = next((c for c in repos if has_commit(c, e["sha"])), None)
+            where[e["sha"]] = locate(repos, e["sha"])
     have = [e for e in code if where[e["sha"]]]
     skipped["no local clone has the commit"] = len(code) - len(have)
     ready = sample(have, per_class)

@@ -45,10 +45,8 @@ def packet(ids, reviews, clones=()):
         if not (sha and base):
             return None
         if sha not in where:
-            from crucible.anchoring import has_commit
-            named = names.get(repo.split("__", 1)[-1].lower())
-            order = ([named] if named else []) + [c for c in clones if c != named]
-            where[sha] = next((c for c in order if has_commit(c, sha) and has_commit(c, base)), None)
+            from crucible.anchoring import locate
+            where[sha] = locate(list(clones), sha, base, prefer=names.get(repo.split("__", 1)[-1].lower()))
         return where[sha]
 
     out = []

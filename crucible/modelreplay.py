@@ -353,7 +353,7 @@ def run(root, clones, models, n=5, budget=None, include_self=False, log=print, f
     repos = anchoring.find_clones(clones)
     have = []
     for r in cands:
-        c = next((c for c in repos if anchoring.has_commit(c, r["sha"]) and anchoring.has_commit(c, r["base"])), None)
+        c = anchoring.locate(repos, r["sha"], r["base"])
         if c:
             have.append(dict(r, clone=c))
     kept = set() if fresh else {(r["repo"], r["sha"]) for r in have if all(load_arm(r, m, budget, version) for m in models)}
