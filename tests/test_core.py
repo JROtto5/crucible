@@ -14903,5 +14903,21 @@ class TestBlindPacket(unittest.TestCase):
         self.assertIn("+x = 2", items[0]["hunk"])
 
 
+    def test_declined_answer_gets_its_own_arm_and_never_lands_in_held_up(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import blind_frame
+        mk = lambda i: {"id": f"CR-{i}", "title": f"t{i}", "source": "review", "verification": {"method": "model"}}
+        reviews = [("o__w", {"findings": [mk(1), mk(2), mk(3), mk(4)], "dropped": []})]
+        answers = {("o__w", "CR-1"): {"disposition": "declined", "at": "2026-12-18T10:00"},
+                   ("o__w", "CR-2"): {"disposition": "refuted", "at": "2026-12-18T10:00"},
+                   ("o__w", "CR-3"): {"disposition": "fixed", "at": "2026-12-18T10:00"},
+                   ("o__w", "CR-4"): {"disposition": "refuted", "at": "2026-12-18T09:00"}}
+        answers[("o__w", "CR-4")] = {"disposition": "declined", "at": "2026-12-18T11:00"}  # latest answer wins
+        pools = blind_frame.arms(reviews, answers)
+        self.assertEqual(sorted(pools["declined"]), ["o__w:CR-1", "o__w:CR-4"])
+        self.assertEqual(pools["refuted"], ["o__w:CR-2"])
+        self.assertEqual(pools["held_up"], ["o__w:CR-3"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -68,15 +68,9 @@ def render(items):
     return "\n".join(lines)
 
 
-def main(argv):
-    reviews, answers, _ = stats._load(os.path.join(HOME, "reviews"), include_self=False, project=None)
-    if argv and argv[0] == "--packet":
-        ids = [l.strip() for l in open(argv[1]) if l.strip()]
-        dirs = [argv[i + 1] for i, a in enumerate(argv) if a == "--clones"]
-        from crucible.anchoring import find_clones
-        print(render(packet(ids, reviews, find_clones(dirs) if dirs else ())))
-        return
-    SEED = int(argv[0])
+def arms(reviews, answers):
+    """Kept findings with an answer, pooled by the answer's arm: refuted, declined (its own arm since 12-18,
+    never folded into held_up) or held_up."""
     g, findings = stats._Groups(), []
     for repo, rev in reviews:
         for f, kept in [(f, True) for f in rev.get("findings", [])] + [(f, False) for f in rev.get("dropped", [])]:
@@ -96,13 +90,27 @@ def main(argv):
             a = answers.get((u["repo"], fid))
             if a and (latest is None or (a.get("at") or "") >= (latest.get("at") or "")): latest = a
         if not latest: continue
-        arm = "refuted" if latest["disposition"] == "refuted" else "held_up"
+        d = latest["disposition"]
+        arm = d if d in ("refuted", "declined") else "held_up"
         pools[arm].append(f'{u["repo"]}:{min(u["ids"])}')
+    return pools
+
+
+def main(argv):
+    reviews, answers, _ = stats._load(os.path.join(HOME, "reviews"), include_self=False, project=None)
+    if argv and argv[0] == "--packet":
+        ids = [l.strip() for l in open(argv[1]) if l.strip()]
+        dirs = [argv[i + 1] for i, a in enumerate(argv) if a == "--clones"]
+        from crucible.anchoring import find_clones
+        print(render(packet(ids, reviews, find_clones(dirs) if dirs else ())))
+        return
+    SEED = int(argv[0])
+    pools = arms(reviews, answers)
     rng = random.Random(SEED)
-    for arm in ("refuted", "held_up"):
+    for arm in ("refuted", "held_up", "declined"):  # declined last, so the first two draws match the 12-17 frame
         pool = sorted(pools[arm])
         print(f"POOL {arm} {len(pool)}")
-        for x in rng.sample(pool, 30): print(arm, x)
+        for x in rng.sample(pool, min(30, len(pool))): print(arm, x)
 
 
 if __name__ == "__main__":
