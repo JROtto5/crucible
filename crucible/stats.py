@@ -28,7 +28,7 @@ out of the token figures, where its near-zero tokens would pull the per-review m
 import collections, datetime as dt, fcntl, glob, json, math, os, re
 
 from .review import budget_cut
-from .util import FAILURES, SEV, TOKEN_KINDS, local_stamp, no_review_pass, read_json
+from .util import FAILURES, LIMIT_RX, SEV, TOKEN_KINDS, local_stamp, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "declined", "refuted")
 HELD = ("fixed", "deferred", "declined")     # the finding is true; only "refuted" says it is false
@@ -248,7 +248,11 @@ def failed_line(w):
     gap = f" Failures before {start} are not recorded." if not w.get("since") or w["since"] < f["started"] else ""
     rows = f.get("rows") or []
     eg = f", e.g. \"{str(rows[0].get('reason') or '?')[:80]}\"" if rows else ""
-    return f"Failed: {len(rows)} review{'' if len(rows) == 1 else 's'} (record since {start}{eg}).{gap}"
+    # A run stopped by a spend/usage limit never reached a verdict: a capacity failure, not a review failure, so it
+    # is named apart (lesson from BLAZE 2, 2026-12-18) and never read against precision or recall.
+    cap = sum(bool(LIMIT_RX.search(str(r.get("reason") or ""))) for r in rows)
+    split = f", {cap} hit a usage limit, {len(rows) - cap} other" if cap else ""
+    return f"Failed: {len(rows)} review{'' if len(rows) == 1 else 's'} (record since {start}{split}{eg}).{gap}"
 
 
 def collect(root, include_self=False, project=None, since=None, metered_only=False, until=None):

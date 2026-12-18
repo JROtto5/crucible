@@ -5431,6 +5431,22 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("Failures before 2026-12-12 00:10 are not recorded.", straddle)
             self.assertNotIn("not recorded", line(since="2026-12-12T00:10:00", until="2026-12-13T00:00:00"))
 
+    def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
+        """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
+        verdict; it is a capacity failure, so the Failed line says how many of its count were that."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, U.FAILURES), "w") as fh:
+                fh.write('{"started": "2026-12-12T00:10:00"}\n'
+                         '{"repo": "o__p", "sha": "s1", "time": "2026-12-12T05:00:00", "reason": "Claude usage limit reached"}\n'
+                         '{"repo": "o__p", "sha": "s2", "time": "2026-12-12T06:00:00", "reason": "You\'ve hit your 5-hour limit"}\n'
+                         '{"repo": "o__p", "sha": "s3", "time": "2026-12-12T07:00:00", "reason": "KeyError: coverage"}\n')
+            line = ST.failed_line(ST.collect(root, since="2026-12-12T00:10:00")["window"])
+            self.assertTrue(line.startswith("Failed: 3 reviews (record since 2026-12-12 00:10, 2 hit a usage limit, 1 other,"), line)
+            with open(os.path.join(root, U.FAILURES), "w") as fh:
+                fh.write('{"started": "2026-12-12T00:10:00"}\n{"repo": "o__p", "sha": "s3", "time": "2026-12-12T07:00:00", "reason": "boom"}\n')
+            self.assertNotIn("usage limit", ST.failed_line(ST.collect(root, since="2026-12-12T00:10:00")["window"]))
+
     def test_stamps_from_another_zone_land_in_the_readers_window(self):
         """Crucible check-in 2026-12-16 00:00 ET: the ax1 server's zone is Europe/Berlin and the lanes read stats with
         TZ=America/New_York, so a colyseus review finished 2026-12-16T00:08:32 Berlin (18:08 ET on 12-15) counted
