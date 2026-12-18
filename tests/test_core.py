@@ -14853,6 +14853,26 @@ class TestBlindPacket(unittest.TestCase):
         for leak in ("refuted", "verifier says no", "keep 30", "no caller adds"):
             self.assertNotIn(leak, text)
 
+    def test_packet_finds_the_commit_in_a_clone_named_per_pr(self):
+        # 12-18: 45/60 packets had no hunk; bvh commits sit in worktrees named bvh-961, not three-mesh-bvh.
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import blind_frame
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        other, clone = os.path.join(tmp, "unrelated"), os.path.join(tmp, "widget-961")
+        for d in (other, clone):
+            os.makedirs(d); subprocess.run(["git", "-C", d, "init", "-q"], check=True)
+        g = lambda *a: subprocess.run(["git", "-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                      check=True, capture_output=True, text=True).stdout.strip()
+        with open(os.path.join(clone, "a.py"), "w") as fh: fh.write("x = 1\n")
+        g("add", "."); g("commit", "-qm", "base"); base = g("rev-parse", "HEAD")
+        with open(os.path.join(clone, "a.py"), "w") as fh: fh.write("x = 2\n")
+        g("commit", "-qam", "change"); sha = g("rev-parse", "HEAD")
+        f = {"id": "CR-1", "title": "t", "problem": "p", "file": "a.py", "line": 1}
+        items = blind_frame.packet(["o__widget:CR-1"], [("o__widget", {"base": base, "sha": sha, "findings": [f]})],
+                                   [other, clone])
+        self.assertIn("+x = 2", items[0]["hunk"])
+
 
 if __name__ == "__main__":
     unittest.main()

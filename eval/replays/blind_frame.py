@@ -37,12 +37,26 @@ def packet(ids, reviews, clones=()):
             if f.get("id"):
                 by.setdefault((repo, f["id"]), (f, rev))
     names = {os.path.basename(c).lower(): c for c in clones}
+    where = {}
+
+    def clone_for(repo, sha, base):
+        # The same-name clone first; else any clone holding both commits. Worktrees are often named per PR
+        # (bvh-961, not three-mesh-bvh), so name matching alone left those packets without a hunk.
+        if not (sha and base):
+            return None
+        if sha not in where:
+            from crucible.anchoring import has_commit
+            named = names.get(repo.split("__", 1)[-1].lower())
+            order = ([named] if named else []) + [c for c in clones if c != named]
+            where[sha] = next((c for c in order if has_commit(c, sha) and has_commit(c, base)), None)
+        return where[sha]
+
     out = []
     for rid in ids:
         repo, fid = rid.split(":", 1)
         f, rev = by.get((repo, fid), ({}, {}))
         item = {"id": rid, **{k: f.get(k) for k in PACKET_FIELDS}}
-        clone = names.get(repo.split("__", 1)[-1].lower())
+        clone = clone_for(repo, rev.get("sha"), rev.get("base"))
         item["hunk"] = hunk(clone, rev.get("base"), rev.get("sha"), f.get("file"), f.get("line"))
         out.append(item)
     return out
