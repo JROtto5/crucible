@@ -6461,6 +6461,25 @@ class TestAnchorReplay(unittest.TestCase):
             self.assertEqual(sh(tree, "git", "config", "remote.origin.promisor"), "true")
             self.assertEqual(sh(clone, "git", "count-objects", "-v"), before)     # the blob landed in the temp repo
 
+    def test_locate_checks_each_object_store_once(self):
+        from unittest import mock
+        from crucible import anchoring as A
+        main = make_repo({"a.py": "x = 1\n"}, {"a.py": "x = 2\n"})
+        sha, base = sh(main, "git", "rev-parse", "HEAD"), sh(main, "git", "rev-parse", "HEAD~1")
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        wt1, wt2, other = (os.path.join(tmp, n) for n in ("pr-1", "pr-2", "other"))
+        sh(main, "git", "worktree", "add", "-q", "--detach", wt1, base)
+        sh(main, "git", "worktree", "add", "-q", "--detach", wt2, base)
+        os.makedirs(other); sh(other, "git", "init", "-q")
+        real = A.has_commit
+        with mock.patch.object(A, "has_commit", side_effect=real) as hc:
+            self.assertIsNone(A.locate([other, wt1, wt2, main], "0" * 40))
+        self.assertEqual(sorted({c.args[0] for c in hc.call_args_list}), sorted([other, wt1]))    # 2 stores, 2 checks
+        self.assertEqual(A.locate([other, wt1, wt2], sha, base), wt1)
+        self.assertEqual(A.locate([other, wt1, wt2], sha, base, prefer=wt2), wt2)
+        self.assertEqual(A.locate([other, wt1], sha, base, prefer="/not/given"), wt1)
+        self.assertIsNone(A.locate([other], sha))
+
     def test_commit_lookup_never_fetches_from_a_promisor_remote(self):
         from unittest import mock
         from crucible import anchoring as A
