@@ -14891,6 +14891,16 @@ class TestBlindPacket(unittest.TestCase):
         items = blind_frame.packet(["o__widget:CR-1"], [("o__widget", {"base": base, "sha": sha, "findings": [f]})],
                                    [other, clone])
         self.assertIn("+x = 2", items[0]["hunk"])
+        # A clone named after the repo is preferred over an earlier one holding the same commits (CR-8f49a87b).
+        from unittest import mock
+        from crucible import anchoring
+        same = os.path.join(tmp, "widget")
+        subprocess.run(["git", "clone", "-q", clone, same], check=True, capture_output=True)
+        with mock.patch.object(anchoring, "locate", wraps=anchoring.locate) as loc:
+            items = blind_frame.packet(["Org__Widget:CR-1"],
+                                       [("Org__Widget", {"base": base, "sha": sha, "findings": [f]})], [clone, same])
+        self.assertEqual(loc.call_args.kwargs["prefer"], same)
+        self.assertIn("+x = 2", items[0]["hunk"])
 
 
 if __name__ == "__main__":
