@@ -233,7 +233,10 @@ def _failures(path, include_self, project, since, until):
                     rows.append(x)
     except OSError:
         pass
-    return {"started": started, "rows": rows, "unreadable": bad}
+    # A run stopped by a spend/usage limit never reached a verdict: a capacity failure, not a review failure, so it
+    # is counted apart (lesson from BLAZE 2, 2026-12-18) and never read against precision or recall.
+    cap = sum(bool(LIMIT_RX.search(str(r.get("reason") or ""))) for r in rows)
+    return {"started": started, "rows": rows, "unreadable": bad, "usage_limit": cap}
 
 
 def failed_line(w):
@@ -248,9 +251,7 @@ def failed_line(w):
     gap = f" Failures before {start} are not recorded." if not w.get("since") or w["since"] < f["started"] else ""
     rows = f.get("rows") or []
     eg = f", e.g. \"{str(rows[0].get('reason') or '?')[:80]}\"" if rows else ""
-    # A run stopped by a spend/usage limit never reached a verdict: a capacity failure, not a review failure, so it
-    # is named apart (lesson from BLAZE 2, 2026-12-18) and never read against precision or recall.
-    cap = sum(bool(LIMIT_RX.search(str(r.get("reason") or ""))) for r in rows)
+    cap = f.get("usage_limit") or 0
     split = f", {cap} hit a usage limit, {len(rows) - cap} other" if cap else ""
     return f"Failed: {len(rows)} review{'' if len(rows) == 1 else 's'} (record since {start}{split}{eg}).{gap}"
 
