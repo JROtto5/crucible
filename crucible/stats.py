@@ -210,7 +210,8 @@ def _out_of_scope(repo, include_self, project):
 
 
 def _failures(path, include_self, project, since, until):
-    """-> {"started": first time the record covers or None, "rows": failures in the window}. Read from the
+    """-> {"started": first time the record covers or None, "rows": failures in the window, "unreadable": lines that
+    aren't an object, "usage_limit": rows whose reason matches LIMIT_RX}. Read from the
     append-only failures.jsonl, since review.json keeps only the last round on a commit."""
     started, rows, bad = None, [], 0
     try:
