@@ -817,11 +817,13 @@ def newer_draft(repo, draft_path):
                  "about the judged file only")
 
 
-# the issue number a branch is named after: `fix/1014-playground`, `issue-1014`, `gh-1014/x`, `1014-foo`. Only a
-# number that opens a path segment and is followed by a word, a `/` or the end counts, so `next/core-type-rebase-1210`
-# (a trailing date), `bump-node-22`, `me/2026-12-19-cleanup` and `hotfix/3-1-patch` (a leading date or version) don't
-BRANCH_ISSUE_RX = re.compile(r"(?:^|/)(?:issue[-_]?|gh[-_]?)?(\d+)(?=[-_][a-z]|/|$)", re.I)
-# a number right after one of these segments is a version, not an issue: `release/2025`, `backport/12`
+# the issue number a branch is named after: `fix/1014-playground`, `fix/812-404-page`, `issue-1014`, `gh-1014/x`,
+# `1014-foo`. Only a number that opens a path segment counts, and not when a dash and 1-2 digits follow it as the next
+# part (a date or version), so `next/core-type-rebase-1210` (a trailing date), `bump-node-22`,
+# `me/2026-12-19-cleanup` and `hotfix/3-1-patch` don't
+BRANCH_ISSUE_RX = re.compile(r"(?:^|/)(?:issue[-_]?|gh[-_]?)?(\d+)(?=[-_](?!\d{1,2}(?:[-_./]|$))|/|$)", re.I)
+# a number that fills the whole segment after one of these is a version, not an issue: `release/2025`, `backport/12`
+# (`hotfix/1234-login-crash` still names #1234)
 VERSION_SEGMENT_RX = re.compile(r"(?:^|/)(?:releases?|hotfix(?:es)?|backports?|stable|maint(?:enance)?|v)/$", re.I)
 DRAFT_AGE_SLACK = 2 * 86400     # a draft written up to two days before the first commit is the plan, not a stray
 
@@ -829,7 +831,7 @@ DRAFT_AGE_SLACK = 2 * 86400     # a draft written up to two days before the firs
 def branch_issues(branch):
     """Issue numbers a branch name carries (BRANCH_ISSUE_RX), leaving out version numbers after a release segment."""
     return [int(m.group(1)) for m in BRANCH_ISSUE_RX.finditer(branch or "")
-            if not VERSION_SEGMENT_RX.search(branch[:m.start(1)])]
+            if not (VERSION_SEGMENT_RX.search(branch[:m.start(1)]) and re.match(r"(?:/|$)", branch[m.end(1):]))]
 
 
 def draft_fits_branch(repo, base, draft_path, numbers):

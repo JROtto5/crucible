@@ -14984,7 +14984,9 @@ class TestDraftFitsBranch(unittest.TestCase):
                   "release/2025", "release/2025-01", "hotfix/3-1-patch", "backport/12", "v/2"):
             self.assertEqual(R.branch_issues(b), [], b)
         for b, n in (("fix/1014-playground", 1014), ("issue-77", 77), ("gh-5/x", 5), ("1014-foo", 1014),
-                     ("fix/12", 12), ("release-notes/88-typo", 88)):
+                     ("fix/12", 12), ("release-notes/88-typo", 88), ("hotfix/1234-login-crash", 1234),
+                     ("backport/77-fix-x", 77), ("fix/812-404-page", 812), ("fix/1234-2fa-login", 1234),
+                     ("issue-77-3d-viewer", 77)):
             self.assertEqual(R.branch_issues(b), [n], b)
         for b in ("next/core-type-rebase-1210", "johnr/2026-12-19-cleanup", "release/2025"):
             repo = self._repo(branch=b)
