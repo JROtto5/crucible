@@ -817,6 +817,47 @@ def newer_draft(repo, draft_path):
                  "about the judged file only")
 
 
+# the issue number a branch is named after: `fix/1014-playground`, `issue-1014`, `gh-1014/x`, `1014-foo`. Only a
+# number that opens a path segment counts, so `next/core-type-rebase-1210` (a date) and `bump-node-22` don't
+BRANCH_ISSUE_RX = re.compile(r"(?:^|/)(?:issue[-_]?|gh[-_]?)?(\d+)(?=[-_/]|$)", re.I)
+DRAFT_AGE_SLACK = 2 * 86400     # a draft written up to two days before the first commit is the plan, not a stray
+
+
+def draft_fits_branch(repo, base, draft_path, numbers):
+    """Was the judged draft written for this branch? On colyseus #1014 the review judged #1001's 11-08 PR_DRAFT.md
+    (Fixes #1000) for a branch whose first commit was 12-15, and readiness passed "issue linked: #1000". Warns when
+    the branch names issues (its name, or `Fixes #N` in its commit messages) and the draft links issues but none of
+    the branch's appear anywhere in it as #N, or when the draft was last edited more than two days before the
+    branch's first commit (author date, which a rebase keeps). Advisory: a draft may rightly link a parent issue."""
+    name = "draft belongs to this branch"
+    if not draft_path:
+        return _item(name, "na", "no draft")
+    branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD", check=False).strip()
+    mine = [int(m.group(1)) for m in BRANCH_ISSUE_RX.finditer(branch if branch != "HEAD" else "")]
+    for n in linked_issues(git(repo, "log", "--format=%B", f"{base}..HEAD", check=False)):
+        mine.append(n)
+    mine = list(dict.fromkeys(mine))
+    text = open(draft_path, encoding="utf-8", errors="replace").read()
+    probs = []
+    if mine and numbers and not any(re.search(rf"#{n}\b|/issues/{n}\b", text) for n in mine):
+        probs.append(f"the draft links {', '.join('#' + str(n) for n in numbers[:3])} but the branch "
+                     f"({branch}) is about {', '.join('#' + str(n) for n in mine[:3])}")
+    stamps = [int(s) for s in git(repo, "log", "--format=%at", f"{base}..HEAD", check=False).split() if s.isdigit()]
+    try:
+        edited = os.path.getmtime(draft_path)
+    except OSError:
+        edited = None
+    if stamps and edited is not None and edited < min(stamps) - DRAFT_AGE_SLACK:
+        day = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))
+        probs.append(f"{os.path.basename(draft_path)} was last edited {day(edited)}, before the branch's first "
+                     f"commit ({day(min(stamps))})")
+    if probs:
+        return _item(name, "warn", "; ".join(probs) + ". It may be another change's draft: check it describes this "
+                     "branch, or pass the right one with `--draft`")
+    return _item(name, "pass", f"issues {', '.join('#' + str(n) for n in mine[:3])} named in the draft" if mine and numbers
+                 else "draft is no older than the branch")
+
+
 _remote_git = util.remote_git
 
 
@@ -1745,6 +1786,7 @@ def evaluate(repo, project, base, files, draft=None, me=None, offline=False, bas
         _item("PR description drafted", "fail", f"{os.path.basename(draft_path)} exists, but nothing is left before the "
               f"author-notes boundary at line {split_draft(full)['notes_line']}; put the body above it or under `## Body`"),
         newer_draft(repo, draft_path),
+        draft_fits_branch(repo, base, draft_path, numbers),
         _item("issue linked", "pass" if issue else "fail", f"#{issue}" if issue else
               (f"template placeholder still in the draft: {issue_placeholder(draft_text)!r}" if issue_placeholder(draft_text)
                else f"the linked number(s) {['#' + str(n) for n in prs]} are pull requests, not issues" if prs
