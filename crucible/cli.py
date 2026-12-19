@@ -449,6 +449,9 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.cmd in MODEL_CMDS and not util.claude_cli_path():
         sys.exit(f"crucible: {util.CLI_MISSING} `crucible doctor` lists anything else that's missing.")
+    util.SPEND_CTX["cmd"] = a.cmd                     # tags this process's lines in the spend ledger
+    if a.cmd in MODEL_CMDS and isinstance(getattr(a, "repo", None), str) and os.path.isdir(a.repo):
+        util.SPEND_CTX["project"] = project_key(_p(a.repo))
     {"review": cmd_review, "status": cmd_status, "answer": cmd_answer, "waive": cmd_waive, "learn": cmd_learn, "prep": cmd_prep,
      "polish": cmd_polish, "reply": cmd_reply, "vote": cmd_vote, "remember": cmd_remember, "proposals": cmd_proposals, "eval": cmd_eval,
      "demo": cmd_demo, "doctor": cmd_doctor, "routing-replay": cmd_routing_replay, "anchor-replay": cmd_anchor_replay, "stats": cmd_stats,

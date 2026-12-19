@@ -5,7 +5,7 @@ from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TO
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
-from .util import attribution_expected, no_review_pass, now_stamp, record_review_outcome
+from .util import SPEND_CTX, attribution_expected, no_review_pass, now_stamp, record_review_outcome
 
 SEVERITY_DEFS = """Severity definitions (use them literally):
 - critical: data loss or corruption, a security hole, or a crash/hang in normal use; or the change does not do what it claims.
@@ -2917,6 +2917,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     skip_checks = skip_checks or no_exec            # the project's lint/test commands are code from the checkout too
     repo = os.path.abspath(repo)
     project = project_key(repo)
+    SPEND_CTX.update(cmd=SPEND_CTX.get("cmd") or "review", project=project)   # a library caller's calls are tagged too
     if is_dirty(repo):
         raise Failed("working tree has uncommitted changes to tracked files; commit or stash them so the verdict matches HEAD")
     exclude_locally(repo)
