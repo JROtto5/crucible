@@ -5130,7 +5130,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [], "hidden_self": 0,
-                                 "failed": {"started": None, "rows": [], "unreadable": 0}, "unfinished": [], "clocks": ST.CLOCKS})
+                                 "failed": {"started": None, "rows": [], "unreadable": 0, "usage_limit": 0}, "unfinished": [], "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5443,6 +5443,7 @@ class TestStatsWindow(unittest.TestCase):
                          '{"repo": "o__p", "sha": "s3", "time": "2026-12-12T07:00:00", "reason": "KeyError: coverage"}\n')
             line = ST.failed_line(ST.collect(root, since="2026-12-12T00:10:00")["window"])
             self.assertTrue(line.startswith("Failed: 3 reviews (record since 2026-12-12 00:10, 2 hit a usage limit, 1 other,"), line)
+            self.assertEqual(json.loads(ST.to_json(ST.collect(root, since="2026-12-12T00:10:00")))["window"]["failed"]["usage_limit"], 2)
             with open(os.path.join(root, U.FAILURES), "w") as fh:
                 fh.write('{"started": "2026-12-12T00:10:00"}\n{"repo": "o__p", "sha": "s3", "time": "2026-12-12T07:00:00", "reason": "boom"}\n')
             self.assertNotIn("usage limit", ST.failed_line(ST.collect(root, since="2026-12-12T00:10:00")["window"]))
