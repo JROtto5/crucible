@@ -14980,23 +14980,41 @@ class TestDraftFitsBranch(unittest.TestCase):
                          "pass")
 
     def test_numbers_that_are_not_issue_names(self):
-        for b in ("next/core-type-rebase-1210", "chore/bump-node-22", "fix/gl3-buffers"):
-            self.assertEqual(R.BRANCH_ISSUE_RX.findall(b), [], b)
-        for b, n in (("fix/1014-playground", "1014"), ("issue-77", "77"), ("gh-5/x", "5"), ("1014-foo", "1014")):
-            self.assertEqual(R.BRANCH_ISSUE_RX.findall(b), [n], b)
-        repo = self._repo(branch="next/core-type-rebase-1210")
-        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n"), [1000])["status"],
-                         "pass")
+        for b in ("next/core-type-rebase-1210", "chore/bump-node-22", "fix/gl3-buffers", "johnr/2026-12-19-cleanup",
+                  "release/2025", "release/2025-01", "hotfix/3-1-patch", "backport/12", "v/2"):
+            self.assertEqual(R.branch_issues(b), [], b)
+        for b, n in (("fix/1014-playground", 1014), ("issue-77", 77), ("gh-5/x", 5), ("1014-foo", 1014),
+                     ("fix/12", 12), ("release-notes/88-typo", 88)):
+            self.assertEqual(R.branch_issues(b), [n], b)
+        for b in ("next/core-type-rebase-1210", "johnr/2026-12-19-cleanup", "release/2025"):
+            repo = self._repo(branch=b)
+            self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #512\n"), [512])["status"],
+                             "pass", b)
 
     def test_draft_older_than_the_branch_warns(self):
-        repo = self._repo()
-        it = R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n", age_days=37), [1014])
+        repo = self._repo(branch="fix/playground")
+        it = R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n", age_days=37), [1000])
         self.assertEqual(it["status"], "warn", it)
         self.assertIn("before the branch's first commit", it["evidence"])
         # a plan written a day before the first commit is fine
-        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n", age_days=1),
-                                             [1014])["status"], "pass")
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n", age_days=1),
+                                             [1000])["status"], "pass")
         self.assertEqual(R.draft_fits_branch(repo, "main", None, [])["status"], "na")
+
+    def test_draft_naming_the_branch_issue_is_not_judged_by_age(self):
+        # a squash by `reset --soft` + commit sets the author date to now; a draft from a week ago that names the
+        # branch's issue is still this branch's draft
+        repo = self._repo()
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n", age_days=7),
+                                             [1014])["status"], "pass")
+
+    def test_detached_head_names_the_commits_not_the_branch(self):
+        repo = self._repo(branch="fix/playground", msg="fix the editor\n\nFixes #1014")
+        sh(repo, "git", "checkout", "-q", "--detach")
+        it = R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n"), [1000])
+        self.assertEqual(it["status"], "warn", it)
+        self.assertIn("the branch's commits name #1014", it["evidence"])
+        self.assertNotIn("(HEAD)", it["evidence"])
 
 
 if __name__ == "__main__":
