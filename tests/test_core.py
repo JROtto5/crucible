@@ -14981,7 +14981,8 @@ class TestDraftFitsBranch(unittest.TestCase):
 
     def test_numbers_that_are_not_issue_names(self):
         for b in ("next/core-type-rebase-1210", "chore/bump-node-22", "fix/gl3-buffers", "johnr/2026-12-19-cleanup",
-                  "release/2025", "release/2025-01", "hotfix/3-1-patch", "backport/12", "v/2"):
+                  "release/2025", "release/2025-01", "hotfix/3-1-patch", "backport/12", "v/2", "release/2025-rc1",
+                  "stable/24-lts", "v/2-beta", "maint/3-x"):
             self.assertEqual(R.branch_issues(b), [], b)
         for b, n in (("fix/1014-playground", 1014), ("issue-77", 77), ("gh-5/x", 5), ("1014-foo", 1014),
                      ("fix/12", 12), ("release-notes/88-typo", 88), ("hotfix/1234-login-crash", 1234),
