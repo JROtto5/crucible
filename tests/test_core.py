@@ -1813,6 +1813,52 @@ class TestClaudeCall(unittest.TestCase):
             self.assertNotIsInstance(cm.exception, U.NoStructuredOutput)
 
 
+    def test_every_model_call_lands_in_the_spend_ledger_with_its_command(self):
+        """BLAZE 2026-12-19 technique 2 (sum every log the spend comes from): prep, reply, polish, learn and doctor
+        --live printed their $ and stored it nowhere, so stats cost was review spend only. Each CLI call now appends
+        one ledger line, a paid answer, a timeout and an unparsed reply alike (the last two with no $: unknown)."""
+        import json
+        from unittest import mock
+        home = tempfile.mkdtemp(prefix="crucible-spend-")
+        replies = iter([
+            lambda cmd: subprocess.CompletedProcess(cmd, 0, json.dumps({"structured_output": {"ok": 1}, "total_cost_usd": 0.25}), ""),
+            lambda cmd: (_ for _ in ()).throw(subprocess.TimeoutExpired(cmd, 1)),
+            lambda cmd: subprocess.CompletedProcess(cmd, 1, "not json", "boom"),
+            lambda cmd: subprocess.CompletedProcess(cmd, 0, json.dumps({"is_error": True, "result": "x", "total_cost_usd": 0.1}), ""),
+        ])
+        with mock.patch.object(U, "HOME", home), mock.patch.dict(U.SPEND_CTX, {"cmd": "prep", "project": "o__p"}), \
+                mock.patch.object(U.subprocess, "run", lambda cmd, **kw: next(replies)(cmd)):
+            U.claude("p", "m", {"type": "object"}, ".", kind="other")
+            for _ in range(3):
+                with self.assertRaises(U.Failed):
+                    U.claude("p", "m", {"type": "object"}, ".", kind="verify", fallback=False)
+        rows = [json.loads(ln) for ln in open(os.path.join(home, "reviews", U.SPEND))]
+        shutil.rmtree(home, ignore_errors=True)
+        self.assertEqual(list(rows[0]), ["started"])
+        self.assertEqual([(r["cmd"], r["project"], r["kind"], r["model"], r["cost_usd"], r["ok"]) for r in rows[1:]],
+                         [("prep", "o__p", "other", "m", 0.25, True), ("prep", "o__p", "verify", "m", None, False),
+                          ("prep", "o__p", "verify", "m", None, False), ("prep", "o__p", "verify", "m", 0.1, False)])
+
+    def test_an_unwritable_spend_ledger_never_fails_the_call(self):
+        import json
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "reviews"), "w").close()                  # a file where the directory should be
+            with mock.patch.object(U, "HOME", d), mock.patch.object(U.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(
+                    cmd, 0, json.dumps({"structured_output": {"ok": 1}, "total_cost_usd": 0.5}), "")):
+                self.assertEqual(U.claude("p", "m", {"type": "object"}, "."), ({"ok": 1}, 0.5))
+
+    def test_cli_tags_the_ledger_with_the_command_and_its_project(self):
+        from unittest import mock
+        from crucible import cli
+        seen = {}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(U.SPEND_CTX, {"cmd": None, "project": None}), \
+                mock.patch.object(U, "claude_cli_path", lambda: "/bin/claude"), \
+                mock.patch.object(cli, "cmd_prep", lambda a: seen.update(U.SPEND_CTX)):
+            cli.main(["prep", d])
+            self.assertEqual(seen, {"cmd": "prep", "project": U.project_key(d)})
+
+
 class TestVerifierSalvage(unittest.TestCase):
     """Bug l: the verifier's StructuredOutput call was rejected ("must have required property 'confidence'") and the
     finding came back unverified although the prose held a clear verdict (5 of 415 verifications, 2026-11-04)."""
@@ -5130,7 +5176,9 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(w, {"since": "2026-11-07T05:15:00", "until": None, "project": None, "stored": 4, "undated": 1,
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [], "hidden_self": 0,
-                                 "failed": {"started": None, "rows": [], "unreadable": 0, "usage_limit": 0}, "unfinished": [], "clocks": ST.CLOCKS})
+                                 "failed": {"started": None, "rows": [], "unreadable": 0, "usage_limit": 0}, "unfinished": [],
+                                 "spend": {"started": None, "calls": 0, "unknown": 0, "cost": 0.0, "unreadable": 0, "by_cmd": {}},
+                                 "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
             self.assertIn("Window: reviews finished since 2026-11-07 05:15:00: 2 of 4.", text)
@@ -5263,7 +5311,7 @@ class TestStatsWindow(unittest.TestCase):
             later = ST.collect(root, since="2999-01-01T00:00:00")
             self.assertTrue(ST.report(later).startswith("No data"))
             self.assertIn("Failed: 0 reviews (record since", ST.report(later))        # a real zero once the record covers it
-            self.assertNotIn("not recorded", ST.report(later))
+            self.assertNotIn("Failed: not recorded", ST.report(later))
 
     def test_unreadable_records_are_counted_skips_not_a_crash(self):
         """BLAZE 12-12: one bad item in a loop is a logged skip, never a stop. A review.json holding a list, or a
@@ -5431,6 +5479,35 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("Failures before 2026-12-12 00:10 are not recorded.", straddle)
             self.assertNotIn("not recorded", line(since="2026-12-12T00:10:00", until="2026-12-13T00:00:00"))
 
+    def test_spend_line_sums_every_command_and_names_spend_outside_reviews(self):
+        """BLAZE 2026-12-19 technique 2: the table's $ is stored reviews only; the spend line adds every command's
+        calls from the ledger, scoped like the reviews (self-reviews hidden by default, --project keeps its own), and
+        a call with no $ figure is counted apart, never as $0. Before the ledger starts the figure is unknown."""
+        from crucible import stats as ST
+        with tempfile.TemporaryDirectory() as root:
+            line = lambda **kw: ST.spend_line(ST.collect(root, **kw)["window"])
+            self.assertEqual(line(), "Model spend, all commands: not recorded (no spend ledger yet; review cost here is stored reviews only).")
+            with open(os.path.join(root, U.SPEND), "w") as fh:
+                fh.write('{"started": "2026-12-19T01:00:00"}\n'
+                         '{"time": "2026-12-19T02:00:00", "cmd": "review", "project": "o__p", "kind": "review", "cost_usd": 1.5}\n'
+                         '{"time": "2026-12-19T02:10:00", "cmd": "prep", "project": "o__p", "kind": "other", "cost_usd": 0.25}\n'
+                         '{"time": "2026-12-19T02:20:00", "cmd": "reply", "project": null, "kind": "other", "cost_usd": null}\n'
+                         '{"time": "2026-12-19T02:30:00", "cmd": "review", "project": "JROtto5__crucible", "kind": "review", "cost_usd": 9}\n'
+                         '[1]\n'
+                         '{"time": "2026-12-19T09:00:00", "cmd": "learn", "project": "x__y", "kind": "other", "cost_usd": 0.5}\n')
+            self.assertEqual(line(until="2026-12-19T03:00:00"),
+                             "Model spend, all commands: $1.75 in 3 calls (ledger since 2026-12-19 01:00): review $1.50 (1 call), "
+                             "prep $0.25 (1 call), reply $0.00 (1 call); outside `crucible review` $0.25; 1 call with no $ figure "
+                             "(timed out or unparsed), not counted. Calls before 2026-12-19 01:00 are not in the ledger.")
+            self.assertIn("$10.75 in 4 calls", line(until="2026-12-19T03:00:00", include_self=True))
+            self.assertIn("$1.75 in 2 calls", line(project="o/p"))                      # its own lines only
+            self.assertEqual(line(since="2026-12-19T05:00:00", until="2026-12-19T08:00:00"),
+                             "Model spend, all commands: no model call in the ledger (since 2026-12-19 01:00).")
+            self.assertTrue(line(until="2026-12-19T01:00:00").startswith("Model spend, all commands: not recorded (this window ends"))
+            w = ST.collect(root)["window"]
+            self.assertEqual((w["spend"]["unreadable"], w["spend"]["cost"]), (1, 2.25))
+            self.assertIn("1 spend line", ST.unreadable_line(w))
+
     def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
         """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
         verdict; it is a capacity failure, so the Failed line says how many of its count were that."""
@@ -5583,14 +5660,14 @@ class TestStatsWindow(unittest.TestCase):
             # (nothing filtered by time) doesn't, and the no-data path names them too
             clocks = ("Clocks (this reader's local time; other zones' stamps converted): Window counts by finish time (start time for a record without one); Failed by "
                       "when the failure was recorded (the run's end); Started, not finished by the lock file's mtime "
-                      "(the latest attempt's start).")
+                      "(the latest attempt's start); Model spend by when the model call ended.")
             self.assertIn(clocks, text)
             self.assertIn(clocks, ST.report(empty))
             for one_side in (ST.collect(root, since="2026-12-09"), ST.collect(root, until="2026-12-10")):   # with data
                 self.assertIn(clocks, ST.report(one_side))
                 self.assertEqual(one_side["window"]["clocks"], ST.CLOCKS)
             self.assertNotIn("Clocks", ST.report(ST.collect(root)))
-            self.assertEqual(sorted(json.loads(ST.to_json(day))["window"]["clocks"]), ["failed", "unfinished", "window"])
+            self.assertEqual(sorted(json.loads(ST.to_json(day))["window"]["clocks"]), ["failed", "spend", "unfinished", "window"])
             self.assertNotIn("clocks", ST.collect(root)["window"])
 
     def test_answers_on_style_findings_are_shown_not_dropped(self):

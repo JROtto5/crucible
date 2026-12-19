@@ -28,7 +28,7 @@ out of the token figures, where its near-zero tokens would pull the per-review m
 import collections, datetime as dt, fcntl, glob, json, math, os, re
 
 from .review import budget_cut
-from .util import FAILURES, LIMIT_RX, SEV, TOKEN_KINDS, local_stamp, no_review_pass, read_json
+from .util import FAILURES, LIMIT_RX, SEV, SPEND, TOKEN_KINDS, local_stamp, no_review_pass, read_json
 
 DISPOSITIONS = ("fixed", "deferred", "declined", "refuted")
 HELD = ("fixed", "deferred", "declined")     # the finding is true; only "refuted" says it is false
@@ -164,6 +164,7 @@ def _load(root, include_self, project, since=None, until=None):
               "unreadable": bad, "hidden_self": hidden_self}
     window["failed"] = _failures(os.path.join(root, FAILURES), include_self, project, since, until)
     window["unfinished"] = _unfinished(root, include_self, project, since, until)
+    window["spend"] = _spend(os.path.join(root, SPEND), include_self, project, since, until)
     if since or until:
         window["clocks"] = dict(CLOCKS)
     return reviews, answers, window
@@ -238,6 +239,65 @@ def _failures(path, include_self, project, since, until):
     # is counted apart (lesson from BLAZE 2, 2026-12-18) and never read against precision or recall.
     cap = sum(bool(LIMIT_RX.search(str(r.get("reason") or ""))) for r in rows)
     return {"started": started, "rows": rows, "unreadable": bad, "usage_limit": cap}
+
+
+def _spend(path, include_self, project, since, until):
+    """-> {"started", "calls", "unknown": calls with no $ figure, "cost", "by_cmd": {cmd: {"calls", "cost"}}} for the
+    model calls in the window, from the append-only spend.jsonl (every command, not only reviews). Unreadable lines
+    are counted in "unreadable", never guessed. Same scope rules as the reviews: crucible's self-reviews are left out
+    unless include_self, and --project keeps only its own lines (a line with no project is out of a project's scope)."""
+    started, calls, unknown, cost, by, bad = None, 0, 0, 0.0, {}, 0
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for ln in fh:
+                try:
+                    x = json.loads(ln)
+                except ValueError:
+                    x = None
+                if not isinstance(x, dict):
+                    bad += ln.strip() != ""
+                    continue
+                if "started" in x:
+                    started = started or local_stamp(str(x["started"]))
+                    continue
+                if _out_of_scope(str(x.get("project") or ""), include_self, project):
+                    continue
+                t = local_stamp(str(x.get("time") or ""))
+                if (since and t < since) or (until and t >= until):
+                    continue
+                c = x.get("cost_usd")
+                c = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) else None
+                b = by.setdefault(str(x.get("cmd") or "other"), {"calls": 0, "cost": 0.0, "unknown": 0})
+                calls += 1; b["calls"] += 1
+                if c is None:
+                    unknown += 1; b["unknown"] += 1
+                else:
+                    cost += c; b["cost"] += c
+    except OSError:
+        pass
+    return {"started": started, "calls": calls, "unknown": unknown, "cost": round(cost, 4), "unreadable": bad,
+            "by_cmd": {k: dict(v, cost=round(v["cost"], 4)) for k, v in sorted(by.items(), key=lambda kv: -kv[1]["cost"])}}
+
+
+def spend_line(w):
+    """All model spend in the window, by command, from the spend ledger. The table's $ counts only stored reviews;
+    this line adds what prep, reply, polish, learn and the rest spent, so a cost quoted from stats can name both.
+    Before the ledger starts the figure is unknown, not zero, and the line says so."""
+    sp = w.get("spend") or {}
+    if not sp.get("started"):
+        return "Model spend, all commands: not recorded (no spend ledger yet; review cost here is stored reviews only)."
+    start = sp["started"].replace("T", " ")[:16]
+    if w.get("until") and w["until"] <= sp["started"]:
+        return f"Model spend, all commands: not recorded (this window ends before the spend ledger starts, {start})."
+    gap = f" Calls before {start} are not in the ledger." if not w.get("since") or w["since"] < sp["started"] else ""
+    if not sp.get("calls"):
+        return f"Model spend, all commands: no model call in the ledger (since {start}).{gap}"
+    parts = ", ".join(f"{k} ${v['cost']:.2f} ({v['calls']} call{'' if v['calls'] == 1 else 's'})" for k, v in sp["by_cmd"].items())
+    out = sum(v["cost"] for k, v in sp["by_cmd"].items() if k != "review")
+    unk = f"; {sp['unknown']} call{'' if sp['unknown'] == 1 else 's'} with no $ figure (timed out or unparsed), not counted" \
+        if sp.get("unknown") else ""
+    return (f"Model spend, all commands: ${sp['cost']:.2f} in {sp['calls']} calls (ledger since {start}): {parts}; "
+            f"outside `crucible review` ${out:.2f}{unk}.{gap}")
 
 
 def failed_line(w):
@@ -432,17 +492,18 @@ def _source(w):
 
 CLOCKS = {"window": "finish time (start time for a record without one)",
           "failed": "when the failure was recorded (the run's end)",
-          "unfinished": "the lock file's mtime (the latest attempt's start)"}
+          "unfinished": "the lock file's mtime (the latest attempt's start)",
+          "spend": "when the model call ended"}
 
 
 def clocks_line(w):
-    """Window, Failed and Started-not-finished each filter by a different event time; on a windowed read, say which
+    """Window, Failed, Started-not-finished and Model spend each filter by a different event time; on a windowed read, say which
     (BLAZE 2026-12-15: key every count to one event time, or name the clock). All are in the reader's zone: a stamp
     written in another zone is converted (`local_stamp`), a lock's mtime is an instant."""
     if not windowed(w):
         return None
     return ("Clocks (this reader's local time; other zones' stamps converted): Window counts by " + CLOCKS["window"] + "; Failed by " + CLOCKS["failed"]
-            + "; Started, not finished by " + CLOCKS["unfinished"] + ".")
+            + "; Started, not finished by " + CLOCKS["unfinished"] + "; Model spend by " + CLOCKS["spend"] + ".")
 
 
 def windowed(w):
@@ -470,7 +531,7 @@ def report(s):
         hint = (f"{hidden} self-review{'' if hidden == 1 else 's'} of crucible hidden here; add --include-self to count "
                 f"{'it' if hidden == 1 else 'them'}.\n" if hidden else "")
         return (f"No data: no finished review{scope}. {_source(w)}\n"
-                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{hint}{failed_line(w)}\n{unfinished_line(w)}\n"
+                f"That is missing data, not a zero: nothing {where} was reviewed or stored.\n{hint}{failed_line(w)}\n{unfinished_line(w)}\n{spend_line(w)}\n"
                 f"{unreadable_line(w)}" + (f"\n{clocks_line(w)}" if windowed(w) else ""))
     head = (f"{'project':<44} {'revs':>4} {'$/rev':>7} {'unique':>6} {'kept':>5} {'drop':>5} "
             f"{'fixed':>5} {'defer':>5} {'decl':>5} {'refut':>5} {'unans':>6}  held up (answered, not refuted)")
@@ -495,6 +556,7 @@ def report(s):
     out.append(partial_line(w))
     out.append(failed_line(w))
     out.append(unfinished_line(w))
+    out.append(spend_line(w))
     out.append(unreadable_line(w))
     out.append(verdicts_line(w))
     out.append(tokens_line(s))
@@ -557,14 +619,17 @@ def partial_line(w):
 def unreadable_line(w):
     """Stored records stats could not read (BLAZE 12-12: one bad item is a logged skip, never a stop). A review.json
     that is cut short, not JSON, or not an object is left out of every figure above, at any date, since its date
-    can't be read either; so are an unreadable answers.json's answers and failures.jsonl lines that are not objects.
-    Files are scoped by their project folder like any review; a failure line that isn't an object names no project,
-    so those are counted in every scope."""
+    can't be read either; so are an unreadable answers.json's answers and failures.jsonl / spend.jsonl lines that are not objects.
+    Files are scoped by their project folder like any review; a failure or spend line that isn't an object names no
+    project, so those are counted in every scope."""
     files, lines = w.get("unreadable") or [], (w.get("failed") or {}).get("unreadable", 0)
-    if not files and not lines:
-        return "Unreadable records: none (every stored review.json and answers.json, and every failure line, parsed)."
+    spend = (w.get("spend") or {}).get("unreadable", 0)
+    if not files and not lines and not spend:
+        return ("Unreadable records: none (every stored review.json and answers.json, and every failure and spend "
+                "line, parsed).")
     parts = ([f"{len(files)} file{'' if len(files) == 1 else 's'}, e.g. {files[0]}"] if files else []) + (
-        [f"{lines} failure line{'' if lines == 1 else 's'}"] if lines else [])
+        [f"{lines} failure line{'' if lines == 1 else 's'}"] if lines else []) + (
+        [f"{spend} spend line{'' if spend == 1 else 's'}"] if spend else [])
     return (f"Unreadable records: {'; '.join(parts)}. Skipped and left out of every figure here, "
             f"whatever their date; the figures may undercount.")
 

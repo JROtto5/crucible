@@ -306,6 +306,33 @@ def record_review_outcome(home, project, sha, record):
             fh.writelines(json.dumps(x) + "\n" for x in lines)
 
 
+SPEND = "spend.jsonl"   # in reviews/: one line per model call of any command, never rewritten
+# What the running process is doing, for its spend lines: cli.main sets "cmd", the command's project key when known.
+SPEND_CTX = {"cmd": None, "project": None}
+_SPEND_LOCK = threading.Lock()
+
+
+def record_spend(kind, model, cost, ok):
+    """Append one model call to <home>/reviews/spend.jsonl: time, command, project, call kind, model, the CLI's $
+    (None when the call died before reporting one: unknown, not zero) and whether it returned an answer.
+    review.json holds only a review's own calls; prep, reply, polish, learn and doctor --live printed their cost and
+    kept it nowhere, so `crucible stats` cost was review spend, not all spend (BLAZE 2026-12-19: sum every log the
+    spend comes from before quoting a cost). The first write starts the file with a `started` line, as failures.jsonl
+    does. A write error never fails the call it records."""
+    p = os.path.join(HOME, "reviews", SPEND)
+    now = now_stamp()
+    row = {"time": now, "cmd": SPEND_CTX.get("cmd") or "other", "project": SPEND_CTX.get("project"), "kind": kind,
+           "model": model, "cost_usd": None if cost is None else round(float(cost), 6), "ok": bool(ok)}
+    try:
+        with _SPEND_LOCK:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            lines = ([] if os.path.exists(p) else [{"started": now}]) + [row]
+            with open(p, "a", encoding="utf-8") as fh:
+                fh.write("".join(json.dumps(x) + "\n" for x in lines))
+    except (OSError, TypeError, ValueError):
+        pass
+
+
 def exclude_locally(repo, names=("PR_DRAFT.md", "PR_DRAFT.polished.md", "PR_DRAFT.polish-notes.md", "PR.diff", "PREP.md", "REPLIES.md")):
     """Keep crucible's working files out of the contributor's commits."""
     gd = git(repo, "rev-parse", "--git-dir", check=False)
@@ -668,6 +695,7 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
     except FileNotFoundError:
         raise Failed(CLI_MISSING)
     except subprocess.TimeoutExpired as e:
+        record_spend(kind, model, None, False)
         if budget:
             budget.meter(None, kind, bool(tools))      # it may well have used tokens; unknown is not zero
             if stream:                                 # what it read before the cut is still on stdout
@@ -678,9 +706,11 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
     try:
         d, trace, n = parse_cli_output(r.stdout or "", cwd)
     except ValueError:
+        record_spend(kind, model, None, False)
         if budget:
             budget.meter(None, kind, bool(tools))
         raise Failed(f"model call failed: {(r.stderr or r.stdout)[-500:]}")
+    record_spend(kind, model, d.get("total_cost_usd"), not d.get("is_error") and "structured_output" in d)
     if budget:
         if stream:
             budget.note_trace(kind, model, trace, n, label)
