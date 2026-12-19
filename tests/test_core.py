@@ -1859,6 +1859,22 @@ class TestClaudeCall(unittest.TestCase):
             self.assertEqual(seen, {"cmd": "prep", "project": U.project_key(d)})
 
 
+    def test_run_review_tags_the_ledger_for_a_library_caller(self):
+        """Self-review CR-bad4a259 of 31e614b: run_review called as a library (no cli.main) tags its calls as a review
+        of its project, and keeps a command the caller already set (an in-process replay stays itself)."""
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as repo:
+            sh(repo, "git", "init", "-q"); sh(repo, "git", "config", "user.email", "t@t"); sh(repo, "git", "config", "user.name", "t")
+            open(os.path.join(repo, "a.py"), "w").write("x = 1\n")
+            sh(repo, "git", "add", "."); sh(repo, "git", "commit", "-qm", "a")
+            open(os.path.join(repo, "a.py"), "w").write("x = 2\n")             # dirty: run_review stops right after tagging
+            for preset, want in ((None, "review"), ("anchor-replay", "anchor-replay")):
+                with mock.patch.dict(U.SPEND_CTX, {"cmd": preset, "project": None}):
+                    with self.assertRaises(U.Failed):
+                        V.run_review(repo, log=lambda *a: None)
+                    self.assertEqual(U.SPEND_CTX, {"cmd": want, "project": U.project_key(repo)})
+
+
 class TestVerifierSalvage(unittest.TestCase):
     """Bug l: the verifier's StructuredOutput call was rejected ("must have required property 'confidence'") and the
     finding came back unverified although the prose held a clear verdict (5 of 415 verifications, 2026-11-04)."""

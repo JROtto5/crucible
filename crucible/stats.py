@@ -242,9 +242,10 @@ def _failures(path, include_self, project, since, until):
 
 
 def _spend(path, include_self, project, since, until):
-    """-> {"started", "calls", "unknown": calls with no $ figure, "cost", "by_cmd": {cmd: {"calls", "cost"}}} for the
-    model calls in the window, from the append-only spend.jsonl (every command, not only reviews). Unreadable lines
-    are counted in "unreadable", never guessed. Same scope rules as the reviews: crucible's self-reviews are left out
+    """-> {"started": first time the ledger covers or None, "calls", "unknown": calls with no $ figure, "cost",
+    "unreadable": lines that aren't an object, "by_cmd": {cmd: {"calls", "cost", "unknown"}}, costliest first} for
+    the model calls in the window, from the append-only spend.jsonl (every command, not only reviews). This dict is
+    `--json`'s `window.spend`. Unreadable lines are counted, never guessed. Same scope rules as the reviews: crucible's self-reviews are left out
     unless include_self, and --project keeps only its own lines (a line with no project is out of a project's scope)."""
     started, calls, unknown, cost, by, bad = None, 0, 0, 0.0, {}, 0
     try:
