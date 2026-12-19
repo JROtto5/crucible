@@ -14935,5 +14935,69 @@ class TestBlindPacket(unittest.TestCase):
         self.assertEqual(pools["refuted"], ["o__w:CR-2"])
         self.assertEqual(pools["held_up"], ["o__w:CR-3"])
 
+
+class TestDraftFitsBranch(unittest.TestCase):
+    """colyseus #1014 (DRG-390): the review judged #1001's 11-08 draft (Fixes #1000) for the #1014 branch, and
+    readiness said only "issue linked: #1000"."""
+
+    def _repo(self, branch="fix/1014-playground", msg="change"):
+        repo = make_repo({"a.py": "a = 1\n"}, {"a.py": "a = 2\n"}, msg=msg)
+        sh(repo, "git", "branch", "-m", branch)
+        return repo
+
+    def _draft(self, repo, text, age_days=0):
+        draft = os.path.join(repo, "PR_DRAFT.md")
+        open(draft, "w").write(text)
+        t = time.time() - age_days * 86400
+        os.utime(draft, (t, t))
+        return draft
+
+    def test_draft_for_another_issue_warns(self):
+        repo = self._repo()
+        draft = self._draft(repo, "Fixes #1000\n\nold change\n")
+        it = R.draft_fits_branch(repo, "main", draft, [1000])
+        self.assertEqual(it["status"], "warn", it)
+        self.assertIn("#1000", it["evidence"])
+        self.assertIn("#1014", it["evidence"])
+        # the whole readiness list carries it
+        names = {i["item"]: i["status"] for i in R.evaluate(repo, "p", "main", [{"path": "a.py", "hunks": []}], draft=draft,
+                                                            offline=True)["items"]}
+        self.assertEqual(names["draft belongs to this branch"], "warn")
+
+    def test_matching_issue_passes(self):
+        repo = self._repo()
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n"), [1014])["status"],
+                         "pass")
+        # a parent issue linked, the branch's own number named elsewhere in the text: not a stray draft
+        d = self._draft(repo, "Fixes #900\n\nSplit out of #1014.\n")
+        self.assertEqual(R.draft_fits_branch(repo, "main", d, [900])["status"], "pass")
+
+    def test_commit_message_names_the_issue(self):
+        repo = self._repo(branch="fix/playground", msg="fix the editor\n\nFixes #1014")
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n"), [1000])["status"],
+                         "warn")
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n"), [1014])["status"],
+                         "pass")
+
+    def test_numbers_that_are_not_issue_names(self):
+        for b in ("next/core-type-rebase-1210", "chore/bump-node-22", "fix/gl3-buffers"):
+            self.assertEqual(R.BRANCH_ISSUE_RX.findall(b), [], b)
+        for b, n in (("fix/1014-playground", "1014"), ("issue-77", "77"), ("gh-5/x", "5"), ("1014-foo", "1014")):
+            self.assertEqual(R.BRANCH_ISSUE_RX.findall(b), [n], b)
+        repo = self._repo(branch="next/core-type-rebase-1210")
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1000\n"), [1000])["status"],
+                         "pass")
+
+    def test_draft_older_than_the_branch_warns(self):
+        repo = self._repo()
+        it = R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n", age_days=37), [1014])
+        self.assertEqual(it["status"], "warn", it)
+        self.assertIn("before the branch's first commit", it["evidence"])
+        # a plan written a day before the first commit is fine
+        self.assertEqual(R.draft_fits_branch(repo, "main", self._draft(repo, "Fixes #1014\n", age_days=1),
+                                             [1014])["status"], "pass")
+        self.assertEqual(R.draft_fits_branch(repo, "main", None, [])["status"], "na")
+
+
 if __name__ == "__main__":
     unittest.main()
