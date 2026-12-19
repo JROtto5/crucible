@@ -822,16 +822,18 @@ def newer_draft(repo, draft_path):
 # part (a date or version), so `next/core-type-rebase-1210` (a trailing date), `bump-node-22`,
 # `me/2026-12-19-cleanup` and `hotfix/3-1-patch` don't
 BRANCH_ISSUE_RX = re.compile(r"(?:^|/)(?:issue[-_]?|gh[-_]?)?(\d+)(?=[-_](?!\d{1,2}(?:[-_./]|$))|/|$)", re.I)
-# a number that fills the whole segment after one of these is a version, not an issue: `release/2025`, `backport/12`
-# (`hotfix/1234-login-crash` still names #1234)
-VERSION_SEGMENT_RX = re.compile(r"(?:^|/)(?:releases?|hotfix(?:es)?|backports?|stable|maint(?:enance)?|v)/$", re.I)
+# a number opening the segment after `release/`, `stable/`, `maint/` or `v/` is a version (`release/2025-rc1`); after
+# `hotfix/` or `backport/` only when it fills the segment (`backport/12`), so `hotfix/1234-login-crash` names #1234
+VERSION_SEGMENT_RX = re.compile(r"(?:^|/)(?:releases?|stable|maint(?:enance)?|v)/$", re.I)
+VERSION_IF_BARE_RX = re.compile(r"(?:^|/)(?:hotfix(?:es)?|backports?)/$", re.I)
 DRAFT_AGE_SLACK = 2 * 86400     # a draft written up to two days before the first commit is the plan, not a stray
 
 
 def branch_issues(branch):
     """Issue numbers a branch name carries (BRANCH_ISSUE_RX), leaving out version numbers after a release segment."""
     return [int(m.group(1)) for m in BRANCH_ISSUE_RX.finditer(branch or "")
-            if not (VERSION_SEGMENT_RX.search(branch[:m.start(1)]) and re.match(r"(?:/|$)", branch[m.end(1):]))]
+            if not (VERSION_SEGMENT_RX.search(branch[:m.start(1)]) or
+                    VERSION_IF_BARE_RX.search(branch[:m.start(1)]) and re.match(r"(?:/|$)", branch[m.end(1):]))]
 
 
 def draft_fits_branch(repo, base, draft_path, numbers):
