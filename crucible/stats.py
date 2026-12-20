@@ -241,10 +241,16 @@ def _failures(path, include_self, project, since, until):
     return {"started": started, "rows": rows, "unreadable": bad, "usage_limit": cap}
 
 
+# When the spend ledger started tagging a fallback retry's line with fallback_from (80f8e89). Before it, a fallback
+# left no mark in the ledger, so its count there is not recorded, not 0 (BLAZE 2 lesson, 2026-12-20).
+FALLBACK_TAGGED = "2026-12-20T02:34:40-05:00"
+
+
 def _spend(path, include_self, project, since, until):
     """-> {"started": first time the ledger covers or None, "calls", "unknown": calls with no $ figure, "cost",
     "unreadable": lines that aren't an object, "by_cmd": {cmd: {"calls", "cost", "unknown"}}, costliest first,
-    "fallbacks": {"calls": retries on a fallback model, "answered": those that returned an answer}} for
+    "fallbacks": {"calls": retries on a fallback model, "answered": those that returned an answer (both None when
+    the window ends before FALLBACK_TAGGED: not recorded), "counted_since": FALLBACK_TAGGED in local time}} for
     the model calls in the window, from the append-only spend.jsonl (every command, not only reviews). This dict is
     `--json`'s `window.spend`. Unreadable lines are counted, never guessed. Same scope rules as the reviews: crucible's self-reviews are left out
     unless include_self, and --project keeps only its own lines (a line with no project is out of a project's scope)."""
@@ -279,6 +285,9 @@ def _spend(path, include_self, project, since, until):
                     cost += c; b["cost"] += c
     except OSError:
         pass
+    fb["counted_since"] = local_stamp(FALLBACK_TAGGED)
+    if until and until <= fb["counted_since"]:
+        fb["calls"] = fb["answered"] = None
     return {"started": started, "calls": calls, "unknown": unknown, "cost": round(cost, 4), "unreadable": bad,
             "by_cmd": {k: dict(v, cost=round(v["cost"], 4)) for k, v in sorted(by.items(), key=lambda kv: -kv[1]["cost"])},
             "fallbacks": fb}
@@ -302,8 +311,16 @@ def spend_line(w):
     unk = f"; {sp['unknown']} call{'' if sp['unknown'] == 1 else 's'} with no $ figure (timed out or unparsed), not counted" \
         if sp.get("unknown") else ""
     fb = sp.get("fallbacks") or {}
-    fbs = f"; {fb['calls']} fallback-model call{'' if fb['calls'] == 1 else 's'}, {fb.get('answered', 0)} answered" \
-        if fb.get("calls") else ""
+    tag = str(fb.get("counted_since") or "")
+    tagd = tag.replace("T", " ")[:16]
+    if fb and fb.get("calls") is None:
+        fbs = f"; fallback-model calls not recorded (tagged only since {tagd})"
+    elif tag and (not w.get("since") or w["since"] < tag):  # part of the window has no tag: say from when we count
+        fbs = (f"; {fb['calls']} fallback-model call{'' if fb['calls'] == 1 else 's'} counted since {tagd}, "
+               f"{fb.get('answered', 0)} answered")
+    else:
+        fbs = f"; {fb['calls']} fallback-model call{'' if fb['calls'] == 1 else 's'}, {fb.get('answered', 0)} answered" \
+            if fb.get("calls") else ""
     return (f"Model spend, all commands: ${sp['cost']:.2f} in {sp['calls']} calls (ledger since {start}): {parts}; "
             f"outside `crucible review` ${out:.2f}{unk}{fbs}.{gap}")
 

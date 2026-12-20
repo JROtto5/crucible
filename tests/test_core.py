@@ -5216,7 +5216,8 @@ class TestStatsWindow(unittest.TestCase):
                                  "no_work": [], "partial": [], "unreadable": [], "hidden_self": 0,
                                  "failed": {"started": None, "rows": [], "unreadable": 0, "usage_limit": 0}, "unfinished": [],
                                  "spend": {"started": None, "calls": 0, "unknown": 0, "cost": 0.0, "unreadable": 0, "by_cmd": {},
-                                           "fallbacks": {"calls": 0, "answered": 0}},
+                                           "fallbacks": {"calls": 0, "answered": 0,
+                                                         "counted_since": U.local_stamp(ST.FALLBACK_TAGGED)}},
                                  "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
@@ -5537,7 +5538,8 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(line(until="2026-12-19T03:00:00"),
                              "Model spend, all commands: $1.75 in 3 calls (ledger since 2026-12-19 01:00): review $1.50 (1 call), "
                              "prep $0.25 (1 call), reply $0.00 (1 call); outside `crucible review` $0.25; 1 call with no $ figure "
-                             "(timed out or unparsed), not counted. Calls before 2026-12-19 01:00 are not in the ledger.")
+                             "(timed out or unparsed), not counted; fallback-model calls not recorded (tagged only since "
+                             f"{U.local_stamp(ST.FALLBACK_TAGGED).replace('T', ' ')[:16]}). Calls before 2026-12-19 01:00 are not in the ledger.")
             self.assertIn("$10.75 in 4 calls", line(until="2026-12-19T03:00:00", include_self=True))
             self.assertIn("$1.75 in 2 calls", line(project="o/p"))                      # its own lines only
             self.assertEqual(line(since="2026-12-19T05:00:00", until="2026-12-19T08:00:00"),
@@ -5546,16 +5548,39 @@ class TestStatsWindow(unittest.TestCase):
             w = ST.collect(root)["window"]
             self.assertEqual((w["spend"]["unreadable"], w["spend"]["cost"]), (1, 2.25))
             self.assertIn("1 spend line", ST.unreadable_line(w))
-            self.assertEqual(w["spend"]["fallbacks"], {"calls": 0, "answered": 0})
-            self.assertNotIn("fallback", line())                                       # no retry: nothing to say
+            self.assertEqual({k: w["spend"]["fallbacks"][k] for k in ("calls", "answered")}, {"calls": 0, "answered": 0})
+            self.assertNotIn("fallback", line(since="2029-01-01T00:00:00"))           # tagged window, no retry: nothing to say
             with open(os.path.join(root, U.SPEND), "a") as fh:                         # BLAZE 12-20: answers, not attempts
                 fh.write('{"time": "2026-12-19T10:00:00", "cmd": "review", "project": "o__p", "kind": "review", '
                          '"model": "o", "fallback_from": "f", "cost_usd": 0.4, "ok": true}\n'
                          '{"time": "2026-12-19T10:05:00", "cmd": "review", "project": "o__p", "kind": "verify", '
                          '"model": "o", "fallback_from": "f", "cost_usd": 0.0, "ok": false}\n')
             w = ST.collect(root)["window"]
-            self.assertEqual(w["spend"]["fallbacks"], {"calls": 2, "answered": 1})
-            self.assertIn("; 2 fallback-model calls, 1 answered.", ST.spend_line(w))
+            self.assertEqual({k: w["spend"]["fallbacks"][k] for k in ("calls", "answered")}, {"calls": 2, "answered": 1})
+            self.assertIn("; 2 fallback-model calls counted since ", ST.spend_line(w))  # window starts before the tag
+            self.assertIn(", 1 answered.", ST.spend_line(w))
+
+    def test_fallback_answers_before_the_ledger_tag_are_not_recorded_not_zero(self):
+        """Crucible check-in 2026-12-20 09:00 ET: the ledger's fallback_from tag exists only since 80f8e89. A window
+        that starts before it can't count fallbacks there, so stats says "counted since", or "not recorded" when the
+        whole window is before it, never a bare 0 (BLAZE's lesson: rows from before a change are not recorded)."""
+        from crucible import stats as ST
+        tag = U.local_stamp(ST.FALLBACK_TAGGED)
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, U.SPEND), "w") as fh:
+                fh.write('{"started": "2026-12-19T01:00:00"}\n'
+                         '{"time": "2026-12-19T02:00:00", "cmd": "review", "project": "o__p", "kind": "review", "cost_usd": 1.5}\n'
+                         '{"time": "2030-01-01T02:00:00", "cmd": "review", "project": "o__p", "kind": "review", "cost_usd": 1.0}\n')
+            w = lambda **kw: ST.collect(root, **kw)["window"]
+            before = w(until="2026-12-19T03:00:00")
+            self.assertEqual(before["spend"]["fallbacks"], {"calls": None, "answered": None, "counted_since": tag})
+            self.assertIn(f"fallback-model calls not recorded (tagged only since {tag.replace('T', ' ')[:16]})", ST.spend_line(before))
+            spans = w()
+            self.assertEqual(spans["spend"]["fallbacks"], {"calls": 0, "answered": 0, "counted_since": tag})
+            self.assertIn(f"0 fallback-model calls counted since {tag.replace('T', ' ')[:16]}", ST.spend_line(spans))
+            after = w(since="2029-12-31T00:00:00")
+            self.assertEqual(after["spend"]["fallbacks"], {"calls": 0, "answered": 0, "counted_since": tag})
+            self.assertNotIn("fallback", ST.spend_line(after))                          # fully tagged, no retry: nothing to say
 
     def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
         """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
