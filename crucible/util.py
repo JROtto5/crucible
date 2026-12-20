@@ -312,17 +312,21 @@ SPEND_CTX = {"cmd": None, "project": None}
 _SPEND_LOCK = threading.Lock()
 
 
-def record_spend(kind, model, cost, ok):
+def record_spend(kind, model, cost, ok, fallback_from=None):
     """Append one model call to <home>/reviews/spend.jsonl: time, command, project, call kind, model, the CLI's $
     (None when the call died before reporting one: unknown, not zero) and whether it returned an answer.
     review.json holds only a review's own calls; prep, reply, polish, learn and doctor --live printed their cost and
     kept it nowhere, so `crucible stats` cost was review spend, not all spend (BLAZE 2026-12-19: sum every log the
     spend comes from before quoting a cost). The first write starts the file with a `started` line, as failures.jsonl
-    does. A write error never fails the call it records."""
+    does. A write error never fails the call it records. A retry on the fallback model carries `fallback_from` (the
+    model it left), so stats can count a fallback's answers, not only its attempts (BLAZE 2026-12-20: 798 fallback
+    calls looked normal in their logs and answered 0)."""
     p = os.path.join(HOME, "reviews", SPEND)
     now = now_stamp()
     row = {"time": now, "cmd": SPEND_CTX.get("cmd") or "other", "project": SPEND_CTX.get("project"), "kind": kind,
            "model": model, "cost_usd": None if cost is None else round(float(cost), 6), "ok": bool(ok)}
+    if fallback_from:
+        row["fallback_from"] = fallback_from
     try:
         with _SPEND_LOCK:
             os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -417,12 +421,16 @@ class Budget:
         with self.lock:
             return [dict(t, calls=[dict(c) for c in t["calls"]]) for t in self.traces]
 
-    def note_fallback(self, kind, frm, to, reason):
+    def note_fallback(self, kind, frm, to, reason, answered=None):
+        e = {"kind": kind, "from": frm, "to": to, "reason": reason[:200]}
+        if answered is not None:
+            e["answered"] = bool(answered)
         with self.lock:
-            self.fallbacks.append({"kind": kind, "from": frm, "to": to, "reason": reason[:200]})
+            self.fallbacks.append(e)
 
     def fallback_snapshot(self):
-        """-> review.json's model_fallbacks: one entry per call that moved off its model after a spend/usage limit."""
+        """-> review.json's model_fallbacks: one entry per call that moved off its model after a spend/usage limit,
+        with `answered`: whether the retry on the fallback model returned an answer."""
         with self.lock:
             return [dict(f) for f in self.fallbacks]
 
@@ -553,9 +561,15 @@ def claude(prompt, model, schema, cwd, budget=None, tools=TOOLS_READ, effort="hi
         to = fallback_for(model, e) if fallback else None
         if not to:
             raise
+        try:
+            out = _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind, label, fallback_from=model)
+        except Failed:
+            if budget:
+                budget.note_fallback(kind, model, to, str(e), answered=False)
+            raise
         if budget:
-            budget.note_fallback(kind, model, to, str(e))
-        return _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind, label)
+            budget.note_fallback(kind, model, to, str(e), answered=True)
+        return out
 
 
 # a label names every claim of a batched verify call (up to VERIFY_BATCH/NIT_BATCH of them), so it gets more room
@@ -661,7 +675,7 @@ def parse_cli_output(out, cwd=None):
     return result, trace, n
 
 
-def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind, label=None):
+def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kind, label=None, fallback_from=None):
     if budget and budget.exhausted():
         raise Failed(BUDGET_EXHAUSTED)
     env = dict(os.environ)
@@ -695,7 +709,7 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
     except FileNotFoundError:
         raise Failed(CLI_MISSING)
     except subprocess.TimeoutExpired as e:
-        record_spend(kind, model, None, False)
+        record_spend(kind, model, None, False, fallback_from)
         if budget:
             budget.meter(None, kind, bool(tools))      # it may well have used tokens; unknown is not zero
             if stream:                                 # what it read before the cut is still on stdout
@@ -706,11 +720,11 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
     try:
         d, trace, n = parse_cli_output(r.stdout or "", cwd)
     except ValueError:
-        record_spend(kind, model, None, False)
+        record_spend(kind, model, None, False, fallback_from)
         if budget:
             budget.meter(None, kind, bool(tools))
         raise Failed(f"model call failed: {(r.stderr or r.stdout)[-500:]}")
-    record_spend(kind, model, d.get("total_cost_usd"), not d.get("is_error") and "structured_output" in d)
+    record_spend(kind, model, d.get("total_cost_usd"), not d.get("is_error") and "structured_output" in d, fallback_from)
     if budget:
         if stream:
             budget.note_trace(kind, model, trace, n, label)

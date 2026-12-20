@@ -1839,6 +1839,28 @@ class TestClaudeCall(unittest.TestCase):
                          [("prep", "o__p", "other", "m", 0.25, True), ("prep", "o__p", "verify", "m", None, False),
                           ("prep", "o__p", "verify", "m", None, False), ("prep", "o__p", "verify", "m", 0.1, False)])
 
+    def test_a_fallback_retry_is_tagged_in_the_spend_ledger(self):
+        """BLAZE 2026-12-20 technique 1 (count a fallback's answers, not its attempts): their per-model fallback ran
+        798 times and answered 0. The retry's ledger line names the model it left, so stats can say how many answered;
+        the first call's line carries no tag."""
+        import json
+        from unittest import mock
+        home = tempfile.mkdtemp(prefix="crucible-spend-")
+        fable, opus = U.MODELS["fable"], U.MODELS["opus"]
+        limit = json.dumps({"is_error": False, "subtype": "success", "result": "You've hit your monthly spend limit"})
+        replies = iter([limit, json.dumps({"structured_output": {"ok": 1}, "total_cost_usd": 0.3}), limit, limit])
+        with mock.patch.object(U, "HOME", home), mock.patch.dict(U.SPEND_CTX, {"cmd": "review", "project": "o__p"}), \
+                mock.patch.dict(os.environ, {}), \
+                mock.patch.object(U.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, next(replies), "")):
+            os.environ.pop("CRUCIBLE_FABLE_FALLBACK", None)                            # the default: Opus
+            U.claude("p", fable, {"type": "object"}, ".", kind="review")
+            with self.assertRaises(U.Failed):
+                U.claude("p", fable, {"type": "object"}, ".", kind="review")
+        rows = [json.loads(ln) for ln in open(os.path.join(home, "reviews", U.SPEND))][1:]
+        shutil.rmtree(home, ignore_errors=True)
+        self.assertEqual([(r["model"], r.get("fallback_from"), r["ok"]) for r in rows],
+                         [(fable, None, False), (opus, fable, True), (fable, None, False), (opus, fable, False)])
+
     def test_an_unwritable_spend_ledger_never_fails_the_call(self):
         import json
         from unittest import mock
@@ -5193,7 +5215,8 @@ class TestStatsWindow(unittest.TestCase):
                                  "newest": "2026-11-07T09:00:00", "in_window": 2, "builds": {"unstamped": 2}, "verdicts": {"none": 2},
                                  "no_work": [], "partial": [], "unreadable": [], "hidden_self": 0,
                                  "failed": {"started": None, "rows": [], "unreadable": 0, "usage_limit": 0}, "unfinished": [],
-                                 "spend": {"started": None, "calls": 0, "unknown": 0, "cost": 0.0, "unreadable": 0, "by_cmd": {}},
+                                 "spend": {"started": None, "calls": 0, "unknown": 0, "cost": 0.0, "unreadable": 0, "by_cmd": {},
+                                           "fallbacks": {"calls": 0, "answered": 0}},
                                  "clocks": ST.CLOCKS})
             self.assertEqual(ST.collect(root)["overall"]["reviews"], 4)                  # no window: everything
             text = ST.report(s)
@@ -5523,6 +5546,16 @@ class TestStatsWindow(unittest.TestCase):
             w = ST.collect(root)["window"]
             self.assertEqual((w["spend"]["unreadable"], w["spend"]["cost"]), (1, 2.25))
             self.assertIn("1 spend line", ST.unreadable_line(w))
+            self.assertEqual(w["spend"]["fallbacks"], {"calls": 0, "answered": 0})
+            self.assertNotIn("fallback", line())                                       # no retry: nothing to say
+            with open(os.path.join(root, U.SPEND), "a") as fh:                         # BLAZE 12-20: answers, not attempts
+                fh.write('{"time": "2026-12-19T10:00:00", "cmd": "review", "project": "o__p", "kind": "review", '
+                         '"model": "o", "fallback_from": "f", "cost_usd": 0.4, "ok": true}\n'
+                         '{"time": "2026-12-19T10:05:00", "cmd": "review", "project": "o__p", "kind": "verify", '
+                         '"model": "o", "fallback_from": "f", "cost_usd": 0.0, "ok": false}\n')
+            w = ST.collect(root)["window"]
+            self.assertEqual(w["spend"]["fallbacks"], {"calls": 2, "answered": 1})
+            self.assertIn("; 2 fallback-model calls, 1 answered.", ST.spend_line(w))
 
     def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
         """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
@@ -6954,14 +6987,16 @@ class TestTokenMetering(unittest.TestCase):
         out, seen, b = run([limit, ok], fable)
         self.assertEqual(out, ({"x": 1}, 0.2)); self.assertEqual(seen, [fable, opus])
         self.assertEqual(b.fallback_snapshot(), [{"kind": "review", "from": fable, "to": opus,
-                                                  "reason": "model call failed (success): You've hit your monthly spend limit"}])
+                                                  "reason": "model call failed (success): You've hit your monthly spend limit",
+                                                  "answered": True}])
         # a limit on Opus itself, or a non-limit failure on Fable: no retry
         for model, first in ((opus, limit), (fable, {"is_error": True, "subtype": "error_max_turns"})):
             out, seen, b = run([first, ok], model)
             self.assertIsInstance(out, U.Failed); self.assertEqual(seen, [model]); self.assertEqual(b.fallback_snapshot(), [])
-        # the fallback limited too: the second failure is the one raised
-        out, seen, _ = run([limit, limit], fable)
+        # the fallback limited too: the second failure is the one raised, and the swap is noted as unanswered
+        out, seen, b = run([limit, limit], fable)
         self.assertIsInstance(out, U.Failed); self.assertEqual(seen, [fable, opus])
+        self.assertEqual([f["answered"] for f in b.fallback_snapshot()], [False])
         # switched off, or pointed at another model by short name
         out, seen, _ = run([limit, ok], fable, {"CRUCIBLE_FABLE_FALLBACK": "off"})
         self.assertIsInstance(out, U.Failed); self.assertEqual(seen, [fable])
