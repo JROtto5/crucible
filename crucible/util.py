@@ -421,16 +421,19 @@ class Budget:
         with self.lock:
             return [dict(t, calls=[dict(c) for c in t["calls"]]) for t in self.traces]
 
-    def note_fallback(self, kind, frm, to, reason, answered=None):
+    def note_fallback(self, kind, frm, to, reason, answered=None, not_run=None):
         e = {"kind": kind, "from": frm, "to": to, "reason": reason[:200]}
-        if answered is not None:
+        if not_run:                                   # refused before any call: says nothing of the fallback model
+            e["not_run"] = not_run[:200]
+        elif answered is not None:
             e["answered"] = bool(answered)
         with self.lock:
             self.fallbacks.append(e)
 
     def fallback_snapshot(self):
         """-> review.json's model_fallbacks: one entry per call that moved off its model after a spend/usage limit,
-        with `answered`: whether the retry on the fallback model returned an answer."""
+        with `answered`: whether the retry on the fallback model returned an answer, or `not_run` (the reason) when the
+        retry was refused before any call (the budget ran out, no CLI), which the spend ledger has no line for."""
         with self.lock:
             return [dict(f) for f in self.fallbacks]
 
@@ -563,9 +566,10 @@ def claude(prompt, model, schema, cwd, budget=None, tools=TOOLS_READ, effort="hi
             raise
         try:
             out = _claude_once(prompt, to, schema, cwd, budget, tools, effort, timeout, kind, label, fallback_from=model)
-        except Failed:
+        except Failed as e2:
             if budget:
-                budget.note_fallback(kind, model, to, str(e), answered=False)
+                before = str(e2) in (BUDGET_EXHAUSTED, CLI_MISSING)
+                budget.note_fallback(kind, model, to, str(e), answered=False, not_run=str(e2) if before else None)
             raise
         if budget:
             budget.note_fallback(kind, model, to, str(e), answered=True)
