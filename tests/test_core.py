@@ -6997,6 +6997,20 @@ class TestTokenMetering(unittest.TestCase):
         out, seen, b = run([limit, limit], fable)
         self.assertIsInstance(out, U.Failed); self.assertEqual(seen, [fable, opus])
         self.assertEqual([f["answered"] for f in b.fallback_snapshot()], [False])
+        # the limited Fable call itself spent the budget: the retry never ran, so it is not an unanswered fallback
+        # (self-review CR-d8c59191; the ledger has no line for it either)
+        seen, b = [], U.Budget(0.4)
+        paid_limit = dict(limit, total_cost_usd=0.5)
+
+        def fake_run(cmd, **kw):
+            seen.append(cmd[cmd.index("--model") + 1])
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(paid_limit), "")
+        with mock.patch.object(U.subprocess, "run", fake_run), mock.patch.dict(os.environ, {}):
+            os.environ.pop("CRUCIBLE_FABLE_FALLBACK", None)
+            with self.assertRaises(U.Failed):
+                U.claude("p", fable, {"type": "object"}, ".", b, kind="review")
+        self.assertEqual(seen, [fable])
+        self.assertEqual([(f.get("answered"), f.get("not_run")) for f in b.fallback_snapshot()], [(None, U.BUDGET_EXHAUSTED)])
         # switched off, or pointed at another model by short name
         out, seen, _ = run([limit, ok], fable, {"CRUCIBLE_FABLE_FALLBACK": "off"})
         self.assertIsInstance(out, U.Failed); self.assertEqual(seen, [fable])
