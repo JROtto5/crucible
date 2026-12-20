@@ -11145,6 +11145,44 @@ class TestAction(unittest.TestCase):
         self.assertEqual([(f["file"], f["title"]) for f in out["findings"]], [("shelf.py", "[dry run] placeholder finding")])
         self.assertEqual(out["coverage"]["reviewed"], out["coverage"]["files"])
 
+    def test_sigterm_during_review_records_a_failure_and_leaves_no_orphan_lock(self):
+        """A lane relaunch SIGTERMs a running `crucible review` (12-19 04:06 ET, pygit2 @ 73181ef8): the stop must land in
+        failures.jsonl with its cause, not leave a bare .lock that `stats` can only call "started, not finished"."""
+        import glob, signal
+        from crucible import demo
+        b, home = tempfile.mkdtemp(), tempfile.mkdtemp()
+        stub, pidf = os.path.join(b, "claude"), os.path.join(b, "pid")
+        open(stub, "w").write(f"#!/bin/sh\ncat > /dev/null\necho $$ > {shlex.quote(pidf)}\nexec sleep 60\n")   # never returns, $0
+        os.chmod(stub, 0o755)
+        d = demo.make(os.path.join(tempfile.mkdtemp(), "demo"))
+        env = {**os.environ, "PATH": b + os.pathsep + os.environ["PATH"], "CRUCIBLE_HOME": home, "PYTHONPATH": self.ROOT}
+        p = subprocess.Popen([sys.executable, "-m", "crucible", "review", "--offline", "--no-exec"], cwd=d, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(300):                               # wait until the first model call is under way
+                if os.path.exists(pidf) or p.poll() is not None:
+                    break
+                time.sleep(0.1)
+            self.assertTrue(os.path.exists(pidf), "the review never reached a model call")
+            p.send_signal(signal.SIGTERM)
+            p.wait(timeout=30)
+        finally:
+            if p.poll() is None:
+                p.kill()
+            for f in glob.glob(os.path.join(b, "pid")):
+                try:
+                    os.kill(int(open(f).read()), signal.SIGKILL)
+                except (ValueError, ProcessLookupError):
+                    pass
+        fpath = os.path.join(home, "reviews", U.FAILURES)
+        lines = [json.loads(x) for x in open(fpath)] if os.path.exists(fpath) else []
+        failed = [x for x in lines if "reason" in x]
+        self.assertEqual(len(failed), 1, lines)
+        self.assertEqual(failed[0]["reason"], "stopped by SIGTERM")
+        locks = [os.path.join(r, f) for r, _, fs in os.walk(os.path.join(home, "reviews")) for f in fs if f == ".lock"]
+        self.assertTrue(all(os.path.exists(os.path.join(os.path.dirname(x), "review.json")) for x in locks),
+                        f"orphan lock(s) with no review.json: {locks}")
+
     def test_comment_post_updates_its_own_comment_and_skips_a_stale_run(self):
         c = self._load("action_comment_post", "comment.py")
         calls = []
