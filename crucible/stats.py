@@ -243,11 +243,12 @@ def _failures(path, include_self, project, since, until):
 
 def _spend(path, include_self, project, since, until):
     """-> {"started": first time the ledger covers or None, "calls", "unknown": calls with no $ figure, "cost",
-    "unreadable": lines that aren't an object, "by_cmd": {cmd: {"calls", "cost", "unknown"}}, costliest first} for
+    "unreadable": lines that aren't an object, "by_cmd": {cmd: {"calls", "cost", "unknown"}}, costliest first,
+    "fallbacks": {"calls": retries on a fallback model, "answered": those that returned an answer}} for
     the model calls in the window, from the append-only spend.jsonl (every command, not only reviews). This dict is
     `--json`'s `window.spend`. Unreadable lines are counted, never guessed. Same scope rules as the reviews: crucible's self-reviews are left out
     unless include_self, and --project keeps only its own lines (a line with no project is out of a project's scope)."""
-    started, calls, unknown, cost, by, bad = None, 0, 0, 0.0, {}, 0
+    started, calls, unknown, cost, by, bad, fb = None, 0, 0, 0.0, {}, 0, {"calls": 0, "answered": 0}
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for ln in fh:
@@ -270,6 +271,8 @@ def _spend(path, include_self, project, since, until):
                 c = float(c) if isinstance(c, (int, float)) and not isinstance(c, bool) else None
                 b = by.setdefault(str(x.get("cmd") or "other"), {"calls": 0, "cost": 0.0, "unknown": 0})
                 calls += 1; b["calls"] += 1
+                if x.get("fallback_from"):           # count what the safety net did, not that it fired
+                    fb["calls"] += 1; fb["answered"] += x.get("ok") is True
                 if c is None:
                     unknown += 1; b["unknown"] += 1
                 else:
@@ -277,7 +280,8 @@ def _spend(path, include_self, project, since, until):
     except OSError:
         pass
     return {"started": started, "calls": calls, "unknown": unknown, "cost": round(cost, 4), "unreadable": bad,
-            "by_cmd": {k: dict(v, cost=round(v["cost"], 4)) for k, v in sorted(by.items(), key=lambda kv: -kv[1]["cost"])}}
+            "by_cmd": {k: dict(v, cost=round(v["cost"], 4)) for k, v in sorted(by.items(), key=lambda kv: -kv[1]["cost"])},
+            "fallbacks": fb}
 
 
 def spend_line(w):
@@ -297,8 +301,11 @@ def spend_line(w):
     out = sum(v["cost"] for k, v in sp["by_cmd"].items() if k != "review")
     unk = f"; {sp['unknown']} call{'' if sp['unknown'] == 1 else 's'} with no $ figure (timed out or unparsed), not counted" \
         if sp.get("unknown") else ""
+    fb = sp.get("fallbacks") or {}
+    fbs = f"; {fb['calls']} fallback-model call{'' if fb['calls'] == 1 else 's'}, {fb.get('answered', 0)} answered" \
+        if fb.get("calls") else ""
     return (f"Model spend, all commands: ${sp['cost']:.2f} in {sp['calls']} calls (ledger since {start}): {parts}; "
-            f"outside `crucible review` ${out:.2f}{unk}.{gap}")
+            f"outside `crucible review` ${out:.2f}{unk}{fbs}.{gap}")
 
 
 def failed_line(w):
