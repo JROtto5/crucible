@@ -1,7 +1,7 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
-import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
+import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, signal, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
-from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
+from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput, Stopped,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
@@ -2951,6 +2951,11 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             record["draft_copy"] = os.path.join("drafts", inputs["draft_sha"] + ".md")
     except (OSError, ValueError) as e:                   # a replay aid only: never fail the review over it
         log(f"  note: couldn't keep a copy of the draft: {e}")
+    def on_term(signum, frame):                        # a lane relaunch: record the stop, not a bare .lock
+        raise Stopped("stopped by SIGTERM")
+    main_thread = threading.current_thread() is threading.main_thread()
+    old_term = signal.signal(signal.SIGTERM, on_term) if main_thread else None
+    stopped = None
     try:
         diff_text = git(repo, "diff", "--unified=5", "--no-color", f"{base}..HEAD")
         if not diff_text:
@@ -3557,8 +3562,14 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         carry_forward(repo, project, sha, record)
     except Failed as e:
         record.update(status="failed", reason=str(e), cost_usd=round(budget.spent, 4))
+    except Stopped as e:
+        stopped = e
+        record.update(status="failed", reason=str(e), cost_usd=round(budget.spent, 4))
     except Exception as e:  # noqa: BLE001 - never leave a half-written review
         record.update(status="failed", reason=f"{type(e).__name__}: {e}", cost_usd=round(budget.spent, 4))
+    finally:
+        if main_thread:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN if stopped else old_term)   # a 2nd TERM can't cut the write
     record.update(token_fields(budget, tok_split), crucible_sha=crucible_build())
     if lens:
         record["lens"] = True
@@ -3571,6 +3582,9 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         record_review_outcome(HOME, project, sha, record)   # append-only: a later round can't erase this failure
     except OSError as e:                                    # a count aid only: never fail the finished review over it
         log(f"  note: couldn't append to the failure record: {e}")
+    if stopped:
+        log(f"crucible: {stopped}; recorded as a failure")
+        os._exit(128 + signal.SIGTERM)                      # don't wait on model-call threads still in flight
     if lens:
         tracked_now = {p for p in git(repo, "ls-files", "-z", check=False).split("\0") if p}   # an untracked draft never anchors a row
         write_json(os.path.join(d, "lens.json"), lens_findings(record, repo, nits, tracked_now))
