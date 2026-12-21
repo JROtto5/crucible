@@ -5006,3 +5006,28 @@ branches.json, absence = `review.absence_anchor()` non-None, next *done* round o
 absence findings; 2 carried fixed (one Lutris finding, two rounds running), 1 re-answered refuted. **`--similar`** (also same file + title word
 Jaccard ≥ 0.5): still **3/118**, no reworded re-raise. The 11-18 count (5 of 55) used a similar-title rule whose script was never saved; `--similar`
 is our reconstruction of it, so the two counts are not comparable line by line. Fixture: `test_fixed_absence_answer_carries_when_neither_anchor_changed`.
+
+### 2026-12-21 · upstream miss list, 12-11 → 12-21: 1 new catch (U32, unsure), **near**: the reviewer's test gap sat in the right function ($0)
+Same rule as 2026-12-02 and 12-11, no amendment. Read: the 18 JROtto5 PRs in reviewed repos updated 12-11 07:40Z to 12-21 07:35Z, with their
+non-bot, non-author comments, reviews and others' commits. Label committed first (58a2ba7), then the read of the stored reviews. One deviation, said
+plainly: I opened the five luma.gl review.json files before that commit, though the label was already fixed and the text didn't change after.
+Excluded: ProtonUp-Qt #689 (asset choice: the upstream's release bug, maintainer says so), Lutris #7077 (a simpler-design suggestion), luma.gl
+b86a75b5 (padding made opt-in: design), the rest have no outside comment since 12-11.
+- **U32** visgl/luma.gl #4265 (ibgreen's commit 2aa28a4d, `unsure`: the message names the new behaviour, not a defect, and the throw predates
+  our change): the PR promises x4 packing for three-component 8- and 16-bit attributes, but a non-normalized Uint8Array/Int8Array of size 3
+  still throws `size: 3` in the decoder before the packer runs. **near**: the reviewer kept "Non-normalized x3 branch (W = 1) has no test" in
+  a6ba8da5 and e3f7bdd5 (12-09). It named uint16x3, sint16x3 and unorm8x3 as untested, not integer 8-bit x3. At the PR head (17040493) the
+  verifier read the decoder (lines 36-130), quoted its uint16 mapping, missed the 8-bit throw two lines away, and dropped the gap because a later
+  spec covered uint16x3. The tests couldn't run (node_modules was empty), so neither the finding nor its drop was executed.
+
+| | all 32 | sure (23) | without GitPython (15) |
+|---|---|---|---|
+| raised (kept, before the catch) | 6 | 6 | 3 |
+| dropped (only among drops) | 6 | 5 | 3 |
+| near / file / none | **7** / 12 / 1 | 4 / 8 / 0 | **4** / 5 / 0 |
+
+**Reading (post hoc, no bar).** Since 12-02, all three new catches were within crucible's reach: two were raised and then dropped (U30, U31), and one was
+near (U32). U32 is a promise-skip that sat behind a test-gap finding the verifier could not execute. A possible $0 lever, **not built**: for a test-gap
+finding on a case the PR's text promises, the verifier traces each promised input type to the new code (does it get there?) instead of
+checking whether some spec covers the branch. Before anything is built, the 12-02 gate applies: ≥ 3 distinct upstream or TRAIN rows reached on stored
+runs, so this needs a count of test-gap `near` rows first. No code change.
