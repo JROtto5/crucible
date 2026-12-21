@@ -15245,6 +15245,25 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         backs = self._count(["s1", "s2"], similar=True)[2]
         self.assertEqual([(b[3], b[4]) for b in backs], [("CR-1", "title")])   # same file only: b.py's twin is not it
         self.assertEqual(self.m.wilson(0, 0), (0.0, 0.0))
+        self.assertEqual(tuple(round(100 * x, 1) for x in self.m.wilson(3, 118)), (0.9, 7.2))   # the NOTES 12-21 figure
+
+    def test_a_carried_forward_finding_is_apart_and_its_carried_fix_is_not_a_second_fix(self):
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        self._round("s1", [gap], {"CR-1": {"disposition": "fixed"}})
+        self._round("s2", [dict(gap, carried_from="s1")], {"CR-1": {"disposition": "fixed", "carried_from": "s1"}})
+        self._round("s3", [gap], {})
+        kept, fixed, backs = self._count(["s1", "s2", "s3"])
+        self.assertEqual((kept, fixed), (3, 1))            # s2's carried "fixed" is the s1 fix, not a new one
+        self.assertEqual([(b[1], b[2], b[4]) for b in backs], [("s1", "s2", "carried")])
+
+    def test_days_window_and_a_fix_in_the_last_round(self):
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        self._round("old", [gap], {"CR-1": {"disposition": "fixed"}})
+        self._round("new", [gap], {"CR-1": {"disposition": "fixed"}})
+        t = time.time() - 40 * 86400
+        os.utime(os.path.join(self.root, "reviews", "p", "old", "review.json"), (t, t))
+        kept, fixed, backs = self._count(["old", "new"])
+        self.assertEqual((kept, fixed, backs), (1, 1, []))  # old is out of 30 days; new's fix has no next round
 
 
 if __name__ == "__main__":

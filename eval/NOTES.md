@@ -5006,6 +5006,9 @@ branches.json, absence = `review.absence_anchor()` non-None, next *done* round o
 absence findings; 2 carried fixed (one Lutris finding, two rounds running), 1 re-answered refuted. **`--similar`** (also same file + title word
 Jaccard ≥ 0.5): still **3/118**, no reworded re-raise. The 11-18 count (5 of 55) used a similar-title rule whose script was never saved; `--similar`
 is our reconstruction of it, so the two counts are not comparable line by line. Fixture: `test_fixed_absence_answer_carries_when_neither_anchor_changed`.
+Self-review CR-2d118498 (fixed): a finding carried forward unchanged keeps its id, so it would have been counted as a re-raise, and its carried
+"fixed" counted as a second fix. Now a carried fix is not a new fix, and a carried match is printed apart. On today's store: 0 carried matches,
+118 fixes and 3 re-raises unchanged (the 3 have no `carried_from`: each was re-verified and re-answered). Kept is 400 after one more self-review.
 
 ### 2026-12-21 · upstream miss list, 12-11 → 12-21: 1 new catch (U32, unsure), **near**: the reviewer's test gap sat in the right function ($0)
 Same rule as 2026-12-02 and 12-11, no amendment. Read: the 18 JROtto5 PRs in reviewed repos updated 12-11 07:40Z to 12-21 07:35Z, with their
