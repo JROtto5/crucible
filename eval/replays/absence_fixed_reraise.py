@@ -5,7 +5,7 @@ Rule (exchange 2026-12-21, fixed before this script was committed): over review.
 review.absence_anchor() is not None. Of those answered `fixed` in that round's answers.json, count how many come back in the
 NEXT done round of the same branch. A fix is counted once: an answer carried forward from an earlier round
 (`carried_from`, review.carry_forward) is not a new fix. A next-round finding the reviewer carried forward unchanged (finding
-or answer has `carried_from`) is reported apart as `carried`, not as a re-raise:
+or answer has `carried_from` naming the fixed round) is reported apart as `carried`, not as a re-raise:
 - default: the same finding id is kept there (a lower bound; the ids are content hashes, so a reworded re-raise is missed);
 - --similar: also a kept finding in the same file whose title shares >= SIMILAR of its words (Jaccard). This is a
   reconstruction of the 11-18 count's "similar title in the same file" rule; that script was never saved, so the
@@ -94,7 +94,9 @@ def count(store, projects, days=30, similar=False, now=None):
                         g, how = hit
                         a2 = rj(os.path.join(store, proj, s2, "answers.json"), {}) or {}
                         a2g = a2.get(g.get("id")) or {}
-                        if g.get("carried_from") or a2g.get("carried_from"):
+                        # carried from THIS round only: a finding re-verified after an earlier carry keeps that older
+                        # `carried_from` (routing.carried_here), and is a real re-raise
+                        if s[:10] in (g.get("carried_from"), a2g.get("carried_from")):
                             how = "carried"
                         backs.append((proj, s[:7], s2[:7], f.get("id"), how, a2g.get("disposition")))
     return kept, fixed, backs
