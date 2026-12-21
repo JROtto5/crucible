@@ -15256,6 +15256,14 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual((kept, fixed), (3, 1))            # s2's carried "fixed" is the s1 fix, not a new one
         self.assertEqual([(b[1], b[2], b[4]) for b in backs], [("s1", "s2", "carried")])
 
+    def test_a_stale_carried_from_on_a_reverified_finding_is_still_a_reraise(self):
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        self._round("s0", [gap], {})
+        self._round("s1", [dict(gap, carried_from="s0")], {"CR-1": {"disposition": "fixed"}})
+        self._round("s2", [dict(gap, carried_from="s0", reverified_from="s1")], {"CR-1": {"disposition": "refuted"}})
+        backs = self._count(["s0", "s1", "s2"])[2]
+        self.assertEqual([(b[1], b[2], b[4], b[5]) for b in backs], [("s1", "s2", "id", "refuted")])
+
     def test_days_window_and_a_fix_in_the_last_round(self):
         gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
         self._round("old", [gap], {"CR-1": {"disposition": "fixed"}})
