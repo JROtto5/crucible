@@ -15255,6 +15255,7 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
             self.m.main(["--store", self.root])
         self.assertIn("findings: absence only", out.getvalue())
         self.assertIn("kept 0  answered fixed 0", out.getvalue())
+        self.assertIn("--all", self.m.__doc__.splitlines()[0])   # CR-f1fe611b: argparse uses this line as the --help description
 
     def test_reworded_reraise_counts_only_with_similar(self):
         self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],

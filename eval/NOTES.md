@@ -5042,6 +5042,8 @@ finding on a case the PR's text promises, the verifier traces each promised inpu
 checking whether some spec covers the branch. Before anything is built, the 12-02 gate applies: ≥ 3 distinct upstream or TRAIN rows reached on stored
 runs, so this needs a count of test-gap `near` rows first. No code change.
 
-**2026-12-21 15:1x ET, self-review of f7ebde3** (`crucible review . --base 31d73a1`): NOT_GREEN, 2 low. CR-652dd74f (`--all` reached only
+**2026-12-21 15:0x ET (before ea5211f at 15:08), self-review of f7ebde3** (`crucible review . --base 31d73a1`, i.e. f7ebde3 alone on top of 31d73a1): NOT_GREEN, 2 low. CR-652dd74f (`--all` reached only
 through `count()`, `--help` line said absence only): fixed, a `main(["--all"])` test checks the header and the counts, docstring
 names `--all`. CR-b7f73e38 (self-review skipped): this run is that review. Suite 840 passed.
+
+**2026-12-21 18:07 ET, self-review of ea5211f** (`crucible review . --base f7ebde3`): NOT_GREEN, 3 low, all fixed in the next commit. CR-921a48bf: the run time above said 15:1x, after ea5211f's own 15:08 stamp; corrected. CR-14ef7126: ea5211f's CHANGELOG line told a user nothing about `--all`; rewritten to say what it does and why. CR-f1fe611b: the `--help` wording was claimed fixed but untested; a test now checks that the first docstring line names `--all`.
