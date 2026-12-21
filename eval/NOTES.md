@@ -5010,7 +5010,7 @@ is our reconstruction of it, so the two counts are not comparable line by line. 
 ### 2026-12-21 · upstream miss list, 12-11 → 12-21: 1 new catch (U32, unsure), **near**: the reviewer's test gap sat in the right function ($0)
 Same rule as 2026-12-02 and 12-11, no amendment. Read: the 18 JROtto5 PRs in reviewed repos updated 12-11 07:40Z to 12-21 07:35Z, with their
 non-bot, non-author comments, reviews and others' commits. Label committed first (58a2ba7), then the read of the stored reviews. One deviation, said
-plainly: I opened the five luma.gl review.json files before that commit, though the label was already fixed and the text didn't change after.
+plainly: I opened the five luma.gl review.json files before that commit, though the label was already fixed. The only later edit was its class column, promise-skip → missing-case, the list's existing name for that class.
 Excluded: ProtonUp-Qt #689 (asset choice: the upstream's release bug, maintainer says so), Lutris #7077 (a simpler-design suggestion), luma.gl
 b86a75b5 (padding made opt-in: design), the rest have no outside comment since 12-11.
 - **U32** visgl/luma.gl #4265 (ibgreen's commit 2aa28a4d, `unsure`: the message names the new behaviour, not a defect, and the throw predates
