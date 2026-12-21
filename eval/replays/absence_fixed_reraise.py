@@ -1,4 +1,4 @@
-"""absence_fixed_reraise.py [--days N] [--similar] [--all] [--store DIR] : absence findings answered FIXED that come back next round.
+"""absence_fixed_reraise.py [--days N] [--similar] [--all] [--store DIR] : fixed findings (absence by default, --all for every kind) that come back next round.
 
 Rule (exchange 2026-12-21, fixed before this script was committed): over review.json files done within N days (mtime, default
 30), in round order from projects/<p>/branches.json, take every kept model finding (`source == "review"`) for which
