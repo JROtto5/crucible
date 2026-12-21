@@ -4999,3 +4999,10 @@ P is the risk: the flatten-js claim class (a release-path consequence) is what c
 L or R fails → print the lost PRs' cells and name the flaw. If cp-hk-s1 (high effort) would plausibly have kept it, the next arm is the
 parent cp-hk on the 47, registered first. P fails → read each high-view FP by hand. If it is a release-path claim, the one-knob follow-up
 is `CRUCIBLE_RELEASE_NOTE=1` on the same arm (subset first). C fails alone → the per-PR cost tail is read (which PRs, pass vs verify) before any knob.
+
+### 2026-12-21 · FIXED absence findings re-raised next round: 3 of 118 by id, 3 of 118 with the similar-title rule ($0)
+For BLAZE's 12-21 absence-anchor ask. `eval/replays/absence_fixed_reraise.py` (rule in its docstring; 30-day window, round order from
+branches.json, absence = `review.absence_anchor()` non-None, next *done* round only). **Same id: 3/118 (2.5%, Wilson 95% 0.9-7.2%)** of 399 kept
+absence findings; 2 carried fixed (one Lutris finding, two rounds running), 1 re-answered refuted. **`--similar`** (also same file + title word
+Jaccard ≥ 0.5): still **3/118**, no reworded re-raise. The 11-18 count (5 of 55) used a similar-title rule whose script was never saved; `--similar`
+is our reconstruction of it, so the two counts are not comparable line by line. Fixture: `test_fixed_absence_answer_carries_when_neither_anchor_changed`.

@@ -15202,5 +15202,50 @@ class TestDraftFitsBranch(unittest.TestCase):
         self.assertNotIn("(HEAD)", it["evidence"])
 
 
+class AbsenceFixedReraiseTests(unittest.TestCase):
+    """eval/replays/absence_fixed_reraise.py: a FIXED absence finding counts as back only in the next done round."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import absence_fixed_reraise
+        self.m = absence_fixed_reraise
+        self.root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.root)
+
+    def _round(self, sha, findings, answers=None, status="done"):
+        d = os.path.join(self.root, "reviews", "p", sha); os.makedirs(d)
+        with open(os.path.join(d, "review.json"), "w") as fh:
+            json.dump({"status": status, "findings": findings}, fh)
+        if answers is not None:
+            with open(os.path.join(d, "answers.json"), "w") as fh:
+                json.dump(answers, fh)
+
+    def _count(self, shas, similar=False):
+        os.makedirs(os.path.join(self.root, "projects", "p"), exist_ok=True)
+        with open(os.path.join(self.root, "projects", "p", "branches.json"), "w") as fh:
+            json.dump({"b": shas}, fh)
+        return self.m.count(os.path.join(self.root, "reviews"), os.path.join(self.root, "projects"), similar=similar)
+
+    def test_same_id_in_next_done_round_counts_and_a_failed_round_is_skipped(self):
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        code = {"id": "CR-2", "source": "review", "file": "a.py", "title": "Off-by-one in the loop bound"}
+        self._round("s1", [gap, code], {"CR-1": {"disposition": "fixed"}, "CR-2": {"disposition": "fixed"}})
+        self._round("s2", [], status="failed")
+        self._round("s3", [gap, code], {"CR-1": {"disposition": "refuted"}})
+        kept, fixed, backs = self._count(["s1", "s2", "s3"])
+        self.assertEqual((kept, fixed), (2, 1))            # the code finding is not an absence finding; s3's gap is kept, not fixed
+        self.assertEqual([(b[1], b[2], b[3], b[4], b[5]) for b in backs], [("s1", "s3", "CR-1", "id", "refuted")])
+
+    def test_reworded_reraise_counts_only_with_similar(self):
+        self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],
+                    {"CR-1": {"disposition": "fixed"}})
+        self._round("s2", [{"id": "CR-9", "source": "review", "file": "a.py", "title": "Still no test for the empty list path"},
+                           {"id": "CR-8", "source": "review", "file": "b.py", "title": "No test for the empty list path"}])
+        self.assertEqual(self._count(["s1", "s2"])[2], [])
+        backs = self._count(["s1", "s2"], similar=True)[2]
+        self.assertEqual([(b[3], b[4]) for b in backs], [("CR-1", "title")])   # same file only: b.py's twin is not it
+        self.assertEqual(self.m.wilson(0, 0), (0.0, 0.0))
+
+
 if __name__ == "__main__":
     unittest.main()
