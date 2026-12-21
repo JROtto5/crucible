@@ -5010,6 +5010,13 @@ Self-review CR-2d118498 (fixed): a finding carried forward unchanged keeps its i
 "fixed" counted as a second fix. Now a carried fix is not a new fix, and a match carried from the fixed round itself is printed apart (round 2, CR-8616b67b: a re-verified finding keeps an older `carried_from`, so only a tag naming the fixed round counts; round 3, CR-bb8c019e: the answer-side tag alone is tested). On today's store: 0 carried matches,
 118 fixes and 3 re-raises unchanged (the 3 have no `carried_from`: each was re-verified and re-answered). Kept is 400 after one more self-review.
 
+### 2026-12-21 · `--all`: FIXED findings (any kind) back next round by id: 9 re-raised + 11 carried, of 271 fixes ($0)
+`absence_fixed_reraise.py --all` (12:1x ET, 30-day window, same rule, absence filter off). Of **1000** kept model findings, **271** were answered
+FIXED. In the next done round, **20** came back by the same id: **11 carried** forward unchanged (the tag names the fixed round) and **9 re-raised**
+(3.3%, Wilson 95% 1.8-6.2%, n=271). For BLAZE's 12-21 13:00Z count (93 same-id comebacks after FIXED: 38 carried, 55 not), the like-for-like unit
+is the comeback: ours is 11 carried of 20, and n=20 is too few to quote as a share. Absence only, re-run at the same time: 3/116 (the window moved
+since the 02:31 run's 3/118). No self-review this commit (check-in job, $0 budget).
+
 ### 2026-12-21 · upstream miss list, 12-11 → 12-21: 1 new catch (U32, unsure), **near**: the reviewer's test gap sat in the right function ($0)
 Same rule as 2026-12-02 and 12-11, no amendment. Read: the 18 JROtto5 PRs in reviewed repos updated 12-11 07:40Z to 12-21 07:35Z, with their
 non-bot, non-author comments, reviews and others' commits. Label committed first (58a2ba7), then the read of the stored reviews. One deviation, said
