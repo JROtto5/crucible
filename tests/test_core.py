@@ -15236,6 +15236,15 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual((kept, fixed), (2, 1))            # the code finding is not an absence finding; s3's gap is kept, not fixed
         self.assertEqual([(b[1], b[2], b[3], b[4], b[5]) for b in backs], [("s1", "s3", "CR-1", "id", "refuted")])
 
+    def test_all_counts_a_fixed_code_finding_that_comes_back(self):
+        code = {"id": "CR-2", "source": "review", "file": "a.py", "title": "Off-by-one in the loop bound"}
+        self._round("s1", [code], {"CR-2": {"disposition": "fixed"}})
+        self._round("s2", [code], {"CR-2": {"disposition": "refuted"}})
+        self.assertEqual(self._count(["s1", "s2"])[:2], (0, 0))   # default: absence only, so the code finding is skipped
+        kept, fixed, backs = self.m.count(os.path.join(self.root, "reviews"), os.path.join(self.root, "projects"), all_findings=True)
+        self.assertEqual((kept, fixed), (2, 1))
+        self.assertEqual([(b[3], b[4], b[5]) for b in backs], [("CR-2", "id", "refuted")])
+
     def test_reworded_reraise_counts_only_with_similar(self):
         self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],
                     {"CR-1": {"disposition": "fixed"}})
