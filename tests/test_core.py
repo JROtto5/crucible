@@ -5582,6 +5582,20 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(after["spend"]["fallbacks"], {"calls": 0, "answered": 0, "counted_since": tag})
             self.assertNotIn("fallback", ST.spend_line(after))                          # fully tagged, no retry: nothing to say
 
+    def test_fallback_window_ending_exactly_at_the_tag_is_not_recorded(self):
+        """CR-19c407c5 (self-review of 40136c0): `until` is exclusive, so a window ending exactly at FALLBACK_TAGGED
+        holds no tagged second and must say "not recorded"; one second later it counts (0, not None)."""
+        from crucible import stats as ST
+        tag = U.local_stamp(ST.FALLBACK_TAGGED)
+        import datetime as dt
+        later = U.local_stamp((dt.datetime.fromisoformat(tag) + dt.timedelta(seconds=1)).isoformat())
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, U.SPEND), "w") as fh:
+                fh.write('{"started": "2026-12-19T01:00:00"}\n')
+            fb = lambda until: ST.collect(root, until=until)["window"]["spend"]["fallbacks"]
+            self.assertEqual(fb(tag), {"calls": None, "answered": None, "counted_since": tag})
+            self.assertEqual(fb(later), {"calls": 0, "answered": 0, "counted_since": tag})
+
     def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
         """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
         verdict; it is a capacity failure, so the Failed line says how many of its count were that."""
