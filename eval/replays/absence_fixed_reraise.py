@@ -3,12 +3,14 @@
 Rule (exchange 2026-12-21, fixed before this script was committed): over review.json files done within N days (mtime, default
 30), in round order from projects/<p>/branches.json, take every kept model finding (`source == "review"`) for which
 review.absence_anchor() is not None. Of those answered `fixed` in that round's answers.json, count how many come back in the
-NEXT done round of the same branch:
+NEXT done round of the same branch. A fix is counted once: an answer carried forward from an earlier round
+(`carried_from`, review.carry_forward) is not a new fix. A next-round finding the reviewer carried forward unchanged (finding
+or answer has `carried_from`) is reported apart as `carried`, not as a re-raise:
 - default: the same finding id is kept there (a lower bound; the ids are content hashes, so a reworded re-raise is missed);
 - --similar: also a kept finding in the same file whose title shares >= SIMILAR of its words (Jaccard). This is a
   reconstruction of the 11-18 count's "similar title in the same file" rule; that script was never saved, so the
   threshold is ours, not the original's.
-Prints kept / fixed / back, a Wilson 95% interval on back/fixed, and each re-raise with its next-round answer. Read-only, $0."""
+Prints kept / fixed / back (re-raised, carried apart), a Wilson 95% interval on back/fixed, and each re-raise with its next-round answer. Read-only, $0."""
 import argparse, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -80,7 +82,8 @@ def count(store, projects, days=30, similar=False, now=None):
                     if f.get("source") != "review" or absence_anchor(f) is None:
                         continue
                     kept += 1
-                    if (ans.get(f.get("id")) or {}).get("disposition") != "fixed":
+                    a = ans.get(f.get("id")) or {}
+                    if a.get("disposition") != "fixed" or a.get("carried_from"):
                         continue
                     fixed += 1
                     if not nxt:
@@ -90,7 +93,10 @@ def count(store, projects, days=30, similar=False, now=None):
                     if hit:
                         g, how = hit
                         a2 = rj(os.path.join(store, proj, s2, "answers.json"), {}) or {}
-                        backs.append((proj, s[:7], s2[:7], f.get("id"), how, (a2.get(g.get("id")) or {}).get("disposition")))
+                        a2g = a2.get(g.get("id")) or {}
+                        if g.get("carried_from") or a2g.get("carried_from"):
+                            how = "carried"
+                        backs.append((proj, s[:7], s2[:7], f.get("id"), how, a2g.get("disposition")))
     return kept, fixed, backs
 
 
@@ -101,11 +107,14 @@ def main(argv=None):
     ap.add_argument("--store", default=os.path.expanduser("~/.crucible"))
     a = ap.parse_args(argv)
     kept, fixed, backs = count(os.path.join(a.store, "reviews"), os.path.join(a.store, "projects"), a.days, a.similar)
+    carried = [b for b in backs if b[4] == "carried"]
+    backs = [b for b in backs if b[4] != "carried"]
     lo, hi = wilson(len(backs), fixed)
     print(f"rule: {'id or same-file title Jaccard >= %.2f' % SIMILAR if a.similar else 'same id'}; window {a.days} d")
     print(f"kept absence {kept}  answered fixed {fixed}  back next round {len(backs)}"
-          f" ({100 * len(backs) / fixed if fixed else 0:.1f}%, Wilson 95% {100 * lo:.1f}-{100 * hi:.1f}%, n={fixed})")
-    for b in backs:
+          f" ({100 * len(backs) / fixed if fixed else 0:.1f}%, Wilson 95% {100 * lo:.1f}-{100 * hi:.1f}%, n={fixed});"
+          f" carried forward unchanged (not counted) {len(carried)}")
+    for b in backs + carried:
         print("  ", *b)
 
 
