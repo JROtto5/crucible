@@ -15256,6 +15256,13 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual((kept, fixed), (3, 1))            # s2's carried "fixed" is the s1 fix, not a new one
         self.assertEqual([(b[1], b[2], b[4]) for b in backs], [("s1", "s2", "carried")])
 
+    def test_an_answer_carried_from_the_fixed_round_alone_marks_the_match_carried(self):
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        self._round("s1", [gap], {"CR-1": {"disposition": "fixed"}})
+        self._round("s2", [dict(gap, reverified_from="s1")], {"CR-1": {"disposition": "fixed", "carried_from": "s1"}})
+        backs = self._count(["s1", "s2"])[2]
+        self.assertEqual([(b[4], b[5]) for b in backs], [("carried", "fixed")])
+
     def test_a_stale_carried_from_on_a_reverified_finding_is_still_a_reraise(self):
         gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
         self._round("s0", [gap], {})
