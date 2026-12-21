@@ -5007,7 +5007,7 @@ absence findings; 2 carried fixed (one Lutris finding, two rounds running), 1 re
 Jaccard ≥ 0.5): still **3/118**, no reworded re-raise. The 11-18 count (5 of 55) used a similar-title rule whose script was never saved; `--similar`
 is our reconstruction of it, so the two counts are not comparable line by line. Fixture: `test_fixed_absence_answer_carries_when_neither_anchor_changed`.
 Self-review CR-2d118498 (fixed): a finding carried forward unchanged keeps its id, so it would have been counted as a re-raise, and its carried
-"fixed" counted as a second fix. Now a carried fix is not a new fix, and a match carried from the fixed round itself is printed apart (round 2, CR-8616b67b: a re-verified finding keeps an older `carried_from`, so only a tag naming the fixed round counts). On today's store: 0 carried matches,
+"fixed" counted as a second fix. Now a carried fix is not a new fix, and a match carried from the fixed round itself is printed apart (round 2, CR-8616b67b: a re-verified finding keeps an older `carried_from`, so only a tag naming the fixed round counts; round 3, CR-bb8c019e: the answer-side tag alone is tested). On today's store: 0 carried matches,
 118 fixes and 3 re-raises unchanged (the 3 have no `carried_from`: each was re-verified and re-answered). Kept is 400 after one more self-review.
 
 ### 2026-12-21 · upstream miss list, 12-11 → 12-21: 1 new catch (U32, unsure), **near**: the reviewer's test gap sat in the right function ($0)
