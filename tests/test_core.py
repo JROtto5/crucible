@@ -15244,6 +15244,17 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         kept, fixed, backs = self.m.count(os.path.join(self.root, "reviews"), os.path.join(self.root, "projects"), all_findings=True)
         self.assertEqual((kept, fixed), (2, 1))
         self.assertEqual([(b[3], b[4], b[5]) for b in backs], [("CR-2", "id", "refuted")])
+        import contextlib, io
+        out = io.StringIO()                              # CR-652dd74f: the --all flag reaches count() and labels the header
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--all", "--store", self.root])
+        self.assertIn("findings: all", out.getvalue())
+        self.assertIn("kept 2  answered fixed 1  back next round 1", out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--store", self.root])
+        self.assertIn("findings: absence only", out.getvalue())
+        self.assertIn("kept 0  answered fixed 0", out.getvalue())
 
     def test_reworded_reraise_counts_only_with_similar(self):
         self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],

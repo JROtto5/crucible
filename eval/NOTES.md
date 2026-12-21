@@ -5041,3 +5041,7 @@ near (U32). U32 is a promise-skip that sat behind a test-gap finding the verifie
 finding on a case the PR's text promises, the verifier traces each promised input type to the new code (does it get there?) instead of
 checking whether some spec covers the branch. Before anything is built, the 12-02 gate applies: ≥ 3 distinct upstream or TRAIN rows reached on stored
 runs, so this needs a count of test-gap `near` rows first. No code change.
+
+**2026-12-21 15:1x ET, self-review of f7ebde3** (`crucible review . --base 31d73a1`): NOT_GREEN, 2 low. CR-652dd74f (`--all` reached only
+through `count()`, `--help` line said absence only): fixed, a `main(["--all"])` test checks the header and the counts, docstring
+names `--all`. CR-b7f73e38 (self-review skipped): this run is that review. Suite 840 passed.
