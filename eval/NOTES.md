@@ -5078,15 +5078,11 @@ that covers them all (pre-existing, removed feature). **Per the registered outco
 k is exactly at the floor; **3 of the 4 are crucible's own self-reviews** (one is ProtonUp-Qt), so the upstream share is 1; none of the
 4 is a known missed defect, only a dropped low test gap whose other cases went unchecked. So the arm's bars must be set on reach of
 upstream/TRAIN `near` rows and on the precision cost of re-kept drops, not on this count. Not built today.
-**Lever arm registered (12-22 15:1x ET, before any code; nothing built).** *One knob:* the verifier prompt also gets the finding's
-`problem` text (the cases it names), so a drop must address every named case, not only the `wrong_if` subset. Off by default behind one switch;
-no other change rides with it. *Reach bar (the 12-02 gate, unchanged):* on stored runs at $0 where the inputs exist, the arm re-keeps a finding on the
-defect's path in **≥ 3 distinct upstream or TRAIN rows** of the `near` class (U01, U12, U16, U32, plus any TRAIN miss whose test gap sat in the defect's
-function). Fewer than 3 → fail. *Precision-cost bar:* drops the arm turns into keeps, seeded sample of 20 (`random.Random(1223)`, or all if fewer),
-labeled blind by a fresh subagent as real/not real against the head: **≤ 4 of 20 not real** (and every one of the existing high-view precision bar
-`stage1.HIGH_P_MIN` holds on TRAIN). *Drop rule:* failing either bar → the switch and its code are removed in the same change that records the fail,
-one NOTES line, no re-tuning of the knob. Passing both → a paid TRAIN subset run with the arm_reach.py bars (G/L/P/C) before any default change.
-n here is small (4 known `near` rows); the bars are counts, not rates, and no rate is quoted from them.
+**Lever arm lowered to this line (12-22 18:1x ET; was registered at d6f49d4, nothing built).** Idea: the verifier also gets the finding's
+`problem` text, so a drop must cover every case it names. Not registered as an arm: of the four `near` rows, only U32 holds a stored drop the
+arm could reverse (CR-2286b8ea). U12 (CR-17b33645) and U16 (CR-f57985d1) were kept, not dropped. U01's drop (CR-0f2598fc) names one case,
+which a test already covers. So a reach bar of ≥ 3 rows can't pass on known rows, and re-keeping a drop needs a new paid verifier call,
+not $0. Reopen only if ≥ 3 stored drops on a defect's path are found first (reach = dropped at baseline, kept under the arm).
 
 ### 2026-12-22 · `absence_fixed_reraise.py --until` for BLAZE's like-for-like window: 9 re-raised + 11 carried of 276 ($0)
 `absence_fixed_reraise.py --all --until 2026-12-22T00:00Z` (run 02:4x ET, re-run after the self-review fix below with the same output): kept 1005,
