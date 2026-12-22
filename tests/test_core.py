@@ -15255,7 +15255,16 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
             self.m.main(["--store", self.root])
         self.assertIn("findings: absence only", out.getvalue())
         self.assertIn("kept 0  answered fixed 0", out.getvalue())
-        self.assertIn("--all", self.m.__doc__.splitlines()[0])   # CR-f1fe611b: argparse uses this line as the --help description
+        self.assertIn("--all", self.m.__doc__.splitlines()[0])
+
+    def test_help_output_names_all(self):
+        # CR-e5a9f502: run --help itself, so a change to the parser's description wiring fails here
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            self.m.main(["--help"])
+        self.assertIn(" ".join(self.m.__doc__.splitlines()[0].split()), " ".join(out.getvalue().split()))
+        self.assertIn("--all", out.getvalue())
 
     def test_reworded_reraise_counts_only_with_similar(self):
         self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],
