@@ -5078,7 +5078,7 @@ that covers them all (pre-existing, removed feature). **Per the registered outco
 k is exactly at the floor; **3 of the 4 are crucible's own self-reviews** (one is ProtonUp-Qt), so the upstream share is 1; none of the
 4 is a known missed defect, only a dropped low test gap whose other cases went unchecked. So the arm's bars must be set on reach of
 upstream/TRAIN `near` rows and on the precision cost of re-kept drops, not on this count. Not built today.
-**Lever arm lowered to this line (12-22 18:1x ET; was registered at d6f49d4, nothing built).** Idea: the verifier also gets the finding's
+**Lever arm lowered to this line (12-22 18:0x ET; was registered at d6f49d4, nothing built).** Idea: the verifier also gets the finding's
 `problem` text, so a drop must cover every case it names. Not registered as an arm: of the four `near` rows, only U32 holds a stored drop the
 arm could reverse (CR-2286b8ea). U12 (CR-17b33645) and U16 (CR-f57985d1) were kept, not dropped. U01's drop (CR-0f2598fc) names one case,
 which a test already covers. So a reach bar of ≥ 3 rows can't pass on known rows, and re-keeping a drop needs a new paid verifier call,
