@@ -15362,6 +15362,33 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual((kept, fixed), (2, 2))             # s1 and s2 count although both files are dated after the end
         self.assertEqual([(b[1], b[2]) for b in backs], [("s1", "s2")])   # s3 finished after it: not a next round
 
+    def test_until_reads_a_naive_stamp_and_falls_back_to_mtime(self):
+        # CR-7b04fa59: a legacy naive `finished` whose review.json was rewritten after an answer (stats._written gives
+        # None) is read in the reader's zone; each mtime here contradicts its stamp, so only the stamp gives these results.
+        # A round with no stamp at all is dated by its mtime.
+        import datetime
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        end = 1_797_897_600                                 # 2026-12-22T00:00Z
+        naive = lambda t: datetime.datetime.fromtimestamp(t).isoformat(timespec="seconds")   # local, like old stamps
+        rounds = (("s1", naive(end - 3600), end + 5000),         # finished before the end, rewritten after it
+                  ("s2", None, end - 1800),                      # undated: its mtime, before the end
+                  ("s3", naive(end + 3600), end - 5000))         # finished after the end, file dated before it
+        for sha, fin, t in rounds:
+            d = os.path.join(self.root, "reviews", "p", sha); os.makedirs(d)
+            rv = {"status": "done", "findings": [gap]}
+            if fin:
+                rv["finished"] = fin
+            with open(os.path.join(d, "review.json"), "w") as fh:
+                json.dump(rv, fh)
+            with open(os.path.join(d, "answers.json"), "w") as fh:
+                json.dump({"CR-1": {"disposition": "fixed"}}, fh)
+            os.utime(os.path.join(d, "answers.json"), (t - 60, t - 60))     # review.json rewritten 60 s after the answer
+            os.utime(os.path.join(d, "review.json"), (t, t))
+        self._count(["s1", "s2", "s3"])
+        rv, pj = os.path.join(self.root, "reviews"), os.path.join(self.root, "projects")
+        self.assertEqual([(b[1], b[2]) for b in self.m.count(rv, pj, until=end)[2]], [("s1", "s2")])
+        self.assertEqual([(b[1], b[2]) for b in self.m.count(rv, pj, until=end + 7200)[2]], [("s1", "s2"), ("s2", "s3")])
+
 
 if __name__ == "__main__":
     unittest.main()
