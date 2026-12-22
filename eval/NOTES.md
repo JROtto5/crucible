@@ -5068,3 +5068,22 @@ the reviewer must write a `wrong_if` that covers every case it names), $0 replay
 paid run. k ≤ 1 → written off in one line here. 2-3 → a NOTES line only, no lever. Precision risk, said up front: any such lever
 re-keeps drops, and test-gap findings are low severity, so it cannot move the high-severity ranking on its own. Its use is the upstream
 `near` class (U01, U12, U16, U32), where a test gap sat on the defect's path.
+**Read (12-22 ~03:0x ET, blind subagent, labels only from `/tmp` sample20.json: title, problem, wrong_if, evidence).** Population 197 deduped
+ids; the 20 drawn: CR-adf97c0e, 9032becc, 7a31f3ad, d00cef17, b644952e, eb6a290e, 054c06fe, 587c2716, ffbee427, b219da59, ab8a8123,
+518862a5, a06aa059, 455fc28c, 774ea954, 716d10ee, 47669167, 3a9a92ef, 1f752ae3, f88756ee. **k = 4 of 20 (20%, Wilson 95% 8.1-41.6%)**:
+CR-9032becc (GET handling never addressed), CR-ffbee427 (forwarding `me`, combined fail + open-PR evidence), CR-455fc28c (three Rust
+attribute forms), CR-3a9a92ef (game-key building in update_ui, which the verdict itself admits). A∧B (a narrow `wrong_if` over several
+named cases) is common, **14 of 20** (48.1-85.5%), but in 10 of those the verifier addressed every case anyway or dropped for a reason
+that covers them all (pre-existing, removed feature). **Per the registered outcome, k ≥ 4 → register a lever arm next.** Read with it:
+k is exactly at the floor; **3 of the 4 are crucible's own self-reviews** (one is ProtonUp-Qt), so the upstream share is 1; none of the
+4 is a known missed defect, only a dropped low test gap whose other cases went unchecked. So the arm's bars must be set on reach of
+upstream/TRAIN `near` rows and on the precision cost of re-kept drops, not on this count. Not built today.
+
+### 2026-12-22 · `absence_fixed_reraise.py --until` for BLAZE's like-for-like window: 9 re-raised + 11 carried of 276 ($0)
+`absence_fixed_reraise.py --all --until 2026-12-22T00:00Z` (run 02:4x ET, re-run after the self-review fix below with the same output): kept 1005,
+fixed **276**, back next round by id **20**: **9 re-raised** (3.3%, Wilson 95% 1.7-6.1%) and **11 carried**. Absence only, same window:
+3 of 119, 0 carried. Caveat: answers.json is read as it is now, so an answer given after 00:00Z to a round inside the window counts.
+Rounds are dated by their own `finished` stamp: self-review CR-6ce7e1c9 caught that the first version used review.json's mtime, which
+`crucible answer` rewrites when an answer flips the verdict; no round in today's store finished before the cut and was rewritten after
+it, so the figures did not move. CR-0d6b9572: a non-ISO `--until` is now a usage error. CR-87403082: this entry is the NOTES line the
+docstring points to.

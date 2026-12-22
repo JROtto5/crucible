@@ -15337,6 +15337,30 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertIn("kept 2  answered fixed 2  back next round 1", out.getvalue())
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             self.m.main(["--store", self.root, "--until", "2026-12-22T00:00"])   # no zone: refused, never read as local time
+        err = io.StringIO()                                 # CR-0d6b9572: a non-ISO value is a usage error, not a traceback
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            self.m.main(["--store", self.root, "--until", "yesterday"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("is not an ISO time", err.getvalue())
+
+    def test_until_dates_a_round_by_its_finished_stamp_not_a_later_answer_rewrite(self):
+        # CR-6ce7e1c9: `crucible answer` rewrites review.json when the verdict flips, so its mtime can land after --until
+        # although the round finished before it. The round's own `finished` stamp decides; a stamp after the end hides it.
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        end = 1_797_897_600                                 # 2026-12-22T00:00Z
+        stamps = {"s1": "2026-12-21T20:00:00+00:00", "s2": "2026-12-21T23:00:00+00:00", "s3": "2026-12-22T01:00:00+00:00"}
+        for sha, fin in stamps.items():
+            d = os.path.join(self.root, "reviews", "p", sha); os.makedirs(d)
+            with open(os.path.join(d, "answers.json"), "w") as fh:
+                json.dump({"CR-1": {"disposition": "fixed"}}, fh)
+            with open(os.path.join(d, "review.json"), "w") as fh:
+                json.dump({"status": "done", "finished": fin, "findings": [gap]}, fh)
+            os.utime(os.path.join(d, "answers.json"), (end + 3000, end + 3000))
+            os.utime(os.path.join(d, "review.json"), (end + 3060, end + 3060))   # rewritten 60 s after the answer
+        self._count(["s1", "s2", "s3"])
+        kept, fixed, backs = self.m.count(os.path.join(self.root, "reviews"), os.path.join(self.root, "projects"), until=end)
+        self.assertEqual((kept, fixed), (2, 2))             # s1 and s2 count although both files are dated after the end
+        self.assertEqual([(b[1], b[2]) for b in backs], [("s1", "s2")])   # s3 finished after it: not a next round
 
 
 if __name__ == "__main__":

@@ -12,14 +12,17 @@ or answer has `carried_from` naming the fixed round) is reported apart as `carri
   threshold is ours, not the original's.
 --all: every kept model finding, not only absence findings (like-for-like with BLAZE's all-findings 12-21 13:00Z count).
 --until ISO: end the window there instead of now (BLAZE 12-22 ask: 30 days to 2026-12-22 00:00Z). A round done after it
-(review.json mtime) is invisible, as a fixed round and as a next round, so the count is the store as it stood then; only
-answers.json is read as it is now (an answer given after the window still counts, and is said so in the NOTES line).
+is invisible, as a fixed round and as a next round, so the rounds are the store's as of then. A round is dated by its own
+`finished` stamp (stats.when, which reads a legacy naive stamp with stats._written), not review.json's mtime: `crucible
+answer` rewrites review.json when an answer flips the verdict, hours after the round finished (self-review CR-6ce7e1c9).
+An undated round falls back to its mtime. answers.json is read as it is now, so an answer given after the window counts.
 Prints kept / fixed / back (re-raised, carried apart), a Wilson 95% interval on back/fixed, and each re-raise with its next-round answer. Read-only, $0."""
 import argparse, datetime, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from crucible.review import absence_anchor  # noqa: E402
+from crucible.stats import _written, when  # noqa: E402
 
 SIMILAR = 0.5
 WORD = re.compile(r"[a-z0-9_]+")
@@ -51,6 +54,16 @@ def wilson(k, n, z=1.96):
     return (max(0.0, c - h), min(1.0, c + h))
 
 
+def done_at(path, rev):
+    """Epoch when the round finished: its `finished` (else `started`) stamp, read as stats.when reads it; the mtime
+    when it has neither."""
+    t = when(rev, _written(path))
+    try:
+        return datetime.datetime.fromisoformat(t).timestamp()    # naive local, as stats.when returns it
+    except (TypeError, ValueError):
+        return os.path.getmtime(path)
+
+
 def match(f, kept_next, similar):
     """The next round's finding that re-raises f, or None. Same id first; with `similar`, same file and a close title."""
     for g in kept_next:
@@ -67,8 +80,8 @@ def count(store, projects, days=30, similar=False, now=None, all_findings=False,
     end = until if until is not None else (now or time.time())
     cutoff = end - days * 86400
 
-    def visible(path):
-        return until is None or os.path.getmtime(path) <= until
+    def visible(path, rev):
+        return until is None or done_at(path, rev) <= until
     kept = fixed = 0
     backs = []
     for proj in sorted(os.listdir(store)) if os.path.isdir(store) else []:
@@ -77,14 +90,14 @@ def count(store, projects, days=30, similar=False, now=None, all_findings=False,
             for i, s in enumerate(shas):
                 path = os.path.join(store, proj, s, "review.json")
                 rv = rj(path)
-                if not rv or rv.get("status") != "done" or os.path.getmtime(path) < cutoff or not visible(path):
+                if not rv or rv.get("status") != "done" or os.path.getmtime(path) < cutoff or not visible(path, rv):
                     continue
                 ans = rj(os.path.join(store, proj, s, "answers.json"), {}) or {}
                 nxt = None
                 for s2 in shas[i + 1:]:
                     p2 = os.path.join(store, proj, s2, "review.json")
                     r2 = rj(p2)
-                    if r2 and r2.get("status") == "done" and visible(p2):
+                    if r2 and r2.get("status") == "done" and visible(p2, r2):
                         nxt = (s2, r2)
                         break
                 for f in rv.get("findings") or []:
@@ -121,7 +134,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     until = None
     if a.until:
-        dt = datetime.datetime.fromisoformat(a.until.replace("Z", "+00:00"))
+        try:
+            dt = datetime.datetime.fromisoformat(a.until.replace("Z", "+00:00"))
+        except ValueError:
+            ap.error(f"--until {a.until!r} is not an ISO time (e.g. 2026-12-22T00:00Z)")
         if dt.tzinfo is None:
             ap.error("--until needs a zone (Z or +hh:mm)")
         until = dt.timestamp()
