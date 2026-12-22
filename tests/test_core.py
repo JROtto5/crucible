@@ -15264,7 +15264,8 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             self.m.main(["--help"])
         self.assertIn(" ".join(self.m.__doc__.splitlines()[0].split()), " ".join(out.getvalue().split()))
-        self.assertIn("--all", out.getvalue())
+        # CR-6659c830: check the --all option's own help text; "--all" alone is always in the usage line
+        self.assertIn("every kept model finding, not only absence findings", " ".join(out.getvalue().split()))
 
     def test_reworded_reraise_counts_only_with_similar(self):
         self._round("s1", [{"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty list path"}],
