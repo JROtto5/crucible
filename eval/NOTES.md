@@ -5047,3 +5047,24 @@ through `count()`, `--help` line said absence only): fixed, a `main(["--all"])` 
 names `--all`. CR-b7f73e38 (self-review skipped): this run is that review. Suite 840 passed.
 
 **2026-12-21 18:07 ET, self-review of ea5211f** (`crucible review . --base f7ebde3`): NOT_GREEN, 3 low, all fixed in the next commit. CR-921a48bf: the run time above said 15:1x, after ea5211f's own 15:08 stamp; corrected. CR-14ef7126: ea5211f's CHANGELOG line told a user nothing about `--all`; rewritten to say what it does and why. CR-f1fe611b: the `--help` wording was claimed fixed but untested; a test now checks that the first docstring line names `--all`.
+
+### 2026-12-22 · narrow falsification tests: U32's drop, and a rule for counting it (fixed before the sample is drawn, $0)
+**What U32 showed (read 12-22, the stored head-round verdict).** The verifier is given the claim's title and the reviewer's own `wrong_if`,
+never its `problem` (`review.verify_prompt`, by design since the anchoring work). U32's finding (CR-2286b8ea, "Non-normalized x3 branch
+(W = 1) has no test") listed four untested cases in its `problem` (uint16x3, sint16x3, unorm8x3, snorm16x3), but its `wrong_if` named one:
+"Another spec already asserts `uint16x4` with W = 1". At the head a spec did, so the verifier did the test it was given, found it met, and
+dropped the finding at high confidence. The three cases it was not told about were never checked, and the maintainer's defect was in a
+fourth input type (non-normalized 8-bit x3) that sat next to them. So this drop was not a verifier error. The **falsification test was
+narrower than the claim**, and withholding `problem` meant the verifier could not see that.
+**Is it a pattern? Rule, fixed now.** Population: dropped model findings (`source == "review"`) in `~/.crucible/reviews/*/*/review.json`
+whose title matches the 12-02 test-gap regex, deduplicated by finding id (newest review.json mtime kept), CR-2286b8ea excluded (seen).
+A backtick-token heuristic (problem tokens absent from title, wrong_if and verdict) flagged 239 of 431 before dedup. It is noise (most tokens are code
+names, not cases) and is not used. Sample: 20 ids, `random.Random(1222).sample(sorted(ids), 20)`. Labels come from a fresh subagent
+given only the rule and the 20 records (title, problem, wrong_if, the verifier's evidence); I don't label. Per record:
+(A) the problem names ≥ 2 distinct untested cases, inputs or branches; (B) the `wrong_if` would be met by covering only a strict subset
+of them; (C) the verifier's evidence disproves only that subset and does not address the rest. **k = count of A∧B∧C.**
+**What each outcome leads to.** k ≥ 4 of 20 → register a lever arm (one knob: the verifier also gets the problem's list of cases, or
+the reviewer must write a `wrong_if` that covers every case it names), $0 replay first where possible, subset with bars before any
+paid run. k ≤ 1 → written off in one line here. 2-3 → a NOTES line only, no lever. Precision risk, said up front: any such lever
+re-keeps drops, and test-gap findings are low severity, so it cannot move the high-severity ranking on its own. Its use is the upstream
+`near` class (U01, U12, U16, U32), where a test gap sat on the defect's path.

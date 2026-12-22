@@ -15311,6 +15311,33 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         kept, fixed, backs = self._count(["old", "new"])
         self.assertEqual((kept, fixed, backs), (1, 1, []))  # old is out of 30 days; new's fix has no next round
 
+    def test_until_hides_rounds_done_after_the_window_end(self):
+        # BLAZE 12-22 ask: the count "as of" a fixed instant. A round done after --until is neither a fixed round nor a next round.
+        gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
+        self._round("s1", [gap], {"CR-1": {"disposition": "fixed"}})
+        self._round("s2", [gap], {"CR-1": {"disposition": "fixed"}})
+        self._round("s3", [gap], {"CR-1": {"disposition": "refuted"}})
+        end = 1_797_897_600                                 # 2026-12-22T00:00Z
+        for sha, t in (("s1", end - 2 * 86400), ("s2", end - 3600), ("s3", end + 3600)):
+            os.utime(os.path.join(self.root, "reviews", "p", sha, "review.json"), (t, t))
+        self._count(["s1", "s2", "s3"])                     # writes branches.json
+        rv, pj = os.path.join(self.root, "reviews"), os.path.join(self.root, "projects")
+        kept, fixed, backs = self.m.count(rv, pj, until=end)
+        self.assertEqual((kept, fixed), (2, 2))             # s3 is after the end: its finding is not kept in the window
+        self.assertEqual([(b[1], b[2]) for b in backs], [("s1", "s2")])   # s2's fix has no visible next round
+        kept, fixed, backs = self.m.count(rv, pj, until=end + 7200)
+        self.assertEqual([(b[1], b[2]) for b in backs], [("s1", "s2"), ("s2", "s3")])
+        kept, fixed, backs = self.m.count(rv, pj, days=1, until=end)
+        self.assertEqual((kept, fixed, backs), (1, 1, []))  # the window's start moves with --until: s1 is 2 days before
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--store", self.root, "--until", "2026-12-22T00:00Z"])
+        self.assertIn("ending 2026-12-22T00:00Z", out.getvalue())
+        self.assertIn("kept 2  answered fixed 2  back next round 1", out.getvalue())
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.m.main(["--store", self.root, "--until", "2026-12-22T00:00"])   # no zone: refused, never read as local time
+
 
 if __name__ == "__main__":
     unittest.main()

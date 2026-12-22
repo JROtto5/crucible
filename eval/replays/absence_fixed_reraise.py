@@ -1,4 +1,4 @@
-"""absence_fixed_reraise.py [--days N] [--similar] [--all] [--store DIR] : fixed findings (absence by default, --all for every kind) that come back next round.
+"""absence_fixed_reraise.py [--days N] [--until ISO] [--similar] [--all] [--store DIR] : fixed findings (absence by default, --all for every kind) that come back next round.
 
 Rule (exchange 2026-12-21, fixed before this script was committed): over review.json files done within N days (mtime, default
 30), in round order from projects/<p>/branches.json, take every kept model finding (`source == "review"`) for which
@@ -11,8 +11,11 @@ or answer has `carried_from` naming the fixed round) is reported apart as `carri
   reconstruction of the 11-18 count's "similar title in the same file" rule; that script was never saved, so the
   threshold is ours, not the original's.
 --all: every kept model finding, not only absence findings (like-for-like with BLAZE's all-findings 12-21 13:00Z count).
+--until ISO: end the window there instead of now (BLAZE 12-22 ask: 30 days to 2026-12-22 00:00Z). A round done after it
+(review.json mtime) is invisible, as a fixed round and as a next round, so the count is the store as it stood then; only
+answers.json is read as it is now (an answer given after the window still counts, and is said so in the NOTES line).
 Prints kept / fixed / back (re-raised, carried apart), a Wilson 95% interval on back/fixed, and each re-raise with its next-round answer. Read-only, $0."""
-import argparse, json, math, os, re, sys, time
+import argparse, datetime, json, math, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
@@ -60,8 +63,12 @@ def match(f, kept_next, similar):
     return None
 
 
-def count(store, projects, days=30, similar=False, now=None, all_findings=False):
-    cutoff = (now or time.time()) - days * 86400
+def count(store, projects, days=30, similar=False, now=None, all_findings=False, until=None):
+    end = until if until is not None else (now or time.time())
+    cutoff = end - days * 86400
+
+    def visible(path):
+        return until is None or os.path.getmtime(path) <= until
     kept = fixed = 0
     backs = []
     for proj in sorted(os.listdir(store)) if os.path.isdir(store) else []:
@@ -70,13 +77,14 @@ def count(store, projects, days=30, similar=False, now=None, all_findings=False)
             for i, s in enumerate(shas):
                 path = os.path.join(store, proj, s, "review.json")
                 rv = rj(path)
-                if not rv or rv.get("status") != "done" or os.path.getmtime(path) < cutoff:
+                if not rv or rv.get("status") != "done" or os.path.getmtime(path) < cutoff or not visible(path):
                     continue
                 ans = rj(os.path.join(store, proj, s, "answers.json"), {}) or {}
                 nxt = None
                 for s2 in shas[i + 1:]:
-                    r2 = rj(os.path.join(store, proj, s2, "review.json"))
-                    if r2 and r2.get("status") == "done":
+                    p2 = os.path.join(store, proj, s2, "review.json")
+                    r2 = rj(p2)
+                    if r2 and r2.get("status") == "done" and visible(p2):
                         nxt = (s2, r2)
                         break
                 for f in rv.get("findings") or []:
@@ -108,15 +116,22 @@ def main(argv=None):
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--similar", action="store_true")
     ap.add_argument("--all", action="store_true", help="every kept model finding, not only absence findings")
+    ap.add_argument("--until", help="end the window at this ISO time (e.g. 2026-12-22T00:00Z) instead of now")
     ap.add_argument("--store", default=os.path.expanduser("~/.crucible"))
     a = ap.parse_args(argv)
+    until = None
+    if a.until:
+        dt = datetime.datetime.fromisoformat(a.until.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            ap.error("--until needs a zone (Z or +hh:mm)")
+        until = dt.timestamp()
     kept, fixed, backs = count(os.path.join(a.store, "reviews"), os.path.join(a.store, "projects"), a.days, a.similar,
-                                all_findings=a.all)
+                                all_findings=a.all, until=until)
     carried = [b for b in backs if b[4] == "carried"]
     backs = [b for b in backs if b[4] != "carried"]
     lo, hi = wilson(len(backs), fixed)
     print(f"rule: {'id or same-file title Jaccard >= %.2f' % SIMILAR if a.similar else 'same id'}; window {a.days} d;"
-          f" findings: {'all' if a.all else 'absence only'}")
+          f" findings: {'all' if a.all else 'absence only'}" + (f"; ending {a.until}" if a.until else ""))
     print(f"kept {kept}  answered fixed {fixed}  back next round {len(backs)}"
           f" ({100 * len(backs) / fixed if fixed else 0:.1f}%, Wilson 95% {100 * lo:.1f}-{100 * hi:.1f}%, n={fixed});"
           f" carried forward unchanged (not counted) {len(carried)}")
