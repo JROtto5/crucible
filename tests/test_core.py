@@ -15366,13 +15366,24 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         # CR-7b04fa59: a legacy naive `finished` whose review.json was rewritten after an answer (stats._written gives
         # None) is read in the reader's zone; each mtime here contradicts its stamp, so only the stamp gives these results.
         # A round with no stamp at all is dated by its mtime.
-        import datetime
+        # CR-c7be3dd6: the zone is pinned off UTC (CI runs in UTC), so reading a naive stamp as UTC fails here: s3's
+        # 20:00 would then fall before the end.
+        old_tz = os.environ.get("TZ")
+        os.environ["TZ"] = "America/New_York"
+        time.tzset()
+
+        def restore():
+            if old_tz is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old_tz
+            time.tzset()
+        self.addCleanup(restore)
         gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
-        end = 1_797_897_600                                 # 2026-12-22T00:00Z
-        naive = lambda t: datetime.datetime.fromtimestamp(t).isoformat(timespec="seconds")   # local, like old stamps
-        rounds = (("s1", naive(end - 3600), end + 5000),         # finished before the end, rewritten after it
+        end = 1_797_897_600                                 # 2026-12-22T00:00Z = 2026-12-21T19:00 in New York
+        rounds = (("s1", "2026-12-21T18:00:00", end + 5000),     # 23:00Z, finished before the end, rewritten after it
                   ("s2", None, end - 1800),                      # undated: its mtime, before the end
-                  ("s3", naive(end + 3600), end - 5000))         # finished after the end, file dated before it
+                  ("s3", "2026-12-21T20:00:00", end - 5000))     # 01:00Z, finished after the end, file dated before it
         for sha, fin, t in rounds:
             d = os.path.join(self.root, "reviews", "p", sha); os.makedirs(d)
             rv = {"status": "done", "findings": [gap]}
