@@ -5092,3 +5092,36 @@ Rounds are dated by their own `finished` stamp: self-review CR-6ce7e1c9 caught t
 `crucible answer` rewrites when an answer flips the verdict; no round in today's store finished before the cut and was rewritten after
 it, so the figures did not move. CR-0d6b9572: a non-ISO `--until` is now a usage error. CR-87403082: this entry is the NOTES line the
 docstring points to.
+
+### 2026-12-23 · Pre-registered (not run): full vs incremental re-review of the same head, 20 heads, paid
+Question (BLAZE 12-22/12-23 ask): when crucible re-reviews a head incrementally (`record["incremental"]`, review.py:3060: only files
+changed since the last reviewed head are re-read; the rest is carried), what does a full review of that same head find that the
+incremental one did not? BLAZE's own figure is 0.0198 kept critical/important findings in untouched files per delta-only round.
+**Selector correction.** The 12-23 00:00 check-in counted "39 non-crucible incremental heads" by a hex `base_ref`. That is a `--base`
+choice, not incrementality. The record's own marker is the `incremental` field: 307 done non-crucible rounds carry it.
+**Population, fixed now:** done review.json under ~/.crucible/reviews, repo name not containing "crucible", `incremental` set,
+`coverage.complete` true, and `coverage.files > len(incremental.files)` (at least one changed file was carried, not re-read).
+That gives **234** at 02:4x ET 12-23. **Draw:** `sorted(random.Random(1223).sample(sorted(f"{repo}@{sha}" for each), 20))`.
+That's 20 heads: three-mesh-bvh 7, lutris 5, MangoHud 2, supavisor 2, ProtonUp-Qt 1, upstream-card 1, ghorg 1, GitPython 1.
+**Run:** per head, `modelreplay.run_arm`'s command shape: `crucible review <tree> --base <stored base> --full --fresh --force
+--no-exec --offline --budget 1.50` at the stored head, current crucible main, default models. Each head gets a throwaway
+CRUCIBLE_HOME under `~/.crucible-fvi/<repo>-<sha10>/`, never ~/.crucible/reviews, so stats and the store don't move.
+Host: blaze-3 via dx (the clones are there). Launched by whoever runs paid work. A lane only registers.
+**Cost cap:** the stored full-review median is $0.505, so the expected spend is about $10. Hard stop at **$20 cumulative**, and the
+heads not yet run are reported as not run.
+**Count, fixed now.** For each head, U = the files carried (in the full diff, not in `incremental.files`) and T = `incremental.files`.
+A *candidate* is a kept finding of the full run with severity critical/important, whose file is in U, and which matches (by
+`modelreplay.score`, the same file/line/wording rule) no finding in the stored incremental round (kept, carried or dropped) or in
+the round it was incremental `from`. Candidates then get a blind label from a fresh subagent: input is the finding (title, problem,
+file:line) plus the PR diff at that head, with no crucible verdict and no stored round. Each label is held_up or refuted, with a
+one-line reason. **h = heads with ≥ 1 held_up candidate in U**, with Wilson 95% on n = 20. Also reported: held_up candidates per
+round (BLAZE's unit).
+**Control (falsifier), fixed now:** the same count over T (the files the incremental round did re-read). New findings in T can't be
+caused by skipping, only by sampling variance or pipeline drift since the stored round. If the U rate per file ≤ the T rate per file,
+the U result is read as noise, not as an incremental loss, whatever h is.
+**What each outcome leads to:** h ≥ 4 of 20 and U beats the control → register one lever arm (one knob: a `--full` pass on the
+round that would go GREEN), with its own cost bar, before building. h ≤ 1 → one NOTES line, incremental stays as is, and BLAZE gets
+the count with its denominator. 2-3 → NOTES line and BLAZE answer only, no lever. Nothing is built or switched on from this run.
+**Known bias, said up front:** the stored rounds ran older crucible SHAs (229 of 307 are from November), so drift is real. That is
+why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
+(per head: cost, U/T sizes, candidates, labels).
