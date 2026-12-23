@@ -5101,11 +5101,16 @@ incremental one did not? BLAZE's own figure is 0.0198 kept critical/important fi
 choice, not incrementality. The record's own marker is the `incremental` field: 307 done non-crucible rounds carry it.
 **Population, fixed now:** done review.json under ~/.crucible/reviews, repo name not containing "crucible", `incremental` set,
 `coverage.complete` true, and `coverage.files > len(incremental.files)` (at least one changed file was carried, not re-read).
-That gives **234** at 02:4x ET 12-23. **Draw:** `sorted(random.Random(1223).sample(sorted(f"{repo}@{sha}" for each), 20))`.
-That's 20 heads: three-mesh-bvh 7, lutris 5, MangoHud 2, supavisor 2, ProtonUp-Qt 1, upstream-card 1, ghorg 1, GitPython 1.
-**Run:** per head, `modelreplay.run_arm`'s command shape: `crucible review <tree> --base <stored base> --full --fresh --force
---no-exec --offline --budget 1.50` at the stored head, current crucible main, default models. Each head gets a throwaway
-CRUCIBLE_HOME under `~/.crucible-fvi/<repo>-<sha10>/`, never ~/.crucible/reviews, so stats and the store don't move.
+That gives **234** at 02:44 ET 12-23. Frozen as `eval/replays/data/fvi_1223_population.txt` (sha256 7e96ee21…). **Draw:** `sorted(random.Random(1223).sample(sorted(f"{repo}@{sha}" for each), 20))`.
+That's 20 heads: three-mesh-bvh 7, lutris 5, MangoHud 2, supavisor 2, ProtonUp-Qt 1, upstream-card 1, ghorg 1, GitPython 1. The ids are
+frozen in `eval/replays/data/fvi_1223_draw.txt` (sha256 cdbdc36d…). The run reads that file and never re-draws (the store keeps growing).
+**Run:** per head, through `modelreplay.run_arm` unchanged, with `budget=1.50` and `model` = the stored round's `review_model` (Opus 5.5 on
+19, Sonnet 5.5 on upstream-card), on current crucible main. run_arm's command is `review <tree> --base <stored base> --full --fresh
+--force --no-exec --offline`. It copies the project's learned rules and style from ~/.crucible/projects as they are at launch (drift, see
+below) and passes `--draft` only when the stored draft still hashes. Its throwaway home is under a tmp dir, never ~/.crucible/reviews, so
+stats and the store don't move. Each finished arm review.json is copied to `~/.crucible-fvi/<repo>-<sha10>.json`.
+A head whose full run ends with `budget_exhausted` or with `coverage.complete` false counts as **not run**: no candidates, listed by
+name. n stays 20.
 Host: blaze-3 via dx (the clones are there). Launched by whoever runs paid work. A lane only registers.
 **Cost cap:** the stored full-review median is $0.505, so the expected spend is about $10. Hard stop at **$20 cumulative**, and the
 heads not yet run are reported as not run.
@@ -5118,10 +5123,13 @@ one-line reason. **h = heads with ≥ 1 held_up candidate in U**, with Wilson 95
 round (BLAZE's unit).
 **Control (falsifier), fixed now:** the same count over T (the files the incremental round did re-read). New findings in T can't be
 caused by skipping, only by sampling variance or pipeline drift since the stored round. If the U rate per file ≤ the T rate per file,
-the U result is read as noise, not as an incremental loss, whatever h is.
+the U result is read as noise, not as an incremental loss, whatever h is. A head with empty T (`incremental.files == []`) adds files to
+neither control term. The control compares pooled rates: held_up candidates in U ÷ files in U, against held_up in T ÷ files in T, over
+the run heads. Empty T in this draw: 0 of 20 (checked at freeze); the rule stands for later draws.
 **What each outcome leads to:** h ≥ 4 of 20 and U beats the control → register one lever arm (one knob: a `--full` pass on the
 round that would go GREEN), with its own cost bar, before building. h ≤ 1 → one NOTES line, incremental stays as is, and BLAZE gets
-the count with its denominator. 2-3 → NOTES line and BLAZE answer only, no lever. Nothing is built or switched on from this run.
+the count with its denominator. 2-3 → NOTES line and BLAZE answer only, no lever. h ≥ 4 but U does not beat the control → NOTES line (read as noise), BLAZE answer,
+no lever. Nothing is built or switched on from this run.
 **Known bias, said up front:** the stored rounds ran older crucible SHAs (229 of 307 are from November), so drift is real. That is
 why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
 (per head: cost, U/T sizes, candidates, labels).
