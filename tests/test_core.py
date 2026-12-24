@@ -15495,6 +15495,23 @@ class DeferredReaskTests(unittest.TestCase):
         self.assertEqual(c["reraised"], 4)
         self.assertEqual(dict(c["where"]), {"in diff": 2, "outside": 1, "unknown": 1})
 
+    def test_main_quotes_key_wilson_and_split_from_60_keys(self):
+        """CR-c5116706: 60 distinct keys, each re-raised: the keys line quotes Wilson and the split drops its suffix."""
+        import contextlib, io
+        f = lambda i, t: {"id": i, "file": "a.py", "title": t}
+        self._round("p", "s1", "2026-12-01T00:00:00-05:00", [f(f"CR-a{i}", f"T{i}") for i in range(60)],
+                    {f"CR-a{i}": {"disposition": "deferred"} for i in range(60)})
+        d = os.path.join(self.root, "p", "s2"); os.makedirs(d)
+        with open(os.path.join(d, "review.json"), "w") as fh:
+            json.dump({"status": "done", "started": "2026-12-02T00:00:00-05:00", "incremental": {"files": ["a.py"]},
+                       "findings": [f(f"CR-b{i}", f"T{i}") for i in range(60)]}, fh)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--store", self.root])
+        self.assertIn("re-raised later: 60/60 = 100.0% (Wilson 95% 94.0%-100.0%)", out.getvalue())
+        self.assertIn("re-raised keys by first fresh re-raise round (file in its changed files): {'in diff': 60}\n",
+                      out.getvalue())
+
     def test_main_quotes_wilson_only_from_60(self):
         import contextlib, io
         f = lambda i: {"id": i, "file": "a.py", "title": "T"}
