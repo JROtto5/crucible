@@ -15504,7 +15504,10 @@ class DeferredReaskTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.m.main(["--store", self.root])
         self.assertIn("1/1 = 100.0% (too few to quote)", out.getvalue())
-        self.assertIn("re-raised later: 1/1", out.getvalue())
+        self.assertIn("re-raised later: 1/1 = 100.0% (too few to quote)", out.getvalue())   # keys gated too (CR-a588c209)
+        split = [ln for ln in out.getvalue().splitlines() if ln.startswith("re-raised keys by first fresh")]
+        self.assertEqual(split, ["re-raised keys by first fresh re-raise round (file in its changed files): "
+                                 "{'unknown': 1} (too few to quote)"])                        # no trailing space (CR-96374ff9)
         for i in range(3, 63):      # 60 more re-asks, all deferred: now the interval is quoted
             self._round("p", f"s{i}", f"2026-12-03T{i // 60:02d}:{i % 60:02d}:00-05:00", [f(f"CR-{i}")], {f"CR-{i}": {"disposition": "deferred"}})
         out = io.StringIO()
