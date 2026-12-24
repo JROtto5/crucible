@@ -11,6 +11,9 @@ A copy is not a re-ask: an incremental round carries a finding (`carried_from` o
 "carried" bucket, a key re-raised only by copies is not "re-raised", and only a fresh deferral seeds a key (self-review
 of e23b5fa, CR-c5413ed0: 52 of the first 72 "deferred again" were copies). Rounds are ordered by `stats.when` (finished,
 else started, in the reader's zone, dated by `_written` as stats does), not the raw text: the store mixes -05:00, +01:00 and naive stamps (CR-8c82d9f6).
+Same-files split (BLAZE C3's unit, 12-24): each re-raised key is put by its first fresh re-raise round, "in diff" when
+its file is in that round's changed files (`incremental.files`, else every `coverage.chunks[].files`), "outside" when the
+round lists changed files without it, "unknown" when the round lists none.
 Exact-title matching only, so a reworded re-raise is missed: both counts are lower bounds.
 Prints rounds, deferred answers, keys, re-raised keys and re-asks deferred again, each with a Wilson 95% interval."""
 import argparse, collections, glob, json, math, os, sys
@@ -48,20 +51,30 @@ def disp(f, ans):
     return "carried" if copied(f, ans) else ans.get("disposition", "unanswered")
 
 
+def changed(d):
+    """The round's changed files, or None when the record lists none."""
+    inc = d.get("incremental") or {}
+    if isinstance(inc, dict) and inc.get("files"):
+        return set(inc["files"])
+    fs = {f for c in ((d.get("coverage") or {}).get("chunks") or []) for f in (c.get("files") or [])}
+    return fs or None
+
+
 def count(store):
-    """{'rounds', 'deferred', 'carried_deferred', 'keys', 'reraised', 'reasks': Counter(answer or 'carried' -> n)}."""
+    """{'rounds', 'deferred', 'carried_deferred', 'keys', 'reraised', 'reasks': Counter(answer or 'carried' -> n),
+    'where': Counter('in diff' / 'outside' / 'unknown' -> re-raised keys)}."""
     rounds = []
     for p in glob.glob(os.path.join(store, "*", "*", "review.json")):
         d = rj(p)
         if not isinstance(d, dict) or d.get("status") != "done":
             continue
         a = rj(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}
-        rounds.append((when(d, _written(p)) or "", p.split(os.sep)[-3], d.get("findings") or [], a))
+        rounds.append((when(d, _written(p)) or "", p.split(os.sep)[-3], d.get("findings") or [], a, changed(d)))
     rounds.sort(key=lambda r: r[0])
     out = {"rounds": len(rounds), "deferred": 0, "carried_deferred": 0, "keys": 0, "reraised": 0,
-           "reasks": collections.Counter()}
+           "reasks": collections.Counter(), "where": collections.Counter()}
     seen = set()
-    for st, proj, fs, a in rounds:
+    for st, proj, fs, a, _ in rounds:
         for f in fs:
             ans = a.get(f.get("id")) or {}
             if ans.get("disposition") != "deferred":
@@ -74,12 +87,15 @@ def count(store):
             if k in seen:
                 continue
             seen.add(k)
-            hits = [disp(g, a2.get(g.get("id")) or {})
-                    for s2, p2, fs2, a2 in rounds if p2 == proj and s2 > st
+            hits = [(disp(g, a2.get(g.get("id")) or {}), ch)
+                    for s2, p2, fs2, a2, ch in rounds if p2 == proj and s2 > st
                     for g in fs2 if key(g) == k[1:]]
-            out["reasks"].update(hits)
-            if any(h != "carried" for h in hits):
+            out["reasks"].update(h for h, _ in hits)
+            fresh = [ch for h, ch in hits if h != "carried"]
+            if fresh:
                 out["reraised"] += 1
+                ch = fresh[0]
+                out["where"]["unknown" if ch is None else "in diff" if k[1] in ch else "outside"] += 1
     out["keys"] = len(seen)
     return out
 
@@ -98,6 +114,9 @@ def main(argv=None):
         lo, hi = wilson(dd, m)
         ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if m >= QUOTE_N else "too few to quote"
         print(f"fresh re-asks answered deferred again: {dd}/{m} = {dd/m:.1%} ({ci})")
+    if k:
+        print("re-raised keys by first fresh re-raise round (file in its changed files):", dict(c["where"]),
+              "(too few to quote)" if k < QUOTE_N else "")
     print("re-asks by answer (carried = copies, not re-asks):", dict(c["reasks"]))
 
 

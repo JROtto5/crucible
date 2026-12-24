@@ -5150,3 +5150,8 @@ keys. **14 of 99** keys came back in a later round as a fresh finding (14.1%, Wi
 times fresh; **14 of 19** were answered deferred again (too few to quote, n < 60). The other 5: 2 fixed, 1 refuted,
 2 unanswered. Another 52 matches were copies, now in their own `carried` bucket. Tests: carried finding/answer, mixed-zone
 order (red on e23b5fa), Wilson only from n ≥ 60. Lesson for any "asked again" count: drop copied-forward rows first.
+
+### 12-24 · deferred re-ask, same-files split (BLAZE C3's unit)
+Each of the 14 fresh re-raised keys is placed by its first fresh re-raise round: **12 in that round's changed files, 2
+outside**, 0 unknown (the round's changed files are `incremental.files`, else `coverage.chunks[].files`). n = 14: too few to
+quote. Rerun over 1,257 done rounds; 14/99 and 14/19 unchanged. Test: `test_same_files_split_by_first_fresh_reraise_round`.
