@@ -1,7 +1,7 @@
 """deferred_reask.py [--store DIR] : findings answered `deferred` that a later round of the same project raises again.
 
 Our side of BLAZE's C3 (exchange 2026-12-23). Read-only, $0. Rule, fixed at the 15:00 ET check-in that first ran it:
-over every done review.json under the store (reviews/<project>/<head>/), in order of the round's `started` stamp, take
+over every done review.json under the store (reviews/<project>/<head>/), in order of `stats.when` (see below), take
 each finding answered `deferred` in that round's answers.json. CR ids are per round (a re-raise gets a new id), so a
 finding is keyed by project + file + title (title stripped and lower-cased). Each key is counted once, at its first
 deferral. It is "re-raised" when any later round of the same project keeps a finding with the same key; every such
