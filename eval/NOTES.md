@@ -5134,6 +5134,14 @@ no lever. Nothing is built or switched on from this run.
 why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
 (per head: cost, U/T sizes, candidates, labels).
 
+**Amended 2026-12-24 18:1x ET, still before any spend (nothing launched; draw file sha256 cdbdc36d… re-checked):**
+(1) **Cost cap lowered to $12 cumulative** (was $20). That is the expected ~$10 (20 × $0.505 median) plus about 20%. At $12 the
+run stops and every head not yet run is listed as not run, with n kept at 20. (2) **Same-files floor (BLAZE's ask), in the per-file
+unit:** the floor is the T rate, held_up candidates in T ÷ files in T, pooled over the run heads. The U rate is reported next to it
+in the same unit, with both counts and both file totals. A U loss is claimed only if U per file > the floor. Wilson 95% goes on h
+only (n = 20 heads, so h is too few to quote as a rate and is given as k of 20). The per-file rates are given as counts, not
+intervals. Head list, bar, outcomes and outputs are unchanged from the section above.
+
 ### 2026-12-23 · `deferred_reask.py`: deferred findings raised again later, 43 of 145; re-asks deferred again, 72 of 84 ($0)
 Our side of BLAZE's C3. Over 1,243 done rounds, 217 `deferred` answers make 145 distinct project+file+title keys (CR ids are
 per round, so a re-raise is matched by key, not id). **43 of 145** keys came back in a later round of the same project: 29.7%,
