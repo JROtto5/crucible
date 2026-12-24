@@ -15429,6 +15429,43 @@ class DeferredReaskTests(unittest.TestCase):
         self.assertEqual((c["rounds"], c["deferred"], c["keys"], c["reraised"]), (4, 2, 1, 1))
         self.assertEqual(dict(c["reasks"]), {"deferred": 1, "fixed": 1})
 
+    def test_carried_copies_are_not_reasks(self):
+        """CR-c5413ed0: a finding or answer copied forward by an incremental round is neither a re-ask nor a deferral."""
+        f = lambda i, **kw: dict({"id": i, "file": "a.py", "title": "T"}, **kw)
+        self._round("p", "s1", "2026-12-01T00:00:00-05:00", [f("CR-1")], {"CR-1": {"disposition": "deferred"}})
+        self._round("p", "s2", "2026-12-02T00:00:00-05:00", [f("CR-2", carried_from="s1")],
+                    {"CR-2": {"disposition": "deferred", "carried_from": "s1"}})
+        self._round("p", "s3", "2026-12-03T00:00:00-05:00", [f("CR-3")],
+                    {"CR-3": {"disposition": "deferred", "carried_from": "s2"}})
+        c = self.m.count(self.root)
+        self.assertEqual((c["deferred"], c["carried_deferred"], c["keys"], c["reraised"]), (1, 2, 1, 0))
+        self.assertEqual(dict(c["reasks"]), {"carried": 2})
+
+    def test_rounds_ordered_by_instant_not_text(self):
+        """CR-8c82d9f6: 02:00+01:00 (01:00Z) is earlier than 21:00-05:00 the day before (02:00Z), though its text sorts later."""
+        f = lambda i: {"id": i, "file": "a.py", "title": "T"}
+        self._round("p", "late", "2026-12-01T21:00:00-05:00", [f("CR-2")], {"CR-2": {"disposition": "fixed"}})
+        self._round("p", "early", "2026-12-02T02:00:00+01:00", [f("CR-1")], {"CR-1": {"disposition": "deferred"}})
+        c = self.m.count(self.root)
+        self.assertEqual((c["keys"], c["reraised"], dict(c["reasks"])), (1, 1, {"fixed": 1}))
+
+    def test_main_quotes_wilson_only_from_60(self):
+        import contextlib, io
+        f = lambda i: {"id": i, "file": "a.py", "title": "T"}
+        self._round("p", "s1", "2026-12-01T00:00:00-05:00", [f("CR-1")], {"CR-1": {"disposition": "deferred"}})
+        self._round("p", "s2", "2026-12-02T00:00:00-05:00", [f("CR-2")], {"CR-2": {"disposition": "deferred"}})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--store", self.root])
+        self.assertIn("1/1 = 100.0% (too few to quote)", out.getvalue())
+        self.assertIn("re-raised later: 1/1", out.getvalue())
+        for i in range(3, 63):      # 60 more re-asks, all deferred: now the interval is quoted
+            self._round("p", f"s{i}", f"2026-12-03T00:{i:02d}:00-05:00", [f(f"CR-{i}")], {f"CR-{i}": {"disposition": "deferred"}})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.m.main(["--store", self.root])
+        self.assertIn("61/61 = 100.0% (Wilson 95% 94.1%-100.0%)", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
