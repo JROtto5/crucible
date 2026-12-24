@@ -15512,6 +15512,34 @@ class DeferredReaskTests(unittest.TestCase):
         self.assertIn("re-raised keys by first fresh re-raise round (file in its changed files): {'in diff': 60}\n",
                       out.getvalue())
 
+    def test_main_split_gate_is_on_reraised_keys_not_all_keys(self):
+        """CR-96ee2c60: 60 distinct keys but only 12 re-raised: the keys line quotes Wilson (n=60), the split keeps
+        its caveat (k=12). At 59 keys the keys line is not quoted either."""
+        import contextlib, io
+        f = lambda i, t: {"id": i, "file": "a.py", "title": t}
+        def run(nkeys):
+            root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, root)
+            self.root, keep = root, self.root
+            try:
+                self._round("p", "s1", "2026-12-01T00:00:00-05:00", [f(f"CR-a{i}", f"T{i}") for i in range(nkeys)],
+                            {f"CR-a{i}": {"disposition": "deferred"} for i in range(nkeys)})
+                d = os.path.join(root, "p", "s2"); os.makedirs(d)
+                with open(os.path.join(d, "review.json"), "w") as fh:
+                    json.dump({"status": "done", "started": "2026-12-02T00:00:00-05:00", "incremental": {"files": ["a.py"]},
+                               "findings": [f(f"CR-b{i}", f"T{i}") for i in range(12)]}, fh)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.m.main(["--store", root])
+                return out.getvalue()
+            finally:
+                self.root = keep
+        o = run(60)
+        self.assertIn("re-raised later: 12/60 = 20.0% (Wilson 95% ", o)
+        self.assertIn("(file in its changed files): {'in diff': 12} (too few to quote)\n", o)
+        o = run(59)
+        self.assertIn("re-raised later: 12/59 = 20.3% (too few to quote)", o)
+        self.assertIn("{'in diff': 12} (too few to quote)\n", o)
+
     def test_main_quotes_wilson_only_from_60(self):
         import contextlib, io
         f = lambda i: {"id": i, "file": "a.py", "title": "T"}
