@@ -5141,3 +5141,12 @@ Wilson 95% 22.8-37.5%. Those 43 came back **84** times; **72 of 84** were answer
 The other 12: 3 fixed, 4 refuted, 5 unanswered. Exact-title matching only, so both figures are lower bounds. Counted at the
 12-23 15:00 ET check-in (draft in /tmp), landed 21:xx ET as eval/replays/deferred_reask.py + DeferredReaskTests. Self-review
 of this commit is the next item. No same-files split yet (BLAZE adopted that control for its C3; ours is not measured).
+**Corrected 2026-12-24 (self-review of e23b5fa): the 43/145 and 72/84 above are withdrawn.** CR-c5413ed0: an
+incremental round copies a finding (`carried_from` on the finding) and its earlier answer (`carried_from` on the answer)
+forward. Nobody raised or answered those again, but the first count took them as re-asks and deferrals. CR-8c82d9f6:
+rounds were sorted by the raw `started` text, and the store mixes -05:00, +01:00 and naive stamps. They are now ordered by
+`stats.when`. Rerun on 1,244 done rounds: 217 `deferred` answers = **113 fresh + 104 carried copies**. The fresh ones make 99
+keys. **14 of 99** keys came back in a later round as a fresh finding (14.1%, Wilson 95% 8.6-22.3%). Those 14 came back 19
+times fresh; **14 of 19** were answered deferred again (too few to quote, n < 60). The other 5: 2 fixed, 1 refuted,
+2 unanswered. Another 52 matches were copies, now in their own `carried` bucket. Tests: carried finding/answer, mixed-zone
+order (red on e23b5fa), Wilson only from n ≥ 60. Lesson for any "asked again" count: drop copied-forward rows first.
