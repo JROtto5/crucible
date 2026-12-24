@@ -15451,9 +15451,13 @@ class DeferredReaskTests(unittest.TestCase):
 
     def test_rewritten_review_json_does_not_date_a_naive_finished(self):
         """CR-c58103f1/CR-ab31d806: `crucible answer` rewrote A's review.json 5 s after answers.json. Its mtime falsely
-        fits a +14:00 writer (A at 19:00Z 12-01, before B). `_written` drops it, so A reads in the reader's zone (after B
-        in any zone from UTC-12 to UTC+12): A's deferral has no later round. Raw getmtime would count B as a re-ask."""
+        fits a +14:00 writer (A at 19:00Z 12-01, before B). `_written` drops it, so A reads in the reader's zone (pinned
+        to New York: 14:00Z 12-02, after B): A's deferral has no later round. Raw getmtime would count B as a re-ask."""
         import calendar
+        old_tz = os.environ.get("TZ")                              # pinned: in UTC+13/+14 B would read after A (CR-f7ace57c)
+        os.environ["TZ"] = "America/New_York"; time.tzset()
+        self.addCleanup(lambda: (os.environ.pop("TZ", None) if old_tz is None else os.environ.__setitem__("TZ", old_tz),
+                                 time.tzset()))
         f = lambda i: {"id": i, "file": "a.py", "title": "T"}
         self._round("p", "b", "2026-12-01T20:00:00+00:00", [f("CR-2")], {"CR-2": {"disposition": "fixed"}})
         self._round("p", "a", "2026-12-02T09:00:00", [f("CR-1")], {"CR-1": {"disposition": "deferred"}})
