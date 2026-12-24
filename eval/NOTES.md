@@ -5133,3 +5133,11 @@ no lever. Nothing is built or switched on from this run.
 **Known bias, said up front:** the stored rounds ran older crucible SHAs (229 of 307 are from November), so drift is real. That is
 why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
 (per head: cost, U/T sizes, candidates, labels).
+
+### 2026-12-23 · `deferred_reask.py`: deferred findings raised again later, 43 of 145; re-asks deferred again, 72 of 84 ($0)
+Our side of BLAZE's C3. Over 1,243 done rounds, 217 `deferred` answers make 145 distinct project+file+title keys (CR ids are
+per round, so a re-raise is matched by key, not id). **43 of 145** keys came back in a later round of the same project: 29.7%,
+Wilson 95% 22.8-37.5%. Those 43 came back **84** times; **72 of 84** were answered deferred again: 85.7%, Wilson 95% 76.7-91.6%.
+The other 12: 3 fixed, 4 refuted, 5 unanswered. Exact-title matching only, so both figures are lower bounds. Counted at the
+12-23 15:00 ET check-in (draft in /tmp), landed 21:xx ET as eval/replays/deferred_reask.py + DeferredReaskTests. Self-review
+of this commit is the next item. No same-files split yet (BLAZE adopted that control for its C3; ours is not measured).

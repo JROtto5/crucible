@@ -15401,5 +15401,34 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual([(b[1], b[2]) for b in self.m.count(rv, pj, until=end + 7200)[2]], [("s1", "s2"), ("s2", "s3")])
 
 
+class DeferredReaskTests(unittest.TestCase):
+    """eval/replays/deferred_reask.py: a deferred finding is keyed by project+file+title and counted once."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import deferred_reask
+        self.m = deferred_reask
+        self.root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.root)
+
+    def _round(self, proj, sha, started, findings, answers, status="done"):
+        d = os.path.join(self.root, proj, sha); os.makedirs(d)
+        with open(os.path.join(d, "review.json"), "w") as fh:
+            json.dump({"status": status, "started": started, "findings": findings}, fh)
+        with open(os.path.join(d, "answers.json"), "w") as fh:
+            json.dump(answers, fh)
+
+    def test_new_id_same_title_is_a_reask_split_by_answer(self):
+        f = lambda i, t="No test for the empty path": {"id": i, "file": "a.py", "title": t}
+        self._round("p", "s1", "2026-12-01T00:00", [f("CR-1"), f("CR-9", "Other")], {"CR-1": {"disposition": "deferred"}})
+        self._round("p", "s2", "2026-12-02T00:00", [f("CR-2", " no TEST for the empty path ")], {"CR-2": {"disposition": "deferred"}})
+        self._round("p", "s3", "2026-12-03T00:00", [f("CR-3")], {"CR-3": {"disposition": "fixed"}})
+        self._round("p", "s4", "2026-12-04T00:00", [f("CR-4")], {}, status="failed")   # not done: invisible
+        self._round("q", "s5", "2026-12-05T00:00", [f("CR-5")], {})                   # other project: not a re-ask
+        c = self.m.count(self.root)
+        self.assertEqual((c["rounds"], c["deferred"], c["keys"], c["reraised"]), (4, 2, 1, 1))
+        self.assertEqual(dict(c["reasks"]), {"deferred": 1, "fixed": 1})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,81 @@
+"""deferred_reask.py [--store DIR] : findings answered `deferred` that a later round of the same project raises again.
+
+Our side of BLAZE's C3 (exchange 2026-12-23). Read-only, $0. Rule, fixed at the 15:00 ET check-in that first ran it:
+over every done review.json under the store (reviews/<project>/<head>/), in order of the round's `started` stamp, take
+each finding answered `deferred` in that round's answers.json. CR ids are per round (a re-raise gets a new id), so a
+finding is keyed by project + file + title (title stripped and lower-cased). Each key is counted once, at its first
+deferral. It is "re-raised" when any later round of the same project keeps a finding with the same key; every such
+later finding is one re-ask, split by its answer there (deferred / fixed / refuted / declined / unanswered).
+Exact-title matching only, so a reworded re-raise is missed: both counts are lower bounds.
+Prints rounds, deferred answers, keys, re-raised keys and re-asks deferred again, each with a Wilson 95% interval."""
+import argparse, collections, glob, json, math, os
+
+
+def rj(p, d=None):
+    try:
+        with open(p) as fh:
+            return json.load(fh)
+    except Exception:
+        return d
+
+
+def wilson(k, n, z=1.96):
+    if not n:
+        return (0.0, 0.0)
+    p = k / n
+    c = (p + z * z / (2 * n)) / (1 + z * z / n)
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def key(f):
+    return (f.get("file"), (f.get("title") or "").strip().lower())
+
+
+def count(store):
+    """{'rounds', 'deferred', 'keys', 'reraised', 'reasks': Counter(answer -> n)} over the store."""
+    rounds = []
+    for p in glob.glob(os.path.join(store, "*", "*", "review.json")):
+        d = rj(p)
+        if not isinstance(d, dict) or d.get("status") != "done":
+            continue
+        a = rj(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}
+        rounds.append((d.get("started") or "", p.split(os.sep)[-3], d.get("findings") or [], a))
+    rounds.sort(key=lambda r: r[0])
+    out = {"rounds": len(rounds), "deferred": 0, "keys": 0, "reraised": 0, "reasks": collections.Counter()}
+    seen = set()
+    for st, proj, fs, a in rounds:
+        for f in fs:
+            if (a.get(f.get("id")) or {}).get("disposition") != "deferred":
+                continue
+            out["deferred"] += 1
+            k = (proj,) + key(f)
+            if k in seen:
+                continue
+            seen.add(k)
+            hits = [(a2.get(g.get("id")) or {}).get("disposition", "unanswered")
+                    for s2, p2, fs2, a2 in rounds if p2 == proj and s2 > st
+                    for g in fs2 if key(g) == k[1:]]
+            if hits:
+                out["reraised"] += 1
+                out["reasks"].update(hits)
+    out["keys"] = len(seen)
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--store", default=os.path.expanduser("~/.crucible/reviews"))
+    c = count(ap.parse_args(argv).store)
+    n, k = c["keys"], c["reraised"]
+    m = sum(c["reasks"].values()); dd = c["reasks"]["deferred"]
+    print(f"rounds {c['rounds']}, deferred answers {c['deferred']}, distinct project+file+title keys {n}")
+    if n:
+        lo, hi = wilson(k, n); print(f"re-raised later: {k}/{n} = {k/n:.1%} (Wilson 95% {lo:.1%}-{hi:.1%})")
+    if m:
+        lo, hi = wilson(dd, m); print(f"re-asks answered deferred again: {dd}/{m} = {dd/m:.1%} (Wilson 95% {lo:.1%}-{hi:.1%})")
+    print("re-asks by answer:", dict(c["reasks"]))
+
+
+if __name__ == "__main__":
+    main()
