@@ -15473,6 +15473,26 @@ class DeferredReaskTests(unittest.TestCase):
         c = self.m.count(self.root)
         self.assertEqual((c["keys"], c["reraised"], dict(c["reasks"])), (1, 0, {}))
 
+    def test_same_files_split_by_first_fresh_reraise_round(self):
+        """Each re-raised key goes by its first fresh re-raise: in diff / outside / unknown (no changed-file list)."""
+        def rnd(proj, sha, day, fid, title, disp, **rec):
+            d = os.path.join(self.root, proj, sha); os.makedirs(d)
+            with open(os.path.join(d, "review.json"), "w") as fh:
+                json.dump(dict({"status": "done", "started": f"2026-12-0{day}T00:00:00-05:00",
+                                "findings": [{"id": fid, "file": "a.py", "title": title}]}, **rec), fh)
+            with open(os.path.join(d, "answers.json"), "w") as fh:
+                json.dump({fid: {"disposition": disp}} if disp else {}, fh)
+        rnd("p", "s1", 1, "CR-1", "In", "deferred")
+        rnd("p", "s2", 2, "CR-2", "In", None, incremental={"files": ["a.py"]})
+        rnd("p", "s3", 3, "CR-3", "In", None, incremental={"files": ["b.py"]})          # later round: ignored
+        rnd("q", "s1", 1, "CR-4", "Out", "deferred")
+        rnd("q", "s2", 2, "CR-5", "Out", None, coverage={"chunks": [{"files": ["b.py"]}]})
+        rnd("r", "s1", 1, "CR-6", "Unk", "deferred")
+        rnd("r", "s2", 2, "CR-7", "Unk", None)
+        c = self.m.count(self.root)
+        self.assertEqual(c["reraised"], 3)
+        self.assertEqual(dict(c["where"]), {"in diff": 1, "outside": 1, "unknown": 1})
+
     def test_main_quotes_wilson_only_from_60(self):
         import contextlib, io
         f = lambda i: {"id": i, "file": "a.py", "title": "T"}
