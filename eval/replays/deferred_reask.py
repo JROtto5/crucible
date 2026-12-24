@@ -10,13 +10,13 @@ A copy is not a re-ask: an incremental round carries a finding (`carried_from` o
 (`carried_from` on the answer) forward without a reviewer raising it or a person answering it. Those go in their own
 "carried" bucket, a key re-raised only by copies is not "re-raised", and only a fresh deferral seeds a key (self-review
 of e23b5fa, CR-c5413ed0: 52 of the first 72 "deferred again" were copies). Rounds are ordered by `stats.when` (finished,
-else started, in the reader's zone), not the raw text: the store mixes -05:00, +01:00 and naive stamps (CR-8c82d9f6).
+else started, in the reader's zone, dated by `_written` as stats does), not the raw text: the store mixes -05:00, +01:00 and naive stamps (CR-8c82d9f6).
 Exact-title matching only, so a reworded re-raise is missed: both counts are lower bounds.
 Prints rounds, deferred answers, keys, re-raised keys and re-asks deferred again, each with a Wilson 95% interval."""
 import argparse, collections, glob, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from crucible.stats import when  # noqa: E402
+from crucible.stats import QUOTE_N, _written, when  # noqa: E402
 
 
 def rj(p, d=None):
@@ -56,7 +56,7 @@ def count(store):
         if not isinstance(d, dict) or d.get("status") != "done":
             continue
         a = rj(os.path.join(os.path.dirname(p), "answers.json"), {}) or {}
-        rounds.append((when(d, os.path.getmtime(p)) or "", p.split(os.sep)[-3], d.get("findings") or [], a))
+        rounds.append((when(d, _written(p)) or "", p.split(os.sep)[-3], d.get("findings") or [], a))
     rounds.sort(key=lambda r: r[0])
     out = {"rounds": len(rounds), "deferred": 0, "carried_deferred": 0, "keys": 0, "reraised": 0,
            "reasks": collections.Counter()}
@@ -96,7 +96,7 @@ def main(argv=None):
         lo, hi = wilson(k, n); print(f"re-raised later: {k}/{n} = {k/n:.1%} (Wilson 95% {lo:.1%}-{hi:.1%})")
     if m:
         lo, hi = wilson(dd, m)
-        ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if m >= 60 else "too few to quote"
+        ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if m >= QUOTE_N else "too few to quote"
         print(f"fresh re-asks answered deferred again: {dd}/{m} = {dd/m:.1%} ({ci})")
     print("re-asks by answer (carried = copies, not re-asks):", dict(c["reasks"]))
 

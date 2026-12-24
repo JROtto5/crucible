@@ -15460,7 +15460,7 @@ class DeferredReaskTests(unittest.TestCase):
         self.assertIn("1/1 = 100.0% (too few to quote)", out.getvalue())
         self.assertIn("re-raised later: 1/1", out.getvalue())
         for i in range(3, 63):      # 60 more re-asks, all deferred: now the interval is quoted
-            self._round("p", f"s{i}", f"2026-12-03T00:{i:02d}:00-05:00", [f(f"CR-{i}")], {f"CR-{i}": {"disposition": "deferred"}})
+            self._round("p", f"s{i}", f"2026-12-03T{i // 60:02d}:{i % 60:02d}:00-05:00", [f(f"CR-{i}")], {f"CR-{i}": {"disposition": "deferred"}})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.m.main(["--store", self.root])
