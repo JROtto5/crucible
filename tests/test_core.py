@@ -15487,11 +15487,13 @@ class DeferredReaskTests(unittest.TestCase):
         rnd("p", "s3", 3, "CR-3", "In", None, incremental={"files": ["b.py"]})          # later round: ignored
         rnd("q", "s1", 1, "CR-4", "Out", "deferred")
         rnd("q", "s2", 2, "CR-5", "Out", None, coverage={"chunks": [{"files": ["b.py"]}]})
+        rnd("m", "s1", 1, "CR-8", "Chunk2", "deferred")                                # union of every chunk
+        rnd("m", "s2", 2, "CR-9", "Chunk2", None, coverage={"chunks": [{"files": ["b.py"]}, {"files": ["a.py"]}]})
         rnd("r", "s1", 1, "CR-6", "Unk", "deferred")
         rnd("r", "s2", 2, "CR-7", "Unk", None)
         c = self.m.count(self.root)
-        self.assertEqual(c["reraised"], 3)
-        self.assertEqual(dict(c["where"]), {"in diff": 1, "outside": 1, "unknown": 1})
+        self.assertEqual(c["reraised"], 4)
+        self.assertEqual(dict(c["where"]), {"in diff": 2, "outside": 1, "unknown": 1})
 
     def test_main_quotes_wilson_only_from_60(self):
         import contextlib, io
