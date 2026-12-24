@@ -110,7 +110,9 @@ def main(argv=None):
     print(f"rounds {c['rounds']}, fresh deferred answers {c['deferred']} (+{c['carried_deferred']} carried copies), "
           f"distinct project+file+title keys {n}")
     if n:
-        lo, hi = wilson(k, n); print(f"re-raised later: {k}/{n} = {k/n:.1%} (Wilson 95% {lo:.1%}-{hi:.1%})")
+        lo, hi = wilson(k, n)
+        ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if n >= QUOTE_N else "too few to quote"
+        print(f"re-raised later: {k}/{n} = {k/n:.1%} ({ci})")
     if m:
         lo, hi = wilson(dd, m)
         ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if m >= QUOTE_N else "too few to quote"
