@@ -15,7 +15,8 @@ Same-files split (BLAZE C3's unit, 12-24): each re-raised key is put by its firs
 its file is in that round's changed files (`incremental.files`, else every `coverage.chunks[].files`), "outside" when the
 round lists changed files without it, "unknown" when the round lists none.
 Exact-title matching only, so a reworded re-raise is missed: both counts are lower bounds.
-Prints rounds, deferred answers, keys, re-raised keys and re-asks deferred again, each with a Wilson 95% interval."""
+Prints rounds, deferred answers and keys; re-raised keys and re-asks deferred again (Wilson 95% when n >= QUOTE_N);
+the same-files split of re-raised keys; and re-asks by answer."""
 import argparse, collections, glob, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -115,8 +116,8 @@ def main(argv=None):
         ci = f"Wilson 95% {lo:.1%}-{hi:.1%}" if m >= QUOTE_N else "too few to quote"
         print(f"fresh re-asks answered deferred again: {dd}/{m} = {dd/m:.1%} ({ci})")
     if k:
-        print("re-raised keys by first fresh re-raise round (file in its changed files):", dict(c["where"]),
-              "(too few to quote)" if k < QUOTE_N else "")
+        print("re-raised keys by first fresh re-raise round (file in its changed files):", str(dict(c["where"]))
+              + (" (too few to quote)" if k < QUOTE_N else ""))
     print("re-asks by answer (carried = copies, not re-asks):", dict(c["reasks"]))
 
 
