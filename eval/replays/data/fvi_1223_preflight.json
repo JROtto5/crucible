@@ -1,8 +1,8 @@
 {
  "written": "2026-12-24T21:1x-05:00",
- "host": "ax1 (not blaze-3)",
+ "host": "ax1 + blaze-3",
  "model_calls": 0,
- "note": "U/T from the stored round: files=coverage.files, T=len(incremental.files), U=files-T. Resolution checked only where a clone exists on ax1 (lutris); the other 15 heads are unchecked, to be done on blaze-3 before launch.",
+ "note": "U/T from the stored round: files=coverage.files, T=len(incremental.files), U=files-T. Resolution checked only where a clone exists on ax1 (lutris); the other 15 heads are unchecked, to be done on blaze-3 before launch. 2026-12-25 00:06 ET: the 15 checked with `git cat-file -e <sha>^{commit}` in local clones under blaze-3 ~/dragon/work (upstream-card on ax1 ~/dev/upstream-card), no fetch. resolves_blaze3 names the clone dir holding each object, null where none does. Unresolved heads need a read-only fetch of their PR refs before launch.",
  "heads": [
   {
    "id": "DavidoTek__ProtonUp-Qt@d7cea0ec1b6055af223a9eac2fe58654f1e0b894",
@@ -10,7 +10,11 @@
    "files": 5,
    "T": 3,
    "U": 2,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": null
+   }
   },
   {
    "id": "dev__upstream-card@c50fb5914cf776a7d68c642f2182927f7e7ae640",
@@ -18,7 +22,11 @@
    "files": 20,
    "T": 7,
    "U": 13,
-   "resolves_ax1": null
+   "resolves_ax1": {
+    "head": "~/dev/upstream-card",
+    "base": null
+   },
+   "resolves_blaze3": null
   },
   {
    "id": "flightlessmango__MangoHud@00cc8e9c247181d70fd675a46799d4ac91747844",
@@ -26,7 +34,11 @@
    "files": 4,
    "T": 1,
    "U": 3,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "mangohud",
+    "base": "mangohud"
+   }
   },
   {
    "id": "flightlessmango__MangoHud@f73e74077a74f709d16d9a72a9ccc9a7d688640c",
@@ -34,7 +46,11 @@
    "files": 4,
    "T": 2,
    "U": 2,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": "mangohud"
+   }
   },
   {
    "id": "gabrie30__ghorg@164378904aa404572f753168192a66ba5d201fcf",
@@ -42,7 +58,11 @@
    "files": 6,
    "T": 4,
    "U": 2,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": null
+   }
   },
   {
    "id": "gitpython-developers__GitPython@5ffee6c00aea4faad42622932f6f6e4fc6c22621",
@@ -50,7 +70,11 @@
    "files": 3,
    "T": 2,
    "U": 1,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "gitpython",
+    "base": "gitpython"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@0e270146945f7844f453f6643b996a4f353e421b",
@@ -58,7 +82,11 @@
    "files": 10,
    "T": 2,
    "U": 8,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@2b0a7e0de3f86d936e8b31ddcd4453d41b3f4e00",
@@ -66,7 +94,11 @@
    "files": 2,
    "T": 1,
    "U": 1,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "bvh-1006",
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@372f9d8e2967f1a5a62058486d9b44d5a0677388",
@@ -74,7 +106,11 @@
    "files": 9,
    "T": 1,
    "U": 8,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "bvh-946",
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@635443fdfd20c981bc16e97ae420aea411171b94",
@@ -82,7 +118,11 @@
    "files": 12,
    "T": 4,
    "U": 8,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@a237596a79d3978edd3276888febe1c0738adf42",
@@ -90,7 +130,11 @@
    "files": 10,
    "T": 2,
    "U": 8,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@b5f5296006fa603fac110712cca89c652cb658e4",
@@ -98,7 +142,11 @@
    "files": 2,
    "T": 1,
    "U": 1,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "bvh-1006",
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "gkjohnson__three-mesh-bvh@ce1be5a94e9a95bc73018c7f8677ed5c8f30bc2a",
@@ -106,7 +154,11 @@
    "files": 8,
    "T": 3,
    "U": 5,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": null,
+    "base": "bvh-1006"
+   }
   },
   {
    "id": "lutris__lutris@06076a378c58f292f2d21a9913462fd701bec86f",
@@ -169,7 +221,11 @@
    "files": 9,
    "T": 1,
    "U": 8,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "supavisor",
+    "base": "supavisor"
+   }
   },
   {
    "id": "supabase__supavisor@4f86229573136d1e9f6fb566865a31c199fbf9e1",
@@ -177,13 +233,28 @@
    "files": 4,
    "T": 1,
    "U": 3,
-   "resolves_ax1": null
+   "resolves_ax1": null,
+   "resolves_blaze3": {
+    "head": "supavisor-cancel",
+    "base": "supavisor"
+   }
   }
  ],
  "totals": {
   "U": 79,
   "T": 43,
-  "resolved": 5,
-  "unchecked": 15
- }
+  "resolved": 12,
+  "unchecked": 0,
+  "unresolved": 8
+ },
+ "unresolved": [
+  "DavidoTek__ProtonUp-Qt@d7cea0ec1b6055af223a9eac2fe58654f1e0b894",
+  "dev__upstream-card@c50fb5914cf776a7d68c642f2182927f7e7ae640",
+  "flightlessmango__MangoHud@f73e74077a74f709d16d9a72a9ccc9a7d688640c",
+  "gabrie30__ghorg@164378904aa404572f753168192a66ba5d201fcf",
+  "gkjohnson__three-mesh-bvh@0e270146945f7844f453f6643b996a4f353e421b",
+  "gkjohnson__three-mesh-bvh@635443fdfd20c981bc16e97ae420aea411171b94",
+  "gkjohnson__three-mesh-bvh@a237596a79d3978edd3276888febe1c0738adf42",
+  "gkjohnson__three-mesh-bvh@ce1be5a94e9a95bc73018c7f8677ed5c8f30bc2a"
+ ]
 }
