@@ -300,7 +300,7 @@
  ],
  "c3_window": {
   "since_utc": "2026-12-23T03:43:50Z",
-  "rule": "see eval/NOTES 12-23 registration amendment (3), 'How the preflight fields were made'",
+  "rule": "stored_round_utc = stats.when(review.json, stats._written(path)) with TZ=UTC; in window when >= since_utc. U/T re-read from the same files: all 20 unchanged since ccc68e7. Command: eval/NOTES 12-23 registration amendment (3).",
   "dated": "2026-12-25 02:3x ET, ax1, $0"
  },
  "unresolved_checked": "2026-12-25 03:2x ET, $0: upstream and JROtto5 fork gh commit lookups 422 for the 7 heads; upstream-card base 1d4af179 absent. Commands and search scope: eval/NOTES 12-23 registration amendment (3)."
