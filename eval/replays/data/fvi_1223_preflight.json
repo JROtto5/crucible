@@ -300,8 +300,8 @@
  ],
  "c3_window": {
   "since_utc": "2026-12-23T03:43:50Z",
-  "rule": "stored_round_utc = crucible.stats.when(review.json, stats._written(path)) read with TZ=UTC (finished stamp; legacy naive stamps get their writer offset from review.json mtime, else read as UTC); in window when >= since_utc. U/T re-read from the same review.json: all 20 unchanged since ccc68e7.",
+  "rule": "see eval/NOTES 12-23 registration amendment (3), 'How the preflight fields were made'",
   "dated": "2026-12-25 02:3x ET, ax1, $0"
  },
- "unresolved_checked": "2026-12-25 02:4x ET, $0: the 7 unresolved heads return 422 from `gh api repos/<upstream>/commits/<sha>` (upstream-card head c50fb591 exists on JROtto5/upstream-card, its base 1d4af179 does not), and none of the 8 objects (plus ProtonUp-Qt base c24d7d41, which GitHub has) is in any .git to depth 4 under ax1 ~/dev ~/dragon or blaze-3 ~/dragon ~/dev ~/work. Counted not run (unresolvable), n stays 20: eval/NOTES 12-23 registration amendment (3)."
+ "unresolved_checked": "2026-12-25 03:2x ET, $0: upstream and JROtto5 fork gh commit lookups 422 for the 7 heads; upstream-card base 1d4af179 absent. Commands and search scope: eval/NOTES 12-23 registration amendment (3)."
 }

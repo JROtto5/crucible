@@ -5142,15 +5142,26 @@ in the same unit, with both counts and both file totals. A U loss is claimed onl
 only (n = 20 heads, so h is too few to quote as a rate and is given as k of 20). The per-file rates are given as counts, not
 intervals. Head list, bar, outcomes and outputs are unchanged from the section above.
 
-**Amended 2026-12-25 02:5x ET, still before any spend (nothing launched; draw unchanged):** (3) **Unresolvable heads.** The $0
-preflight (`eval/replays/data/fvi_1223_preflight.json`, 3d9b165 + 9cf4f9b) found 8 of 20 heads whose commit can't be checked out:
-7 heads (ProtonUp-Qt d7cea0ec, MangoHud f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9) are on no
-GitHub repo (`gh api repos/<upstream>/commits/<sha>` 422) and in no clone on ax1 or blaze-3 (`git cat-file -e` over every .git
-to depth 4). They were local commits, amended or rebased before any push. The 8th, upstream-card c50fb591, exists, but its
-stored base 1d4af179 is gone. Rule, fixed now: an unresolvable head counts as **not run (unresolvable)**, listed by name, like
-the budget/coverage rule above. **n stays 20 and every bar is unchanged**, so at most 12 heads can reach h, and h >= 4 needs 4 of
-the 12 runnable heads. No re-draw: replacing them would keep only the heads that were pushed, which leaves out exactly the
-mid-work rounds where incremental review is most used. Expected spend falls to about 12 x $0.505 = $6. The $12 cap stands.
+**Amended 2026-12-25 02:5x ET (revised 03:2x after self-review CR-3f201844/CR-f117251e/CR-54eb8da2), still before any spend
+(nothing launched; draw unchanged):** (3) **Unresolvable heads.** The $0 preflight (`eval/replays/data/fvi_1223_preflight.json`,
+3d9b165 + 9cf4f9b) found 8 of 20 heads that can't be checked out at head and base. Seven heads (ProtonUp-Qt d7cea0ec, MangoHud
+f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9) were **not found by these checks**: `gh api
+repos/<upstream>/commits/<sha>` and `gh api repos/JROtto5/<repo>/commits/<sha>` both 422, and `git cat-file -e <sha>^{commit}` in
+every `.git` found by `find <root> -maxdepth 4 -name .git` under ax1 ~/dev ~/dragon and blaze-3 ~/dragon ~/dev ~/work finds none.
+The 8th is upstream-card: head c50fb591 resolves (ax1 ~/dev/upstream-card and JROtto5/upstream-card), but its stored base 1d4af179
+is in neither. Hosts other than ax1/blaze-3 and deeper paths were not searched. The store's branches.json puts all seven on named
+feature branches, which fits local commits rewritten before push, but that cause is **not confirmed** (no reflog or push record).
+Rule, fixed now: an unresolvable head counts as **not run (unresolvable)**, listed by name, like the budget/coverage rule above.
+The draw stays frozen: re-drawing after seeing which heads resolve would change a frozen draw, and either way only resolvable heads
+can be measured. **Scope, said up front:** the result covers resolvable heads only and supports no claim about the unresolvable
+ones, which look like mid-work rounds. **Reporting:** h is given both as k of 20 (the registered bands, unchanged) and as k of
+n_run (12 if all resolvable heads run). The bands are read on k of 20, so a lever (h >= 4) needs 4 of at most 12 heads. The h <= 1
+branch is written as "no incremental loss found on the resolvable heads" with k of n_run next to it, never as "incremental is
+fine". Expected spend falls to about 12 x $0.505 = $6. The $12 cap stands.
+**How the preflight fields were made ($0, rerunnable):** `stored_round_utc` = `TZ=UTC python3 -c` over each head's
+`~/.crucible/reviews/<repo>/<sha>/review.json` with `crucible.stats.when(rev, stats._written(path))`, `in_blaze_c3_window` =
+that stamp >= 2026-12-23T03:43:50Z (0 of 20; all 20 rounds finished 11-07..12-16). The resolve checks are the gh and cat-file
+commands above. These are one-off reads of a frozen draw, so no generator script is kept.
 **Population caveat for BLAZE and any later draw:** 8/20 is 40% (Wilson 95% 22-61%) of the drawn heads, so a full re-review of
 an old round can't be reproduced from the store alone on roughly that share. The store keeps neither the tree nor a patch.
 
