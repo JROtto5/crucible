@@ -5168,7 +5168,7 @@ for i in open("eval/replays/data/fvi_1223_draw.txt").read().split():
     print(i, stats.when(json.load(open(p)), stats._written(p)))
 PY
 ```
-That gives `stored_round_utc`; `in_blaze_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20). `stats.when` takes the
+That gives `stored_round_utc` (stored with a `Z` appended; the recipe prints the naive UTC stamp); `in_blaze_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20). `stats.when` takes the
 `finished` stamp and `util.local_stamp` converts it: a zoned stamp exactly; a naive (legacy) one gets its writer's offset from
 review.json's mtime only when the mtime falls 0..90 s after the stamp (rounded to the half hour) and `stats._written` did not
 return None (review.json rewritten by `crucible answer` within 120 s after answers.json); otherwise it is read as UTC here. At
