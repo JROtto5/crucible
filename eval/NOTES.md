@@ -5158,13 +5158,23 @@ ones, which look like mid-work rounds. **Reporting:** h is given both as k of 20
 n_run (12 if all resolvable heads run). The bands are read on k of 20, so a lever (h >= 4) needs 4 of at most 12 heads. The h <= 1
 branch is written as "no incremental loss found on the resolvable heads" with k of n_run next to it, never as "incremental is
 fine". Expected spend falls to about 12 x $0.505 = $6. The $12 cap stands.
-**How the preflight fields were made ($0, rerunnable from the crucible checkout):**
-`TZ=UTC python3 -c 'import json,os,sys; from crucible import stats; [print(i, stats.when(json.load(open(p)), stats._written(p))) for i in open("eval/replays/data/fvi_1223_draw.txt").read().split() for p in [os.path.expanduser("~/.crucible/reviews/%s/%s/review.json" % tuple(i.split("@")))]]'`
-gives `stored_round_utc`; `in_blaze_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20; all rounds finished 11-07..12-16).
-`stats.when` takes the `finished` stamp. A zoned stamp converts exactly. A naive (legacy) one gets its writer's offset from
-review.json's mtime, unless `stats._written` returns None because `crucible answer` rewrote review.json within 120 s after
-answers.json; then it is read as UTC here. U/T were re-read from the same review.json files at the same time: all 20 unchanged
-since ccc68e7. The resolve checks are the gh and cat-file commands above. One-off reads of a frozen draw, so no script is kept.
+**How the preflight fields were made ($0, rerunnable from the crucible checkout; output checked against the stored values):**
+```
+TZ=UTC python3 - <<'PY'
+import json, os
+from crucible import stats
+for i in open("eval/replays/data/fvi_1223_draw.txt").read().split():
+    p = os.path.expanduser("~/.crucible/reviews/%s/%s/review.json" % tuple(i.split("@")))
+    print(i, stats.when(json.load(open(p)), stats._written(p)))
+PY
+```
+That gives `stored_round_utc`; `in_blaze_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20). `stats.when` takes the
+`finished` stamp and `util.local_stamp` converts it: a zoned stamp exactly; a naive (legacy) one gets its writer's offset from
+review.json's mtime only when the mtime falls 0..90 s after the stamp (rounded to the half hour) and `stats._written` did not
+return None (review.json rewritten by `crucible answer` within 120 s after answers.json); otherwise it is read as UTC here. At
+most a 14 h error, and every round finished 11-07..12-16, at least 6 days before the window, so 0/20 does not depend on it.
+U/T were re-read from the same files at the same time: all 20 unchanged since ccc68e7. The resolve checks are the gh and
+cat-file commands above. One-off reads of a frozen draw, so no script is kept.
 **Population caveat for BLAZE and any later draw:** 8/20 is 40% (Wilson 95% 22-61%) of the drawn heads, so a full re-review of
 an old round can't be reproduced from the store alone on roughly that share. The store keeps neither the tree nor a patch.
 
