@@ -5208,3 +5208,15 @@ Per finding: **both heads resolve 184**, new head only 5, old head only 0, neith
 in 6 repos: crucible 89, colyseus/schema 33, lutris 48, colyseus 8, HeroicGamesLauncher 3, MangoHud 3. Crucible's own
 rounds are about half, so a 1120 rate is mostly crucible's own code; report it per repo as well as pooled. The 155 not
 measurable stay out by name (repo + head), with no re-draw. Unresolved heads in a partial clone are "not checked", not "gone".
+
+### 12-25 · carried-line check, first cut (COMMITMENTS:1126 → 1120)
+$0, no fetch. Draft /tmp/claude-1000/ck/carryline.py (not yet in eval/). For each carried finding whose `carried_from` head
+(stored as a **10-char short SHA**; prior round found by prefix, finding matched by CR id, else file+title) and new head
+both resolve in a non-partial clone named after the repo: **181** (vs 184 in 651fa8f; this cut maps by clone name).
+Excluded by name: 28 whose prior-round line is blank (mostly `line: 1` on PR drafts), 12 with the file or line missing at a
+head. Scored **n = 141**: the prior line's text (whitespace-normalised) sits at the forward-mapped line **132/141 at ±0
+(93.6%, Wilson 95% 88.3–96.6%)**, **134/141 within ±3 (95.0%, 90.1–97.6%)**. Per repo (±0 / ±3): crucible 66/67, 67/67;
+lutris 34/39, 35/39; colyseus/schema 23/26, 23/26; colyseus 8/8; MangoHud 1/1 (per-repo n < 60: too few to quote as rates).
+So `split_prev` offset mapping misplaces about 5–7% of carried lines; crucible's own code hides most of the misses.
+Caveat: a hit means the same text, not the same code construct (duplicate lines can score a false hit). Next: the 7 misses
+at ±3 by name, and whether re-finding by quoted text would fix them.
