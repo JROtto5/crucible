@@ -5199,3 +5199,12 @@ order (red on e23b5fa), Wilson only from n ≥ 60. Lesson for any "asked again" 
 Each of the 14 fresh re-raised keys is placed by its first fresh re-raise round: **12 in that round's changed files, 2
 outside**, 0 unknown (the round's changed files are `incremental.files`, else `coverage.chunks[].files`). n = 14: too few to
 quote. Rerun over 1,257 done rounds; 14/99 and 14/19 unchanged. Test: `test_same_files_split_by_first_fresh_reraise_round`.
+
+### 12-25 · carried-finding resolvability (sets n for the carried-line check, COMMITMENTS:1120)
+$0, no fetch. 339 carried findings (`carried_from` set) in 206 done rounds, 21 store repos; 407 distinct heads. Each head is
+tested with one `git cat-file --batch-check` per local non-partial clone (700 `.git` dirs to depth 5 under ~; **84 partial
+clones excluded**, because a miss there would lazy-fetch and git 2.43 has no GIT_NO_LAZY_FETCH). 225 of 407 heads resolve.
+Per finding: **both heads resolve 184**, new head only 5, old head only 0, neither 150. So 1120's measurable n = **184**,
+in 6 repos: crucible 89, colyseus/schema 33, lutris 48, colyseus 8, HeroicGamesLauncher 3, MangoHud 3. Crucible's own
+rounds are about half, so a 1120 rate is mostly crucible's own code; report it per repo as well as pooled. The 155 not
+measurable stay out by name (repo + head), with no re-draw. Unresolved heads in a partial clone are "not checked", not "gone".
