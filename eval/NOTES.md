@@ -5142,6 +5142,18 @@ in the same unit, with both counts and both file totals. A U loss is claimed onl
 only (n = 20 heads, so h is too few to quote as a rate and is given as k of 20). The per-file rates are given as counts, not
 intervals. Head list, bar, outcomes and outputs are unchanged from the section above.
 
+**Amended 2026-12-25 02:5x ET, still before any spend (nothing launched; draw unchanged):** (3) **Unresolvable heads.** The $0
+preflight (`eval/replays/data/fvi_1223_preflight.json`, 3d9b165 + 9cf4f9b) found 8 of 20 heads whose commit can't be checked out:
+7 heads (ProtonUp-Qt d7cea0ec, MangoHud f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9) are on no
+GitHub repo (`gh api repos/<upstream>/commits/<sha>` 422) and in no clone on ax1 or blaze-3 (`git cat-file -e` over every .git
+to depth 4). They were local commits, amended or rebased before any push. The 8th, upstream-card c50fb591, exists, but its
+stored base 1d4af179 is gone. Rule, fixed now: an unresolvable head counts as **not run (unresolvable)**, listed by name, like
+the budget/coverage rule above. **n stays 20 and every bar is unchanged**, so at most 12 heads can reach h, and h >= 4 needs 4 of
+the 12 runnable heads. No re-draw: replacing them would keep only the heads that were pushed, which leaves out exactly the
+mid-work rounds where incremental review is most used. Expected spend falls to about 12 x $0.505 = $6. The $12 cap stands.
+**Population caveat for BLAZE and any later draw:** 8/20 is 40% (Wilson 95% 22-61%) of the drawn heads, so a full re-review of
+an old round can't be reproduced from the store alone on roughly that share. The store keeps neither the tree nor a patch.
+
 ### 2026-12-23 · `deferred_reask.py`: deferred findings raised again later, 43 of 145; re-asks deferred again, 72 of 84 ($0)
 Our side of BLAZE's C3. Over 1,243 done rounds, 217 `deferred` answers make 145 distinct project+file+title keys (CR ids are
 per round, so a re-raise is matched by key, not id). **43 of 145** keys came back in a later round of the same project: 29.7%,
