@@ -15563,3 +15563,39 @@ class DeferredReaskTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CarriedLineTests(unittest.TestCase):
+    """eval/replays/carried_line.py: a carried finding's mapped line is checked against its earlier line's text."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import carried_line
+        self.m = carried_line
+        self.root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.root)
+
+    def _round(self, sha, findings):
+        d = os.path.join(self.root, "o__repo", sha); os.makedirs(d)
+        with open(os.path.join(d, "review.json"), "w") as fh:
+            json.dump({"status": "done", "sha": sha, "findings": findings}, fh)
+
+    def test_short_sha_prefix_blank_exclusion_and_miss_labels(self):
+        old = "def f():\n    x = 1\n\n    return x\ny = 2\nz = 3\nz = 3\n"
+        new = "# a\n# b\n# c\n# d\n# e\ndef f():\n    x = 1\n\n    return x\ny = 22\nz = 3\nz = 3\n"
+        repo = make_repo({"a.py": old}, {"a.py": new})
+        s1, s2 = sh(repo, "git", "rev-parse", "main"), sh(repo, "git", "rev-parse", "fix")
+        f = lambda i, line, **kw: dict({"id": i, "file": "a.py", "title": i, "line": line}, **kw)
+        self._round(s1, [f("hit", 2), f("near", 1), f("moved", 4), f("blank", 3), f("edit", 5), f("dup", 6)])
+        # carried_from is the short head: the earlier round's directory is found by prefix
+        c = lambda i, line: f(i, line, carried_from=s1[:7])
+        self._round(s2, [c("hit", 7), c("near", 8), c("moved", 4), c("blank", 8), c("edit", 10), c("dup", 3)])
+        res, per, misses = self.m.measure(self.root, {"repo": [repo]})
+        self.assertEqual((res["carried"], res["measurable"], res["blank_old_line"], res["scored"], res["hit0"], res["hit3"]),
+                         (6, 6, 1, 5, 1, 2))
+        self.assertEqual({m["file"] + ":" + str(m["line"]): m["cause"] for m in misses},
+                         {"a.py:4": "moved", "a.py:10": "edited", "a.py:3": "dup"})
+        self.assertEqual(next(m for m in misses if m["cause"] == "moved")["found_at"], [9])
+        # no clone holding both heads: counted as not measurable, nothing scored
+        res, _, _ = self.m.measure(self.root, {})
+        self.assertEqual((res["not_measurable"], res["scored"]), (6, 0))
