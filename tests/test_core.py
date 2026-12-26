@@ -2084,6 +2084,19 @@ class TestIncremental(unittest.TestCase):
         carried, _ = V.split_prev(prev2, {}, {}, "f" * 40)
         self.assertNotIn("draft_changed", carried[0])
 
+    def test_reverified_finding_keeps_its_code_line_and_drops_an_older_carry_tag(self):
+        """eval/NOTES 12-26: a finding within 3 lines of a change is re-verified, and it kept its old line number even
+        when lines above it moved, so the verifier and the report read other code (62 of 121 stored ones off by >3)."""
+        prev = [{"source": "review", "file": "a.js", "line": 12, "title": "just below", "carried_from": "0" * 10},
+                {"source": "review", "file": "a.js", "line": 10, "title": "inside the hunk"}]
+        # 5 lines added at the top, and old line 10 replaced: 12 sits 2 below that hunk, so it is re-verified
+        diff = ("diff --git a/a.js b/a.js\n--- a/a.js\n+++ b/a.js\n@@ -0,0 +1,5 @@\n+1\n+2\n+3\n+4\n+5\n"
+                "@@ -10 +15 @@\n-x\n+y\n")
+        carried, touched = V.split_prev(prev, D.changed_old_ranges(diff), D.hunks_old_new(diff), "f" * 40)
+        self.assertEqual(carried, [])
+        self.assertEqual({f["title"]: f["line"] for f in touched}, {"just below": 17, "inside the hunk": 10})
+        self.assertTrue(all("carried_from" not in f and f["reverified_from"] == "f" * 10 for f in touched))
+
     def test_absence_finding_reverified_when_its_anchor_changes(self):
         # ROADMAP item 1 (BLAZE exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
         # its own lines never change. It is re-verified when its anchor changed, and carried otherwise.

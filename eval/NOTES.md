@@ -5254,3 +5254,5 @@ Paper check of the fix (map the re-verified line with diff.map_line when the cit
 such findings in the scratch count, 72 are mappable and all 72 land within ±3 (57 do today), 0 made worse; the other
 47 sit inside a changed hunk (text gone in 43), where no offset helps and the verifier reads the code fresh.
 Next: that fix in split_prev, with a test, re-measured with `carried_line.py --reverified` on rounds after it lands.
+Landed in split_prev the same shift (see CHANGELOG 12-26); re-measure bar, set now: on re-verified findings from rounds
+after the fix, within ±3 should be at least the paper figure for mappable lines (72/72 there); counted once n >= 30.
