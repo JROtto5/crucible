@@ -2511,6 +2511,8 @@ def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None, draft_
     `draft_files`: the labels the PR draft went by, given only when its submitted text changed since prev_sha. A
     finding on the draft is then verified again (`draft_changed`): the draft is untracked, so no git range ever
     touches it, and before this an edited draft kept the old round's verdict on text it no longer has.
+    A re-verified finding moves to its line at HEAD when the cited line is outside a changed hunk (it keeps its number
+    inside one), and never keeps an earlier round's `carried_from`: only this round's carry sets it.
     Scanner and style findings are recomputed every time, so they are neither carried nor re-verified."""
     carried, touched = [], []
     changed, known, draft_files = set(changed), set(known or ()), set(draft_files)

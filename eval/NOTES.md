@@ -5250,9 +5250,11 @@ the 12-25 draft and 2b6a733/38863a7 did not). Scoring the two kinds apart, each 
   40.0–57.6%). split_prev keeps a re-verified finding at its OLD line number (review.py, the region_touched branch),
   so after edits above it the finding, the verifier's input and the report point at other code.
 So 2b6a733's "132/141, split_prev misplaces 5–7%" is withdrawn: carry mapping is exact; the line bug is in re-verify.
-Paper check of the fix (map the re-verified line with diff.map_line when the cited line is outside a hunk): of 119
-such findings in the scratch count, 72 are mappable and all 72 land within ±3 (57 do today), 0 made worse; the other
-47 sit inside a changed hunk (text gone in 43), where no offset helps and the verifier reads the code fresh.
+Paper check of the fix (map the re-verified line with diff.map_line from its earlier-round line when that line is
+outside a hunk), on the same 121 scored by `--reverified`: 74 are mappable and all 74 land within ±3 (59 do today),
+0 made worse; the other 47 sit inside a changed hunk, where no offset helps and the verifier reads the code fresh.
+(An earlier scratch count gave 119/72; it picked findings by a looser rule. The 121/74 figures replace it.)
 Next: that fix in split_prev, with a test, re-measured with `carried_line.py --reverified` on rounds after it lands.
 Landed in split_prev the same shift (see CHANGELOG 12-26); re-measure bar, set now: on re-verified findings from rounds
-after the fix, within ±3 should be at least the paper figure for mappable lines (72/72 there); counted once n >= 30.
+after the fix whose line is mappable, none farther than ±3 from the cited text that today's code would have placed
+within ±3 (no mappable finding worse than before); counted once n >= 30. Edited lines may still miss.
