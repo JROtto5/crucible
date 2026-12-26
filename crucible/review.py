@@ -2517,15 +2517,18 @@ def split_prev(findings, ranges, hunks, prev_sha, changed=(), known=None, draft_
     for f in findings:
         if f.get("source") != "review":
             continue
-        f = {k: v for k, v in f.items() if k not in ("anchor_changed", "draft_changed")}   # an earlier round's
+        # an earlier round's flags, and its carry tag: a finding carried once and re-verified now isn't a copy
+        f = {k: v for k, v in f.items() if k not in ("anchor_changed", "draft_changed", "carried_from")}
         if f["file"] in draft_files:                   # lines can't be mapped across an edit git never saw
             touched.append(dict(new_code(f), reverified_from=prev_sha[:10], draft_changed=True))
             continue
+        moved = diff_mod.map_line(hunks.get(f["file"], []), f["line"]) if f["file"] in hunks else f["line"]
         rs = ranges.get(f["file"], [])
         if rs and diff_mod.region_touched(rs, f["line"]):
-            touched.append(dict(new_code(f), reverified_from=prev_sha[:10]))
+            # near a change but outside its hunk, the old line still maps; it used to keep the old number, so after
+            # edits above it the verifier and the report read other code (eval/NOTES 12-26: 59 of 121 within 3 lines)
+            touched.append(dict(new_code(f), line=f["line"] if moved is None else moved, reverified_from=prev_sha[:10]))
             continue
-        moved = diff_mod.map_line(hunks.get(f["file"], []), f["line"]) if f["file"] in hunks else f["line"]
         anchor = absence_anchor(f)
         hit = anchor_hits(anchor, changed, known) if anchor is not None else []
         if hit:                                        # before the retry below, so a never-judged one keeps the flag
