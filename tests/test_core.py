@@ -15561,12 +15561,11 @@ class DeferredReaskTests(unittest.TestCase):
         self.assertIn("61/61 = 100.0% (Wilson 95% 94.1%-100.0%)", out.getvalue())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class CarriedLineTests(unittest.TestCase):
     """eval/replays/carried_line.py: a carried finding's mapped line is checked against its earlier line's text."""
+
+    OLD = "def f():\n    x = 1\n\n    return x\ny = 2\nz = 3\nz = 3\n"
+    NEW = "# a\n# b\n# c\n# d\n# e\ndef f():\n    x = 1\n\n    return x\ny = 22\nz = 3\nz = 3\n"
 
     def setUp(self):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
@@ -15574,28 +15573,75 @@ class CarriedLineTests(unittest.TestCase):
         import carried_line
         self.m = carried_line
         self.root = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.root)
+        self.repo = make_repo({"a.py": self.OLD}, {"a.py": self.NEW})
+        self.s1, self.s2 = sh(self.repo, "git", "rev-parse", "main"), sh(self.repo, "git", "rev-parse", "fix")
 
-    def _round(self, sha, findings):
+    def _round(self, sha, findings, frm=None):
         d = os.path.join(self.root, "o__repo", sha); os.makedirs(d)
         with open(os.path.join(d, "review.json"), "w") as fh:
-            json.dump({"status": "done", "sha": sha, "findings": findings}, fh)
+            json.dump({"status": "done", "sha": sha, "findings": findings,
+                       **({"incremental": {"from": frm}} if frm else {})}, fh)
 
-    def test_short_sha_prefix_blank_exclusion_and_miss_labels(self):
-        old = "def f():\n    x = 1\n\n    return x\ny = 2\nz = 3\nz = 3\n"
-        new = "# a\n# b\n# c\n# d\n# e\ndef f():\n    x = 1\n\n    return x\ny = 22\nz = 3\nz = 3\n"
-        repo = make_repo({"a.py": old}, {"a.py": new})
-        s1, s2 = sh(repo, "git", "rev-parse", "main"), sh(repo, "git", "rev-parse", "fix")
-        f = lambda i, line, **kw: dict({"id": i, "file": "a.py", "title": i, "line": line}, **kw)
-        self._round(s1, [f("hit", 2), f("near", 1), f("moved", 4), f("blank", 3), f("edit", 5), f("dup", 6)])
+    @staticmethod
+    def _f(i, line, **kw):
+        return dict({"id": i, "file": "a.py", "title": i, "line": line}, **kw)
+
+    def test_short_sha_prefix_blank_exclusion_window_edges_and_miss_labels(self):
+        f, s1 = self._f, self.s1
+        self._round(s1, [f("hit", 2), f("near", 1), f("edge3", 2), f("edge4", 2), f("up3", 2), f("up4", 2),
+                         f("moved", 4), f("blank", 3),
+                         f("edit", 5), f("dup", 6)])
         # carried_from is the short head: the earlier round's directory is found by prefix
-        c = lambda i, line: f(i, line, carried_from=s1[:7])
-        self._round(s2, [c("hit", 7), c("near", 8), c("moved", 4), c("blank", 8), c("edit", 10), c("dup", 3)])
-        res, per, misses = self.m.measure(self.root, {"repo": [repo]})
+        c = lambda i, line: f(i, line, carried_from=s1[:10])
+        # "x = 1" sits at new line 7: 10 and 4 are exactly 3 away (hit), 11 and 3 are 4 away (miss)
+        self._round(self.s2, [c("hit", 7), c("near", 8), c("edge3", 10), c("edge4", 11), c("up3", 4), c("up4", 3),
+                              c("moved", 4), c("blank", 8),
+                              c("edit", 10), c("dup", 3)], frm=s1)
+        res, per, misses = self.m.measure(self.root, {"repo": [self.repo]})
         self.assertEqual((res["carried"], res["measurable"], res["blank_old_line"], res["scored"], res["hit0"], res["hit3"]),
-                         (6, 6, 1, 5, 1, 2))
-        self.assertEqual({m["file"] + ":" + str(m["line"]): m["cause"] for m in misses},
-                         {"a.py:4": "moved", "a.py:10": "edited", "a.py:3": "dup"})
-        self.assertEqual(next(m for m in misses if m["cause"] == "moved")["found_at"], [9])
+                         (10, 10, 1, 9, 1, 4))
+        self.assertEqual({m["id"]: (m["line"], m["cause"]) for m in misses},
+                         {"edge4": (11, "moved"), "up4": (3, "moved"), "moved": (4, "moved"), "edit": (10, "edited"),
+                          "dup": (3, "dup")})
+        self.assertEqual(next(m for m in misses if m["id"] == "moved")["found_at"], [9])
         # no clone holding both heads: counted as not measurable, nothing scored
         res, _, _ = self.m.measure(self.root, {})
-        self.assertEqual((res["not_measurable"], res["scored"]), (6, 0))
+        self.assertEqual((res["not_measurable"], res["scored"]), (10, 0))
+
+    def test_stale_tag_is_not_scored_as_carried_and_reverified_is_its_own_kind(self):
+        """A finding carried once and re-verified later keeps the older carried_from (routing.carried_here)."""
+        f, s1 = self._f, self.s1
+        self._round(s1, [f("rv", 2), f("cr", 1)])
+        self._round(self.s2, [f("rv", 2, carried_from="0123456789", reverified_from=s1[:10]),
+                              f("cr", 6, carried_from=s1[:10])], frm=s1)
+        res, _, _ = self.m.measure(self.root, {"repo": [self.repo]})
+        self.assertEqual((res["stale_tag"], res["carried"], res["scored"], res["hit0"]), (1, 1, 1, 1))
+        res, _, misses = self.m.measure(self.root, {"repo": [self.repo]}, "reverified")
+        self.assertEqual((res["reverified"], res["scored"], res["hit3"]), (1, 1, 0))   # left at line 2; now at 7
+        self.assertEqual(misses[0]["found_at"], [7])
+
+    def test_ambiguous_short_head_has_no_prior_round(self):
+        f, s1 = self._f, self.s1
+        self._round(s1, [f("hit", 2)])
+        self._round(s1[:10] + "f" * 30, [f("hit", 2)])                       # a second stored head, same prefix
+        self._round(self.s2, [f("hit", 7, carried_from=s1[:10])], frm=s1[:10])   # a round that stored the short head
+        res, _, _ = self.m.measure(self.root, {"repo": [self.repo]})
+        self.assertEqual((res["no_prior_finding"], res["scored"]), (1, 0))
+
+    def test_main_quotes_wilson_only_from_quote_n(self):
+        import collections, contextlib, io
+        from crucible.stats import QUOTE_N
+        def run(n):
+            res = collections.Counter(carried=n, scored=n, hit0=n, hit3=n)
+            out = io.StringIO()
+            with _mock.patch.object(self.m, "measure", return_value=(res, {}, [])), \
+                    _mock.patch.object(self.m, "find_clones", return_value={}), contextlib.redirect_stdout(out):
+                self.m.main(["--store", self.root, "--search"])
+            return out.getvalue()
+        self.assertIn(f"hit0 {QUOTE_N - 1}/{QUOTE_N - 1} too few to quote", run(QUOTE_N - 1))
+        self.assertIn(f"hit3 {QUOTE_N}/{QUOTE_N} Wilson95", run(QUOTE_N))
+
+
+if __name__ == "__main__":
+    unittest.main()
+

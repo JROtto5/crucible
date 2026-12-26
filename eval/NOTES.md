@@ -5237,3 +5237,20 @@ offset was never applied (or computed as 0) although lines above changed by 5–
 re-finding by the prior line's text would fix 5 of 7 uniquely (mame has two candidates; assert.ts has none). The three
 lutris prefix.py rows are one finding carried across three heads, so the 7 are 5 distinct findings.
 Next (1127): land the script as eval/carried_line.py with a fixture test; then check why split_prev returned offset 0 here.
+
+### 12-26 · carried-line check corrected: the 7 misses were never carried (eval/replays/carried_line.py)
+$0, no fetch. Landed as `eval/replays/carried_line.py` (6be510c, then the fix-up). Why split_prev "returned offset 0" on the 7:
+it never ran on them. Each of the 7 has a `carried_from` that is NOT its round's `incremental.from`: an older round's tag
+on a finding that this round **re-verified** (`reverified_from` = this round's previous head), because its cited lines
+were within 3 of a change. 16 findings in the store carry such a stale tag (routing.carried_here already ignores it;
+the 12-25 draft and 2b6a733/38863a7 did not). Scoring the two kinds apart, each against the round it came from:
+- **carried this round** (`carried_from` = `incremental.from`): **128/128 at the mapped line** (Wilson 97.1–100%),
+  323 in store, 156 not measurable, 27 blank, 12 file/line missing. split_prev's offset mapping is exact.
+- **re-verified this round** (`--reverified`): **40/121 at the stored line, 59/121 within ±3** (Wilson 25.3–41.8% /
+  40.0–57.6%). split_prev keeps a re-verified finding at its OLD line number (review.py, the region_touched branch),
+  so after edits above it the finding, the verifier's input and the report point at other code.
+So 2b6a733's "132/141, split_prev misplaces 5–7%" is withdrawn: carry mapping is exact; the line bug is in re-verify.
+Paper check of the fix (map the re-verified line with diff.map_line when the cited line is outside a hunk): of 119
+such findings in the scratch count, 72 are mappable and all 72 land within ±3 (57 do today), 0 made worse; the other
+47 sit inside a changed hunk (text gone in 43), where no offset helps and the verifier reads the code fresh.
+Next: that fix in split_prev, with a test, re-measured with `carried_line.py --reverified` on rounds after it lands.
