@@ -1,17 +1,24 @@
-"""carried_line.py [--store DIR] [--misses] : does a carried finding still point at the same code line?
+"""carried_line.py [--store DIR] [--reverified] [--misses] : does a carried finding still point at the same code line?
 
 COMMITMENTS:1120 (eval/NOTES 12-25/12-26). Read-only, $0, no fetch. An incremental round copies a finding forward
-(`carried_from` = the earlier round's head) and maps its line with split_prev's offset. For each carried finding in a
+(`carried_from` = the earlier round's head) and maps its line with split_prev's offset. For each such finding in a
 done review.json under the store (reviews/<project>/<head>/), find a local full clone (not partial) of the project
 that holds both heads, take the finding's line in the earlier round (same CR id, else same file + title), and compare
 the normalised text (whitespace collapsed) of that line at the earlier head with the text at the mapped line at the
 new head: a hit at ±0 is the mapped line itself, a hit at ±3 is any line within 3 of it.
+"Carried" means carried by THIS round: `carried_from` equals the round's `incremental.from` (routing.carried_here).
+A finding carried once and re-verified in a later round keeps that older tag; it is counted as `stale_tag` and not
+scored (all 7 misses of the 12-25 first cut were such). `--reverified` scores those re-verified findings instead
+(`reverified_from` equals this round's `incremental.from`), against the same earlier round.
 Excluded before scoring, each counted by name: no resolvable clone (not measurable), no unique earlier round or no
 matching earlier finding, a file or line missing at either head, and a blank earlier line (nothing to match).
 A miss at ±3 is labelled `moved` (the text is elsewhere in the new file), `edited` (it is nowhere), or `dup` (the text
 occurs more than once in the earlier file, so a match would be ambiguous). The earlier round's directory is found by
-prefix, so a short `carried_from` resolves when exactly one stored head starts with it."""
-import argparse, collections, glob, json, math, os, subprocess
+prefix, so a short head resolves when exactly one stored head starts with it. Wilson 95% only from stats.QUOTE_N."""
+import argparse, collections, glob, json, os, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from crucible.stats import QUOTE_N, wilson  # noqa: E402
 
 ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0")
 
@@ -24,30 +31,26 @@ def rj(p, d=None):
         return d
 
 
-def wilson(k, n, z=1.96):
-    if not n:
-        return (0.0, 0.0)
-    p = k / n
-    c = (p + z * z / (2 * n)) / (1 + z * z / n)
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return (max(0.0, c - h), min(1.0, c + h))
-
-
 def norm(x):
     return " ".join(x.split())
 
 
-def carried(root):
-    """(project, finding, new head) for every carried finding in a done round."""
+def carried(root, kind="carried"):
+    """(project, finding, new head, earlier head) for every finding of `kind` in a done incremental round:
+    "carried" = carried_from is this round's incremental.from, "reverified" = reverified_from is, "stale_tag" = a
+    carried_from that isn't (an older round's tag on a finding re-verified since)."""
     out = []
     for p in sorted(glob.glob(os.path.join(root, "*", "*", "review.json"))):
         d = rj(p) or {}
-        if d.get("status") != "done":
+        frm = (d.get("incremental") or {}).get("from") or ""
+        if d.get("status") != "done" or not frm:
             continue
         proj = p.split(os.sep)[-3]
         for f in d.get("findings") or []:
-            if f.get("carried_from"):
-                out.append((proj, f, d.get("sha") or p.split(os.sep)[-2]))
+            here = {"carried": f.get("carried_from") == frm[:10], "reverified": f.get("reverified_from") == frm[:10],
+                    "stale_tag": bool(f.get("carried_from")) and f.get("carried_from") != frm[:10]}
+            if here[kind]:
+                out.append((proj, f, d.get("sha") or p.split(os.sep)[-2], frm))
     return out
 
 
@@ -70,12 +73,12 @@ def prior(root, proj, old, f):
         next((g for g in fs if g.get("file") == f.get("file") and g.get("title") == f.get("title")), None)
 
 
-def measure(root, clones):
+def measure(root, clones, kind="carried"):
     """clones: project name (the part after `owner__`) -> candidate clone dirs. Returns (counts, per project, misses)."""
     res, per, misses = collections.Counter(), collections.defaultdict(collections.Counter), []
-    for proj, f, new in carried(root):
-        res["carried"] += 1
-        old = f["carried_from"]
+    res["stale_tag"] = len(carried(root, "stale_tag"))
+    for proj, f, new, old in carried(root, kind):
+        res[kind] += 1
         name = proj.split("__", 1)[-1]
         c = next((c for c in clones.get(name, []) if has(c, old) and has(c, new)), None)
         if not c:
@@ -100,7 +103,7 @@ def measure(root, clones):
         if not k3:
             occ = [i + 1 for i, x in enumerate(B) if norm(x) == t]
             cause = "dup" if sum(norm(x) == t for x in A) > 1 else ("moved" if occ else "edited")
-            misses.append({"project": proj, "head": new, "file": f.get("file"), "line": nl, "old_line": ol,
+            misses.append({"project": proj, "head": new, "id": f.get("id"), "file": f.get("file"), "line": nl, "old_line": ol,
                            "found_at": occ[:4], "cause": cause})
         res["scored"] += 1; res["hit0"] += k0; res["hit3"] += k3
         per[proj]["n"] += 1; per[proj]["hit0"] += k0; per[proj]["hit3"] += k3
@@ -131,15 +134,17 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--store", default=os.path.expanduser("~/.crucible/reviews"))
     ap.add_argument("--search", nargs="*", default=[os.path.expanduser("~"), "/mnt"], help="where to look for clones")
+    ap.add_argument("--reverified", action="store_true", help="score findings re-verified this round, not carried")
     ap.add_argument("--misses", action="store_true", help="print each ±3 miss")
     a = ap.parse_args(argv)
-    names = {p.split("__", 1)[-1] for p, _, _ in carried(a.store)}
-    res, per, misses = measure(a.store, find_clones(names, [b for b in a.search if os.path.isdir(b)]))
+    kind = "reverified" if a.reverified else "carried"
+    names = {p.split("__", 1)[-1] for p, _, _, _ in carried(a.store, kind)}
+    res, per, misses = measure(a.store, find_clones(names, [b for b in a.search if os.path.isdir(b)]), kind)
     print(dict(res))
-    if res["scored"]:
-        for k in ("hit0", "hit3"):
-            lo, hi = wilson(res[k], res["scored"])
-            print(f"{k} {res[k]}/{res['scored']} Wilson95 {100 * lo:.1f}-{100 * hi:.1f}%")
+    n = res["scored"]
+    for k in ("hit0", "hit3") if n else ():
+        lo, hi = wilson(res[k], n)
+        print(f"{k} {res[k]}/{n} " + (f"Wilson95 {100 * lo:.1f}-{100 * hi:.1f}%" if n >= QUOTE_N else "too few to quote"))
     for p in sorted(per):
         print(p, dict(per[p]))
     for m in misses if a.misses else []:
