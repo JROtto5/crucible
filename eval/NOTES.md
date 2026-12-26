@@ -5220,3 +5220,20 @@ lutris 34/39, 35/39; colyseus/schema 23/26, 23/26; colyseus 8/8; MangoHud 1/1 (p
 So `split_prev` offset mapping misplaces about 5–7% of carried lines; crucible's own code hides most of the misses.
 Caveat: a hit means the same text, not the same code construct (duplicate lines can score a false hit). Next: the 7 misses
 at ±3 by name, and whether re-finding by quoted text would fix them.
+
+### 12-26 · carried-line check, the 7 misses at ±3 by name (COMMITMENTS:1128 → 1120)
+$0, no fetch. Same draft plus a miss printout (/tmp/claude-1000/ck/carryline_miss.py); totals reproduce 2b6a733 exactly
+(181 measurable, n = 141, 132 at ±0, 134 within ±3). Cause = **moved** if the prior line's text is elsewhere in the new
+file, **edited** if it is nowhere in it, **dup** if it occurs more than once in the old file (none did).
+- colyseus/schema 555a1eee44 `src/encoder/Root.ts:191` → text now at 183: moved
+- colyseus/schema 555a1eee44 `src/encoding/assert.ts:68` → text gone: edited
+- colyseus/schema 555a1eee44 `test/Encoder.test.ts:70` → text now at 61: moved
+- lutris d6145c70e8 `lutris/util/wine/prefix.py:243` → text now at 262: moved
+- lutris 0f9bf32a69 `lutris/util/wine/prefix.py:243` → text now at 265: moved
+- lutris 406ddb44af `lutris/util/wine/prefix.py:243` → text now at 262: moved
+- lutris 9fda3b5f39 `lutris/runners/mame.py:289` → text now at 294 and 297: moved (two candidates)
+6 moved, 1 edited, 0 dup: too few to quote as rates. **In all 7 the mapped line equals the prior line number**, so the
+offset was never applied (or computed as 0) although lines above changed by 5–22. Each move stays in the same file, so
+re-finding by the prior line's text would fix 5 of 7 uniquely (mame has two candidates; assert.ts has none). The three
+lutris prefix.py rows are one finding carried across three heads, so the 7 are 5 distinct findings.
+Next (1127): land the script as eval/carried_line.py with a fixture test; then check why split_prev returned offset 0 here.
