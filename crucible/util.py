@@ -41,6 +41,11 @@ class Failed(Exception):
     """A review step failed in a way that must be recorded, not crash."""
 
 
+class Stopped(BaseException):
+    """The process was told to stop (SIGTERM) mid-review. A BaseException, so the many `except Failed` / `except
+    Exception` guards inside a review can't swallow it and carry on; run_review records it as a failure, then exits."""
+
+
 class NoStructuredOutput(Failed):
     """The model finished normally but never got a schema-valid StructuredOutput call through (it answered in prose).
     `text` is that prose answer, so a caller can salvage it."""
