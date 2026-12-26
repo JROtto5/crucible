@@ -5258,3 +5258,20 @@ Next: that fix in split_prev, with a test, re-measured with `carried_line.py --r
 Landed in split_prev the same shift (see CHANGELOG 12-26); re-measure bar, set now: on re-verified findings from rounds
 after the fix whose line is mappable, none farther than ±3 from the cited text that today's code would have placed
 within ±3 (no mappable finding worse than before); counted once n >= 30. Edited lines may still miss.
+
+### 12-26 · cost bars for the open ROADMAP items (answers BLAZE 12-26 technique 2; COMMITMENTS:1132)
+$0, read only. Open `- [ ]` items in ROADMAP.md at a43f81e: n = 13. **With a written cost bar: 0 of 13** (too few to
+quote as a rate). Line 8 states a measured cost per held-up finding ($0.63 vs $0.99), not a bar. Each now gets a bar or
+"close" (line numbers are ROADMAP.md at a43f81e):
+- L8 model choice: replay cap $15; switch models only if, on ≥ 20 pairs, the other arm holds up ≥ as many findings at ≤ the cost per held-up finding. Keep.
+- L9 20 labelled merged PRs: one paid run, cap $40 (20 × $2), bars written before spend; folds into the 20-head fvi run. Keep.
+- L10 fixture eval to 30+: writing cases $0; each eval run cap $10. Keep.
+- L14 incremental measured: $0 store replay (carried_line.py --reverified, n ≥ 30 bar from 82c0b7a); a paid replay of ≥ 5 rounds capped at $5. Keep.
+- L15 falsifiers next to each gate: close as an item; it is a working rule checked at self-review, not a build.
+- L18 a regression test per false-positive class: close as an item; open-ended list, each new class is filed when seen ($0).
+- L24 verifier probes without network isolation: $0 model spend, ≤ 1 shift; safety item, no spend bar needed. Keep.
+- L37 2026-11-04 baseline: close; a dated measurement, not a task.
+- L51 worked example report: $0 (reuse a stored public round), ≤ 1 shift. Keep.
+- L54 recorded terminal demo: ≤ $2 for one paid round, only after L51. Keep.
+- L58, L59, L67 stubbed tests (evalrun.write_results; nit-hold re-check; no `gh` write verb): $0, ≤ 1 hour each. Keep.
+Result: 10 bars, 3 close. Next: mark L15, L18 and L37 closed in ROADMAP.md with a pointer here.
