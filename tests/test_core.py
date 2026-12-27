@@ -15658,3 +15658,44 @@ class CarriedLineTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class FviResolveCheckTests(unittest.TestCase):
+    """eval/replays/fvi_resolve_check.py: each run head and its base must be a commit in a repo under the roots."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays"))
+        self.addCleanup(sys.path.pop, 0)
+        import fvi_resolve_check
+        self.m = fvi_resolve_check
+        self.repo = make_repo({"a.py": "x = 1\n"}, {"a.py": "x = 2\n"})
+        self.base, self.head = sh(self.repo, "git", "rev-parse", "main"), sh(self.repo, "git", "rev-parse", "fix")
+        self.gone = "f" * 40
+        fd, self.pre = tempfile.mkstemp(suffix=".json"); os.close(fd)
+        self._write([("o__r@" + self.head, self.base)], [])
+
+    def _write(self, heads, unresolved):
+        with open(self.pre, "w") as fh:
+            json.dump({"heads": [{"id": i, "base": b} for i, b in heads], "unresolved": unresolved}, fh)
+
+    def _run(self, *args):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = self.m.main(["--preflight", self.pre, *args])
+        return rc, out.getvalue()
+
+    def test_present_head_and_base_exit_zero_from_parent_root(self):
+        rc, out = self._run(os.path.dirname(self.repo))          # the repo is a direct child of the root
+        self.assertEqual(rc, 0)
+        self.assertIn("1 heads, 1 resolve, 0 SHAs missing", out)
+
+    def test_missing_sha_exits_one_and_unresolved_heads_are_skipped_unless_all(self):
+        self._write([("o__r@" + self.head, self.base), ("o__r@" + self.gone, self.base)], [])
+        rc, out = self._run(self.repo)                            # the root is itself a repo
+        self.assertEqual(rc, 1)
+        self.assertIn(f"o__r@{self.gone}  head MISSING  base {self.repo}", out)
+        self.assertIn("2 heads, 1 resolve, 1 SHAs missing", out)
+        self._write([("o__r@" + self.head, self.base), ("o__r@" + self.gone, self.base)], ["o__r@" + self.gone])
+        self.assertEqual(self._run(self.repo)[0], 0)              # the preflight already counts it as not run
+        self.assertEqual(self._run("--all", self.repo)[0], 1)
