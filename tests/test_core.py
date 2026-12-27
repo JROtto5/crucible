@@ -15633,6 +15633,24 @@ class CarriedLineTests(unittest.TestCase):
         self.assertEqual((res["reverified"], res["scored"], res["hit3"]), (1, 1, 0))   # left at line 2; now at 7
         self.assertEqual(misses[0]["found_at"], [7])
 
+    def test_after_sha_splits_rounds_by_crucible_stamp(self):
+        """COMMITMENTS:1153: --after-sha scores a round on the side its crucible_sha falls; no stamp = unstamped."""
+        s1, s2 = self.s1, self.s2
+        for proj, stamp in (("o__repo", s2), ("p__repo", s1), ("q__repo", None)):
+            for sha, line, extra in ((s1, 2, {}), (s2, 7, {"incremental": {"from": s1}})):
+                d = os.path.join(self.root, proj, sha); os.makedirs(d)
+                rv = {"carried_from": s1[:10]} if extra else {}
+                with open(os.path.join(d, "review.json"), "w") as fh:
+                    json.dump({"status": "done", "sha": sha, "findings": [self._f("x", line, **rv)],
+                               **({"crucible_sha": stamp} if stamp and extra else {}), **extra}, fh)
+        d = self.m.descends(self.repo, s2)   # s2 descends from itself, s1 doesn't
+        got = {side: self.m.measure(self.root, {"repo": [self.repo]}, keep=lambda x, side=side: d(x) is side)[0]
+               for side in (True, False, None)}
+        self.assertEqual({k: (v["carried"], v["scored"], v["hit0"]) for k, v in got.items()},
+                         {True: (1, 1, 1), False: (1, 1, 1), None: (1, 1, 1)})
+        self.assertIsNone(d("f" * 40))      # a stamp git can't resolve is unstamped, not "before"
+        self.assertEqual(self.m.measure(self.root, {"repo": [self.repo]})[0]["carried"], 3)
+
     def test_ambiguous_short_head_has_no_prior_round(self):
         f, s1 = self._f, self.s1
         self._round(s1, [f("hit", 2)])
