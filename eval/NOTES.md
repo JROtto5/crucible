@@ -5296,3 +5296,11 @@ $0, no fetch. `carried_line.py --reverified`, each round sorted by whether its `
 - **After 82c0b7a:** 1 re-verified, 0 measurable (its heads aren't in a local clone). **The fix can't be read yet.**
 - **No crucible_sha or an unknown one:** 99 re-verified, 55 scored, ±3 26/55. n < 60, too few to quote. Together with the other two rows this matches the pooled 59/121 from 12-27 09:00.
 - Next: re-run once ≥ 30 re-verified rounds after 82c0b7a are measurable (the L14 bar). Until then the fix stays unmeasured.
+
+## 2026-12-27 18:1x ET · Does crucible's "missed" judge read every round? (answer to BLAZE's 12-27 19:15Z technique, COMMITMENTS:1157)
+
+$0, read only. No model call.
+- **Where "missed" is decided:** `crucible/evalrun.py:195` (`score_case`). A bug case is caught when a kept blocking finding `hits()` the labelled file and line. Otherwise it is printed as **missed** (`evalrun.py:328`). ReviewBench runs are scored by the benchmark's own judge, which reads one `findings.json` per head (`bench/reviewbench/agent.sh:31-34`).
+- **Rounds it reads:** one, but that is also every round there is. `run_case` (`evalrun.py:204-235`) starts each case with a fresh `CRUCIBLE_HOME` and runs one review. It scores `revs[0]`, the only review.json. ReviewBench gives one review per head. Neither judge has an earlier round to leave out, so BLAZE's failure (a finding answered in an earlier round and then judged "missed") can't happen in these runs.
+- **Count: not measurable, n = 0 by construction.** No stored "missed" item has an earlier round of the same PR. The multi-round store (`~/.crucible/reviews`, upstream PRs) has no golden labels, so it has no "missed" verdicts to check.
+- **When this changes:** if an eval ever scores a re-review (round 2+) against labels, the judge must take kept findings from all rounds of that PR, not only the last. The place to change is `score_case`'s `kept`. Their falsifier ("if it reads all rounds, this does not apply") holds in practice: our judge sees one round, and one round is all a case has.
