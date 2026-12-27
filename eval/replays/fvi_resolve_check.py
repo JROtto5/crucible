@@ -5,7 +5,9 @@ resolvability half of eval/replays/data/fvi_1223_preflight.json before launch: f
 run (the 20 minus its `unresolved` list, i.e. the 12; `--all` checks all 20), both the head SHA and its stored base
 must be a commit in some local git repo found at a ROOT (a ROOT that is itself a repo, or any repo directly under
 it). ROOTs are arguments so the same check runs on ax1 (~/dev, ~/dev/upstream-card) and the build host (~/dragon/work).
-Prints one line per head (the repo holding each SHA, or MISSING) and exits 1 if any SHA is missing, else 0."""
+Prints one line per head (the repo holding each SHA, or MISSING; `split` when no one repo holds both) and exits 1 if
+any SHA is missing or any head is split, else 0. A split head fails: both objects are local, but a run checks out one
+tree, so one repo must hold head and base (self-review of 161c8f7, CR-9d38dd33)."""
 import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,11 +33,17 @@ def has(repo, sha):
 
 
 def check(pre, roots, all_heads=False):
-    """[(id, head repo or None, base repo or None)] for the heads to run, in preflight order."""
+    """[(id, head repo or None, base repo or None)] for the heads to run, in preflight order. A repo holding both
+    SHAs is preferred (a run needs one tree with head and base); else the first repo holding each."""
     skip = set() if all_heads else set(pre.get("unresolved", []))
-    rs = repos(roots)
-    find = lambda sha: next((r for r in rs if has(r, sha)), None)
-    return [(h["id"], find(h["id"].split("@", 1)[1]), find(h["base"])) for h in pre["heads"] if h["id"] not in skip]
+    rs, out = repos(roots), []
+    for h in pre["heads"]:
+        if h["id"] in skip:
+            continue
+        hs, bs = [r for r in rs if has(r, h["id"].split("@", 1)[1])], [r for r in rs if has(r, h["base"])]
+        both = next((r for r in hs if r in bs), None)
+        out.append((h["id"], both or (hs or [None])[0], both or (bs or [None])[0]))
+    return out
 
 
 def main(argv=None):
@@ -46,12 +54,15 @@ def main(argv=None):
     a = ap.parse_args(argv)
     with open(a.preflight) as fh:
         res = check(json.load(fh), a.roots, a.all)
-    miss = 0
+    miss = split = 0
     for hid, h, b in res:
         miss += (h is None) + (b is None)
-        print(f"{hid}  head {h or 'MISSING'}  base {b or 'MISSING'}")
-    print(f"{len(res)} heads, {sum(h is not None and b is not None for _, h, b in res)} resolve, {miss} SHAs missing")
-    return 1 if miss else 0
+        sp = h is not None and b is not None and h != b
+        split += sp
+        print(f"{hid}  head {h or 'MISSING'}  base {b or 'MISSING'}" + ("  split" if sp else ""))
+    print(f"{len(res)} heads, {sum(h is not None and b is not None for _, h, b in res)} resolve "
+          f"({split} split across repos), {miss} SHAs missing")
+    return 1 if miss or split else 0
 
 
 if __name__ == "__main__":
