@@ -15655,11 +15655,6 @@ class CarriedLineTests(unittest.TestCase):
         self.assertIn(f"hit3 {QUOTE_N}/{QUOTE_N} Wilson95", run(QUOTE_N))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-
 class FviResolveCheckTests(unittest.TestCase):
     """eval/replays/fvi_resolve_check.py: each run head and its base must be a commit in a repo under the roots."""
 
@@ -15688,14 +15683,35 @@ class FviResolveCheckTests(unittest.TestCase):
     def test_present_head_and_base_exit_zero_from_parent_root(self):
         rc, out = self._run(os.path.dirname(self.repo))          # the repo is a direct child of the root
         self.assertEqual(rc, 0)
-        self.assertIn("1 heads, 1 resolve, 0 SHAs missing", out)
+        self.assertIn("1 heads, 1 resolve (0 split across repos), 0 SHAs missing", out)
 
     def test_missing_sha_exits_one_and_unresolved_heads_are_skipped_unless_all(self):
         self._write([("o__r@" + self.head, self.base), ("o__r@" + self.gone, self.base)], [])
         rc, out = self._run(self.repo)                            # the root is itself a repo
         self.assertEqual(rc, 1)
         self.assertIn(f"o__r@{self.gone}  head MISSING  base {self.repo}", out)
-        self.assertIn("2 heads, 1 resolve, 1 SHAs missing", out)
+        self.assertIn("2 heads, 1 resolve (0 split across repos), 1 SHAs missing", out)
         self._write([("o__r@" + self.head, self.base), ("o__r@" + self.gone, self.base)], ["o__r@" + self.gone])
         self.assertEqual(self._run(self.repo)[0], 0)              # the preflight already counts it as not run
         self.assertEqual(self._run("--all", self.repo)[0], 1)
+
+    def test_a_repo_holding_both_is_preferred_and_a_split_head_fails(self):
+        root = tempfile.mkdtemp()
+        url = "file://" + self.repo
+        sh(root, "git", "clone", "-q", "--single-branch", "-b", "main", url, "a")   # base only; sorts first
+        sh(root, "git", "clone", "-q", url, "b")                                    # head and base
+        rc, out = self._run(root)
+        self.assertEqual(rc, 0)
+        b = os.path.join(root, "b")
+        self.assertIn(f"head {b}  base {b}\n", out)
+        shutil.rmtree(b)
+        sh(root, "git", "clone", "-q", "--depth", "1", "-b", "fix", url, "c")       # head only (shallow)
+        rc, out = self._run(root)
+        self.assertEqual(rc, 1)                                                     # split fails: no one tree
+        self.assertIn(f"head {os.path.join(root, 'c')}  base {os.path.join(root, 'a')}  split", out)
+        self.assertIn("1 heads, 1 resolve (1 split across repos), 0 SHAs missing", out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
