@@ -5289,3 +5289,10 @@ Result: 10 bars, 3 close. Next: mark L15, L18 and L37 closed in ROADMAP.md with 
 - Self-review of 161c8f7 (CR-9d38dd33): head and base found in different clones used to pass. The script now prefers a repo holding both and fails a `split` head. Re-run 03:0x ET: ax1 6/12, the build host 10/12, **0 split on either** (bvh 372f9d8e's base 1da80c5d is in bvh-946 itself; lutris ed28f00b has a clone holding both). The launch gap is unchanged: the two lutris heads.
 - MDE for this run (the peer reviewer 12-27 technique 2), written before spend: 12 paired heads, two-sided sign test at 5% → "full beats incremental" needs ≥ 10 of 12 heads won with no ties (10/12 p = 0.039; 9/12 p = 0.146). Fewer reads as "no difference shown".
 - **Gap closed 03:1x ET, $0:** the two lutris heads were bundled from ax1 ~/dev/oss-grind/work/lutris (`refs/fvi/d47471d9`, `refs/fvi/f1b43192`) and fetched into the build host ~/dragon/work/lutris under `refs/fvi/*`, so no existing ref moved. Re-run there: **12 heads, 12 resolve (0 split), 0 missing, exit 0.** The 12-26 GO verdict now holds on the build host alone. Launch is still the main session's call.
+
+### 12-27 12:1x ET · 82c0b7a re-measure: split before/after, not measurable yet (COMMITMENTS:1150)
+$0, no fetch. `carried_line.py --reverified`, each round sorted by whether its `crucible_sha` has 82c0b7a as an ancestor (`git merge-base --is-ancestor`). This used a wrapper outside the repo (`/tmp/claude-1000/ck/split82.py`); it is not landed as a flag yet.
+- **Before 82c0b7a:** 102 re-verified, 66 scored. ±0: 21/66 = 32% (Wilson 95% 21.8–43.8%). ±3: 33/66 = 50% (38.3–61.7%).
+- **After 82c0b7a:** 1 re-verified, 0 measurable (its heads aren't in a local clone). **The fix can't be read yet.**
+- **No crucible_sha or an unknown one:** 99 re-verified, 55 scored, ±3 26/55. n < 60, too few to quote. Together with the other two rows this matches the pooled 59/121 from 12-27 09:00.
+- Next: re-run once ≥ 30 re-verified rounds after 82c0b7a are measurable (the L14 bar). Until then the fix stays unmeasured.
