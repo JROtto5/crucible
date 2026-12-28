@@ -64,7 +64,7 @@ Target: about 2027-01-04. 1.0 means a maintainer or a first-time contributor can
 - [x] Never posts, never pushes upstream, never approves (drafts only)
 - [x] Model calls isolated from the project's `.claude/` settings and the user's MCP servers
 - [x] Budget cap that leaves the review incomplete rather than GREEN
-- [ ] A test asserting that no command path calls `gh` with a write verb · Cost bar (eval/NOTES 12-26 cost bars, 65ed682): $0, ≤ 1 hour.
+- [x] A test asserting that no command path calls `gh` with a write verb (2026-12-28: `gh_json` refuses a write at run time via `util.gh_write_reason`, and `TestGhReadOnly` scans the package for any other `gh` command line. Not covered: a model call with `TOOLS_RUN` can still reach gh through `node`/`python3 -c`, which is L24's sandbox question) · Cost bar (eval/NOTES 12-26 cost bars, 65ed682): $0, ≤ 1 hour.
 
 ## Overlap check and the GitHub REST quota (found 2026-11-06, gamescope; done 2026-11-06)
 - [x] Reported: six review rounds on gamescope (151 open PRs) in ~1 h, REST quota at 0 by 09:06 EST. Measured: the check makes at most OVERLAP_CANDIDATES (20) REST calls a round (6 rounds ≤ 120 of 5,000), so it was not the main consumer. The real bugs: every round refetched the same 20 patches, and in 3 of the 6 stored rounds the failed fetches were reported as "no readable patch" (in the other 3 the same PRs were "elsewhere").
