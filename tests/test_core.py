@@ -7136,6 +7136,16 @@ class TestTokenMetering(unittest.TestCase):
             self.assertIsNotNone(knobs.problem("CRUCIBLE_PROBE_TIMEOUT_S", bad), bad)
         self.assertEqual(seen, [("120000", "120000"), (None, None), (None, None), ("45000", "45000"),
                                 (None, None), (None, None)])
+        # a limit the user exported for the CLI is kept unless they set the knob too (self-review CR-9f15bb99)
+        seen.clear()
+        with mock.patch.object(U.subprocess, "run", fake_run), \
+                mock.patch.dict(os.environ, {"BASH_MAX_TIMEOUT_MS": "600000", "CRUCIBLE_PROBE_TIMEOUT_S": ""}):
+            os.environ.pop("CRUCIBLE_PROBE_TIMEOUT_S")
+            os.environ.pop("BASH_DEFAULT_TIMEOUT_MS", None)
+            U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+            os.environ["CRUCIBLE_PROBE_TIMEOUT_S"] = "30"
+            U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+        self.assertEqual(seen, [("120000", "600000"), ("30000", "30000")])
 
     def _stream(self, root, result=None):
         """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
