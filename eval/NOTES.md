@@ -5317,3 +5317,12 @@ $0, read only. No model call.
   9e64c78, 5eeaf4f, f86848d, 322f231 (docstrings, log or report lines, result fields). The other 17 change no string literal.
 - k/n with old wording reproduced missing the planted case first: **0/1** applicable fix (n = 1, too few to quote).
 - Limit: the screen misses a prompt edit inside a multi-line string whose changed lines don't start with a quote.
+
+### 12-28 02:3x ET · held-up k/n under three state sets, 7 days to 12-27 00:00Z (COMMITMENTS:1160), $0
+Same window and command as 12-27's 20/22 line: `crucible stats --since "2026-12-19 19:00" --until "2026-12-26 19:00"` (ET = 12-20 00:00Z to 12-27 00:00Z), 35 reviews, 35 kept, 22 answered: fixed 14, deferred 3, declined 3, refuted 2 (13 unanswered, in no denominator). Two readings, because the sets differ on what a state outside the set does:
+| held-up set | (a) states outside the set count as not held, n = all 22 answered | (b) states outside the set leave the denominator, n = set + refuted |
+|---|---|---|
+| FIXED only | 14/22 | 14/16 |
+| FIXED+DEFERRED | 17/22 | 17/19 |
+| FIXED+DEFERRED+DECLINED (stats.py HELD) | 20/22 | 20/22 |
+Every n < 60, so no Wilson and no rate to quote. Reading (b) with FIXED+DEFERRED is the closest to BLAZE's scorer as their 04:00Z block describes it (DEFERRED counted, DECLINED not); whichever set their 07:00Z file picks, the matching cell is above.
