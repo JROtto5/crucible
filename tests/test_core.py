@@ -15775,6 +15775,61 @@ class FviResolveCheckTests(unittest.TestCase):
         self.assertIn("1 heads, 1 resolve (1 split across repos), 0 SHAs missing", out)
 
 
+class TestGhReadOnly(unittest.TestCase):
+    """crucible never posts (RULES 22, ROADMAP L67): every `gh` call in the package is a read."""
+
+    READS = (["user"], ["repos/a/b/pulls?state=closed&per_page=60"], ["--paginate", "repos/a/b/pulls"],
+             ["-X", "GET", "search/issues", "-f", "q=x"], ["--method=get", "repos/a/b/pulls", "-F", "per_page=5"],
+             ["graphql", "-f", "query={viewer{login}}"], ["graphql", "-f", "query=# note\nquery($o:String!){x}"])
+    WRITES = (["-X", "POST", "repos/a/b/issues/1/comments", "-f", "body=x"],
+              ["repos/a/b/issues/1/comments", "-f", "body=x"],            # a field with no method: gh sends POST
+              ["repos/a/b/issues/1/comments", "--raw-field=body=x"], ["--method=PATCH", "repos/a/b/pulls/1"],
+              ["-XDELETE", "repos/a/b/issues/comments/9"], ["-X=PUT", "repos/a/b/pulls/1/merge"],
+              ["repos/a/b/pulls/1/reviews", "--input", "r.json"], ["graphql", "-f", "query=mutation{x}"],
+              ["graphql", "-f", "query=# c\n  mutation{addComment}"],
+              ["graphql", "-f", "query=query a{x} mutation b{y}"], ["graphql", "-f", "owner=a"], ["-X"], [])
+
+    def test_write_reason_tells_reads_from_writes(self):
+        for args in self.READS:
+            self.assertIsNone(U.gh_write_reason(args), args)
+        for args in self.WRITES:
+            self.assertTrue(U.gh_write_reason(args), args)
+
+    def test_gh_json_refuses_a_write_before_running_gh(self):
+        with _mock.patch.object(U.subprocess, "run") as run:
+            for args in self.WRITES:
+                for check in (False, True):              # refused even where a failed read would return None
+                    with self.assertRaisesRegex(U.Failed, "only reads"):
+                        U.gh_json(*args, check=check)
+            run.assert_not_called()
+            run.return_value = subprocess.CompletedProcess([], 0, '{"login": "a"}', "")
+            self.assertEqual(U.gh_json("user"), {"login": "a"})
+            self.assertEqual(run.call_args[0][0], ["gh", "api", "user"])
+
+    def test_the_open_prs_graphql_call_is_a_read(self):
+        args = ["graphql", "-f", f"query={R.OPEN_PRS_QUERY}", "-f", "owner=a", "-f", "name=b", "-f", "after=c"]
+        self.assertIsNone(U.gh_write_reason(args))
+
+    def test_no_other_gh_command_line_in_the_package(self):
+        import ast, glob
+        pkg = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crucible")
+        argv, shell = [], []
+        for path in sorted(glob.glob(os.path.join(pkg, "*.py"))):
+            src = open(path, encoding="utf-8").read()
+            tree = ast.parse(src)
+            in_fstring = {id(c) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for c in ast.walk(n)}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.List) and node.elts and isinstance(node.elts[0], ast.Constant) \
+                        and node.elts[0].value == "gh":
+                    argv.append((os.path.basename(path), ast.unparse(node)))
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in in_fstring \
+                        and re.match(r"\s*gh\s+(?:api|pr|issue|repo|release|gist|workflow|run|label)\b", node.value):
+                    shell.append((os.path.basename(path), node.value[:60]))
+        # gh_json is the one way to GitHub's API (guarded above); doctor only asks whether gh is logged in
+        self.assertEqual(sorted(argv), [("doctor.py", "['gh', 'auth', 'status']"), ("util.py", "['gh', 'api', *args]")])
+        self.assertEqual(shell, [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

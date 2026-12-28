@@ -766,7 +766,66 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
     return d["structured_output"], d.get("total_cost_usd", 0)
 
 
+# crucible never posts (RULES 22), so every `gh api` call must be a read. gh turns a call into a write three ways:
+# an explicit -X/--method, a field flag with no method (gh then sends POST), or a GraphQL mutation. --input sends a
+# body, so it is never a read here.
+GH_VALUE_FLAGS = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header", "--input", "-q", "--jq",
+                  "-t", "--template", "--hostname", "--cache", "-p", "--preview"}
+GH_FIELD_FLAGS = ("-f", "--raw-field", "-F", "--field")
+
+
+def gh_write_reason(args):
+    """-> why these `gh api` args would write, or None for a read. A flag missing its value, no endpoint, or a
+    GraphQL document that doesn't open with `query` or `{` counts as a write."""
+    method, endpoint, fields, query = None, None, [], None
+    it = iter(args)
+    for a in it:
+        name, val = a, None
+        if a.startswith("--") and "=" in a:                # --method=POST
+            name, val = a.split("=", 1)
+        elif a[:2] in GH_VALUE_FLAGS and len(a) > 2:       # -XPOST, -X=POST, -fquery=...
+            name, val = a[:2], a[2:].removeprefix("=")     # pflag drops the "=" after a shorthand
+        if name == "--input":
+            return "--input sends a request body"
+        if name in GH_VALUE_FLAGS:
+            if val is None:
+                val = next(it, None)
+            if val is None:
+                return f"{name} has no value"
+            if name in ("-X", "--method"):
+                method = val.upper()
+            elif name in GH_FIELD_FLAGS:
+                fields.append(val)
+                if val.startswith("query="):
+                    query = val[len("query="):]
+        elif a.startswith("-"):
+            continue                                       # --paginate, --slurp, -i, --verbose: no value, no write
+        elif endpoint is None:
+            endpoint = a
+    if endpoint is None:
+        return "no endpoint"
+    if endpoint == "graphql":
+        if method not in (None, "POST", "GET"):
+            return f"{method} on graphql"
+        if query is None:
+            return "graphql with no query field"
+        body = "\n".join(ln for ln in query.splitlines() if not ln.lstrip().startswith("#")).lstrip()
+        if not (body.startswith("{") or re.match(r"query\b", body)):
+            return f"graphql operation is not a query: {body[:20]!r}"
+        if re.search(r"\b(?:mutation|subscription)\b", body):   # a later operation in the same document
+            return "graphql document holds a mutation or subscription"
+        return None
+    if method not in (None, "GET"):
+        return f"method {method}"
+    if fields and method is None:
+        return "field flags with no -X GET make gh send POST"
+    return None
+
+
 def gh_json(*args, check=False):
+    why = gh_write_reason(args)
+    if why:          # a programming error, not a network one: refuse even when the caller tolerates failures
+        raise Failed(f"refusing gh api {' '.join(args)[:120]}: crucible only reads from GitHub ({why})")
     try:
         r = subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.TimeoutExpired) as e:     # gh not installed, or hung: same as a failed call
