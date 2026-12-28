@@ -1,5 +1,5 @@
 """Shared helpers: git, state paths, the model call, budget tracking."""
-import datetime as dt, hashlib, json, os, re, shutil, subprocess, threading
+import datetime as dt, hashlib, json, math, os, re, shutil, subprocess, threading
 
 HOME = os.path.expanduser(os.environ.get("CRUCIBLE_HOME", "~/.crucible"))
 
@@ -500,6 +500,26 @@ TOOLS_RUN = TOOLS_READ + ["Bash(node:*)", "Bash(npx vitest:*)", "Bash(npx jest:*
                           "Bash(npm test:*)", "Bash(npm run test:*)", "Bash(pytest:*)"] + PY_RUNNERS
 
 
+def probe_env(tools):
+    """-> the CLI env that puts a wall clock on each probe a call may run, or {} for a read-only call. The CLI's Bash
+    tool gives a command 2 min unless the model asks for more, up to 10 min, so one hung probe (a test that waits on
+    a socket) could hold a verify call for most of its 1500 s. CRUCIBLE_PROBE_TIMEOUT_S (default 120, the CLI's own
+    default, so only a probe that asked for longer is cut) sets both limits; 0/off leaves the CLI's. ROADMAP L24."""
+    if not tools or not set(tools) - set(TOOLS_READ):
+        return {}
+    v = os.environ.get("CRUCIBLE_PROBE_TIMEOUT_S", "120").strip().lower()
+    if v in ("", "0", "off", "no", "false"):
+        return {}
+    try:
+        s = float(v)
+    except ValueError:
+        s = math.nan
+    if not (math.isfinite(s) and s > 0):
+        raise Failed(f"CRUCIBLE_PROBE_TIMEOUT_S={v!r}: use a positive number of seconds, or 0/off")
+    ms = str(max(1, round(s * 1000)))
+    return {"BASH_DEFAULT_TIMEOUT_MS": ms, "BASH_MAX_TIMEOUT_MS": ms}
+
+
 BUDGET_EXHAUSTED = "budget exhausted"     # claude()'s refusal before a call starts (review.py tells holds apart by it)
 
 
@@ -684,6 +704,7 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
         raise Failed(BUDGET_EXHAUSTED)
     env = dict(os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"    # a verifier's python probe must not leave __pycache__ in the checkout
+    env.update(probe_env(tools))
     if os.environ.get("CRUCIBLE_CLAUDE_DIR"):
         env["CLAUDE_CONFIG_DIR"] = os.path.expanduser(os.environ["CRUCIBLE_CLAUDE_DIR"])
     if not tools and os.environ.get("CRUCIBLE_NO_TOOLS_CACHE", "0") != "1":

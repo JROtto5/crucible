@@ -7102,6 +7102,41 @@ class TestTokenMetering(unittest.TestCase):
             U.claude("p", "m", {"type": "object"}, ".", tools=None)
         self.assertEqual(seen, ["1", "1", None, None, None])
 
+    def test_probe_calls_get_a_wall_clock(self):
+        """A call that may run probes (TOOLS_RUN) gives the CLI's Bash tool a per-command limit, default 120 s, which
+        the model cannot raise; read-only and tool-less calls leave the CLI's own; CRUCIBLE_PROBE_TIMEOUT_S sets it,
+        0/off turns it off, and a value that is not a number fails before any call (ROADMAP L24)."""
+        from unittest import mock
+        seen = []
+
+        def fake_run(cmd, **kw):
+            seen.append((kw["env"].get("BASH_DEFAULT_TIMEOUT_MS"), kw["env"].get("BASH_MAX_TIMEOUT_MS")))
+            return subprocess.CompletedProcess(cmd, 0, json.dumps({"structured_output": {}, "total_cost_usd": 0}), "")
+
+        keys = ("CRUCIBLE_PROBE_TIMEOUT_S", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS")
+        with mock.patch.object(U.subprocess, "run", fake_run), mock.patch.dict(os.environ, {k: "" for k in keys}):
+            for k in keys:
+                os.environ.pop(k)
+            U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+            U.claude("p", "m", {"type": "object"}, ".")                      # default: read tools
+            U.claude("p", "m", {"type": "object"}, ".", tools=None)
+            os.environ["CRUCIBLE_PROBE_TIMEOUT_S"] = "45"
+            U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+            for off in ("0", "off"):
+                os.environ["CRUCIBLE_PROBE_TIMEOUT_S"] = off
+                U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+            for bad in ("soon", "-5", "inf", "nan"):
+                os.environ["CRUCIBLE_PROBE_TIMEOUT_S"] = bad
+                with self.assertRaises(U.Failed):
+                    U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
+        from crucible import knobs
+        for ok in ("", "off", "0", "45", "0.5"):
+            self.assertIsNone(knobs.problem("CRUCIBLE_PROBE_TIMEOUT_S", ok), ok)
+        for bad in ("soon", "-5", "inf", "nan"):
+            self.assertIsNotNone(knobs.problem("CRUCIBLE_PROBE_TIMEOUT_S", bad), bad)
+        self.assertEqual(seen, [("120000", "120000"), (None, None), (None, None), ("45000", "45000"),
+                                (None, None), (None, None)])
+
     def _stream(self, root, result=None):
         """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
         ev = [{"type": "system", "subtype": "init"},
