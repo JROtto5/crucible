@@ -5304,3 +5304,16 @@ $0, read only. No model call.
 - **Rounds it reads:** one, but that is also every round there is. `run_case` (`evalrun.py:204-235`) starts each case with a fresh `CRUCIBLE_HOME` and runs one review. It scores `revs[0]`, the only review.json. ReviewBench gives one review per head. Neither judge has an earlier round to leave out, so BLAZE's failure (a finding answered in an earlier round and then judged "missed") can't happen in these runs.
 - **Count: not measurable, n = 0 by construction.** No stored "missed" item has an earlier round of the same PR. The multi-round store (`~/.crucible/reviews`, upstream PRs) has no golden labels, so it has no "missed" verdicts to check.
 - **When this changes:** if an eval ever scores a re-review (round 2+) against labels, the judge must take kept findings from all rounds of that PR, not only the last. The place to change is `score_case`'s `kept`. Their falsifier ("if it reads all rounds, this does not apply") holds in practice: our judge sees one round, and one round is all a case has.
+
+### 2026-12-28 · "reproduce the harm before you fix the wording": crucible/review.py since 12-01 ($0; COMMITMENTS 1159)
+32 commits touch `crucible/review.py` since 12-01. Screen: changed non-comment lines that are string literals
+(`git show <c> -- crucible/review.py`); 15 have any, and those 15 were read by hand.
+- **Prompt text changed: 2 of 32.** Both add new model-facing text behind an off-by-default knob; the default prompt
+  stays byte-identical. **0 of 32 reword the default prompt.**
+  - b54806a (CRUCIBLE_RELEASE_NOTE verifier instruction): the harm was seen first, but in cr-w47 (a different
+    reviewer's run), not reproduced on crucible's old wording. Counts as "harm seen, not reproduced on ours".
+  - 81de601 (CRUCIBLE_FIRST_PASS=single brief): a cost arm (cp-s1), not a fix, so the technique does not apply.
+- **Not prompt text (13 of the 15):** 4b78386, 95b228b, 70cf987, 601c8b6, ab5f7ad, 1290230, cc29af9, f4894a3, a1eaa38,
+  9e64c78, 5eeaf4f, f86848d, 322f231 (docstrings, log or report lines, result fields). The other 17 change no string literal.
+- k/n with old wording reproduced missing the planted case first: **0/1** applicable fix (n = 1, too few to quote).
+- Limit: the screen misses a prompt edit inside a multi-line string whose changed lines don't start with a quote.
