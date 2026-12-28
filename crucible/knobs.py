@@ -47,6 +47,7 @@ KNOBS = {
     "CRUCIBLE_SEATS": ("int",), "CRUCIBLE_PASS_JOBS": ("int",),
     "CRUCIBLE_NITS_MAX_USD": ("usd",), "CRUCIBLE_NITS_SWEEP_USD": ("usd",), "CRUCIBLE_BUG_SWEEP_USD": ("usd",),
     "CRUCIBLE_PASS_USD_EST": ("usd",), "CRUCIBLE_SEAT2_SHARE": ("share",),
+    "CRUCIBLE_PROBE_TIMEOUT_S": ("seconds",),       # util.probe_env: a positive number, or OFF
     # models: what a blank value means depends on the parser. "raw": `get() or default` reads only the exact "" as the
     # default, and " " goes to the CLI as the model's name. "strip": the parser strips first, so a blank is the
     # default (or off). None: `get(..., default)` sends even "" to the CLI as the model
@@ -75,6 +76,14 @@ def problem(name, value):
         return f"use one of {', '.join(shown)} (or leave it unset)" + ("" if norm else "; no spaces")
     if kind == "small_tier":
         return None if v in ("", "0", "1") else "use 1 or 0 (or leave it unset)"
+    if kind == "seconds":
+        if v.lower() in OFF:
+            return None
+        try:
+            x = float(v)
+        except ValueError:
+            x = math.nan
+        return None if math.isfinite(x) and x > 0 else "use a positive number of seconds, or 0/off"
     if kind in ("int", "usd", "share") and not v:
         return None                                 # every number knob reads "" as its default
     # numbers: the parsers clamp what is out of range (SEATS=0 is one seat, a negative USD is 0, a share of 1.5 is 1), so
