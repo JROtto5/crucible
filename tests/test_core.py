@@ -15780,14 +15780,16 @@ class TestGhReadOnly(unittest.TestCase):
 
     READS = (["user"], ["repos/a/b/pulls?state=closed&per_page=60"], ["--paginate", "repos/a/b/pulls"],
              ["-X", "GET", "search/issues", "-f", "q=x"], ["--method=get", "repos/a/b/pulls", "-F", "per_page=5"],
-             ["graphql", "-f", "query={viewer{login}}"], ["graphql", "-f", "query=# note\nquery($o:String!){x}"])
+             ["graphql", "-f", "query={viewer{login}}"], ["graphql", "-f", "query=# note\nquery($o:String!){x}"],
+             ["-i", "repos/a/b/pulls"], ["-iXGET", "search/issues", "-fq=x"])
     WRITES = (["-X", "POST", "repos/a/b/issues/1/comments", "-f", "body=x"],
               ["repos/a/b/issues/1/comments", "-f", "body=x"],            # a field with no method: gh sends POST
               ["repos/a/b/issues/1/comments", "--raw-field=body=x"], ["--method=PATCH", "repos/a/b/pulls/1"],
               ["-XDELETE", "repos/a/b/issues/comments/9"], ["-X=PUT", "repos/a/b/pulls/1/merge"],
               ["repos/a/b/pulls/1/reviews", "--input", "r.json"], ["graphql", "-f", "query=mutation{x}"],
               ["graphql", "-f", "query=# c\n  mutation{addComment}"],
-              ["graphql", "-f", "query=query a{x} mutation b{y}"], ["graphql", "-f", "owner=a"], ["-X"], [])
+              ["graphql", "-f", "query=query a{x} mutation b{y}"], ["graphql", "-f", "owner=a"], ["-X"], [],
+              ["-iX", "POST", "repos/a/b/issues/1/comments"], ["-ifbody=x", "repos/a/b/issues/1/comments"])
 
     def test_write_reason_tells_reads_from_writes(self):
         for args in self.READS:
@@ -15810,24 +15812,47 @@ class TestGhReadOnly(unittest.TestCase):
         args = ["graphql", "-f", f"query={R.OPEN_PRS_QUERY}", "-f", "owner=a", "-f", "name=b", "-f", "after=c"]
         self.assertIsNone(U.gh_write_reason(args))
 
+    # Every string in the package that names a gh subcommand, f-string parts included. A new one fails the test
+    # until someone reads it: a shell `gh pr comment` is the write the run-time guard in gh_json can't see.
+    GH_TEXT_OK = {("cli.py", "crucible: an independent"), ("doctor.py", "not logged in: `gh auth login`"),
+                  ("review.py", "\\bpublish\\b|npm publish"), ("util.py", "-> why these `gh api` args"),
+                  ("util.py", "field flags with no -X GET"), ("util.py", "refusing gh api "), ("util.py", "gh api ")}
+
+    @staticmethod
+    def _gh_lines(name, src):
+        import ast
+        argv, text = [], []
+        for node in ast.walk(ast.parse(src)):
+            if isinstance(node, (ast.List, ast.Tuple)) and node.elts and isinstance(node.elts[0], ast.Constant) \
+                    and isinstance(node.elts[0].value, str) and re.search(r"(?:^|/)gh$", node.elts[0].value):
+                argv.append((name, ast.unparse(node)))
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) \
+                    and re.search(r"(?:^|[\s;&|(`])gh\s+[a-z]", node.value):
+                text.append((name, node.value))
+        return argv, text
+
+    def _unknown_text(self, text):
+        return [t for t in text if not any(t[0] == f and t[1].startswith(pre) for f, pre in self.GH_TEXT_OK)]
+
     def test_no_other_gh_command_line_in_the_package(self):
-        import ast, glob
+        import glob
         pkg = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crucible")
-        argv, shell = [], []
+        argv, text = [], []
         for path in sorted(glob.glob(os.path.join(pkg, "*.py"))):
-            src = open(path, encoding="utf-8").read()
-            tree = ast.parse(src)
-            in_fstring = {id(c) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for c in ast.walk(n)}
-            for node in ast.walk(tree):
-                if isinstance(node, ast.List) and node.elts and isinstance(node.elts[0], ast.Constant) \
-                        and node.elts[0].value == "gh":
-                    argv.append((os.path.basename(path), ast.unparse(node)))
-                elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in in_fstring \
-                        and re.match(r"\s*gh\s+(?:api|pr|issue|repo|release|gist|workflow|run|label)\b", node.value):
-                    shell.append((os.path.basename(path), node.value[:60]))
+            with open(path, encoding="utf-8") as f:
+                a, t = self._gh_lines(os.path.basename(path), f.read())
+            argv += a
+            text += t
         # gh_json is the one way to GitHub's API (guarded above); doctor only asks whether gh is logged in
         self.assertEqual(sorted(argv), [("doctor.py", "['gh', 'auth', 'status']"), ("util.py", "['gh', 'api', *args]")])
-        self.assertEqual(shell, [])
+        self.assertEqual(self._unknown_text(text), [])
+
+    def test_the_scan_sees_shell_and_tuple_forms(self):
+        for snippet in ('run(f"gh pr comment {n} -b x", shell=True)', 'run("cd x && gh secret set T", shell=True)',
+                        'cmd = "gh variable set " + k', 'run(("gh", "pr", "merge"))', 'run(["/usr/bin/gh", "api"])'):
+            argv, text = self._gh_lines("x.py", snippet)
+            self.assertTrue(argv or self._unknown_text(text), snippet)
+        self.assertEqual(self._gh_lines("x.py", 'x = "the high road"; y = ["ghost"]'), ([], []))
 
 
 if __name__ == "__main__":

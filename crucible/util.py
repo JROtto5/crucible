@@ -783,8 +783,12 @@ def gh_write_reason(args):
         name, val = a, None
         if a.startswith("--") and "=" in a:                # --method=POST
             name, val = a.split("=", 1)
-        elif a[:2] in GH_VALUE_FLAGS and len(a) > 2:       # -XPOST, -X=POST, -fquery=...
-            name, val = a[:2], a[2:].removeprefix("=")     # pflag drops the "=" after a shorthand
+        elif a.startswith("-") and not a.startswith("--") and len(a) > 2:
+            # shorthands bundle the way pflag reads them: -XPOST, -X=POST, -fquery=..., -iX POST (-i takes no value)
+            for i, ch in enumerate(a[1:], 1):
+                if "-" + ch in GH_VALUE_FLAGS:
+                    name, val = "-" + ch, a[i + 1:].removeprefix("=") or None   # pflag drops the "=" after a shorthand
+                    break
         if name == "--input":
             return "--input sends a request body"
         if name in GH_VALUE_FLAGS:
