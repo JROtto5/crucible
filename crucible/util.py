@@ -504,9 +504,11 @@ def probe_env(tools):
     """-> the CLI env that puts a wall clock on each probe a call may run, or {} for a read-only call. The CLI's Bash
     tool gives a command 2 min unless the model asks for more, up to 10 min, so one hung probe (a test that waits on
     a socket) could hold a verify call for most of its 1500 s. CRUCIBLE_PROBE_TIMEOUT_S (default 120, the CLI's own
-    default, so only a probe that asked for longer is cut) sets both limits; 0/off leaves the CLI's. ROADMAP L24."""
+    default, so only a probe that asked for longer is cut) sets both limits; 0/off leaves the CLI's. With the knob
+    unset, a BASH_*_TIMEOUT_MS the user exported is kept. ROADMAP L24."""
     if not tools or not set(tools) - set(TOOLS_READ):
         return {}
+    explicit = "CRUCIBLE_PROBE_TIMEOUT_S" in os.environ
     v = os.environ.get("CRUCIBLE_PROBE_TIMEOUT_S", "120").strip().lower()
     if v in ("", "0", "off", "no", "false"):
         return {}
@@ -517,7 +519,8 @@ def probe_env(tools):
     if not (math.isfinite(s) and s > 0):
         raise Failed(f"CRUCIBLE_PROBE_TIMEOUT_S={v!r}: use a positive number of seconds, or 0/off")
     ms = str(max(1, round(s * 1000)))
-    return {"BASH_DEFAULT_TIMEOUT_MS": ms, "BASH_MAX_TIMEOUT_MS": ms}
+    # the default yields to a limit the user exported for the CLI themselves; a CRUCIBLE_PROBE_TIMEOUT_S they set wins
+    return {k: ms for k in ("BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS") if explicit or not os.environ.get(k)}
 
 
 BUDGET_EXHAUSTED = "budget exhausted"     # claude()'s refusal before a call starts (review.py tells holds apart by it)
