@@ -15816,26 +15816,26 @@ class TestGhReadOnly(unittest.TestCase):
     # until someone reads it: a shell `gh pr comment` is the write the run-time guard in gh_json can't see.
     GH_TEXT_OK = {("cli.py", "crucible: an independent"), ("doctor.py", "not logged in: `gh auth login`"),
                   ("review.py", "\\bpublish\\b|npm publish"), ("util.py", "-> why these `gh api` args"),
-                  ("util.py", "field flags with no -X GET"), ("util.py", "refusing gh api ")}
-    GH_TEXT_EXACT = {("util.py", "gh api ")}   # the f-string head of gh_json's error messages: a prefix would let a
-    #                                          shell "gh api -X POST ..." through
+                  ("util.py", "field flags with no -X GET")}   # text inside a Failed(...) message is skipped, by use, not by text
 
     @staticmethod
     def _gh_lines(name, src):
         import ast
         argv, text = [], []
-        for node in ast.walk(ast.parse(src)):
+        tree = ast.parse(src)
+        in_message = {id(c) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                      and n.func.id == "Failed" for a in n.args for c in ast.walk(a)}
+        for node in ast.walk(tree):
             if isinstance(node, (ast.List, ast.Tuple)) and node.elts and isinstance(node.elts[0], ast.Constant) \
                     and isinstance(node.elts[0].value, str) and re.search(r"(?:^|/)gh$", node.elts[0].value):
                 argv.append((name, ast.unparse(node)))
-            elif isinstance(node, ast.Constant) and isinstance(node.value, str) \
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in in_message \
                     and re.search(r"(?:^|[\s;&|(`])gh\s+[a-z]", node.value):
                 text.append((name, node.value))
         return argv, text
 
     def _unknown_text(self, text):
-        return [t for t in text if t not in self.GH_TEXT_EXACT
-                and not any(t[0] == f and t[1].startswith(pre) for f, pre in self.GH_TEXT_OK)]
+        return [t for t in text if not any(t[0] == f and t[1].startswith(pre) for f, pre in self.GH_TEXT_OK)]
 
     def test_no_other_gh_command_line_in_the_package(self):
         import glob
@@ -15856,8 +15856,10 @@ class TestGhReadOnly(unittest.TestCase):
             argv, text = self._gh_lines("x.py", snippet)
             self.assertTrue(argv or self._unknown_text(text), snippet)
         self.assertEqual(self._gh_lines("x.py", 'x = "the high road"; y = ["ghost"]'), ([], []))
-        _, text = self._gh_lines("util.py", 'run(f"gh api -X POST repos/{r}/issues/1/comments", shell=True)')
-        self.assertTrue(self._unknown_text(text))
+        for snippet in ('run(f"gh api -X POST repos/{r}/issues/1/comments", shell=True)', 'run(f"gh api {x}", shell=True)',
+                        'run("gh api " + flags, shell=True)'):
+            self.assertTrue(self._unknown_text(self._gh_lines("util.py", snippet)[1]), snippet)
+        self.assertEqual(self._gh_lines("util.py", 'raise Failed(f"gh api {a}: {e}")'), ([], []))   # a message
 
 
 if __name__ == "__main__":
