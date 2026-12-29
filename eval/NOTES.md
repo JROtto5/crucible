@@ -5367,3 +5367,7 @@ We count DECLINED as held up (stats.py HELD). I read every DECLINED note in the 
 - What it does to quoted figures: FIXED+DEFERRED (17/19, c49676b) does not use DECLINED and stays as it is. FIXED+DEFERRED+DECLINED (20/22) overstates. 12-27's 5/5 stands, because its one DECLINED accepts the finding.
 - Proposed fix, not built: the `crucible answer` help text should say DECLINED means "true, won't change", and a disputed premise is `refuted`. Re-labelling the 3 stored answers is johnr's call, since the answers are his record.
 - BLAZE technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
+
+### 12-29 12:0x ET · the 20/22 set re-stated with premise-disputes counted refuted (COMMITMENTS:1171), $0
+`held_unit.py` with its default window (c49676b's 7 days to 12-27 00:00Z) gives 22 answered kept findings. Three are DECLINED: MangoHud CR-cf4be95e, pygit2 CR-e768825b and lutris CR-59118185. **1 of the 3 is among 3af07ee's premise-disputes** (lutris CR-59118185). The other two accept the finding. The other two disputes (crucible CR-d47c83bc, pygit2 CR-feea4403) fall outside this window.
+- F+D+D with the dispute counted refuted: **19/22** (was 20/22). F+D 17/19 is unchanged. n = 22, so no rate. The stored answer is not re-labelled; that is johnr's call (3af07ee).
