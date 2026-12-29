@@ -15925,6 +15925,29 @@ class TestHeldUnit(unittest.TestCase):
         self.assertEqual((d1["n"], d1["held"], d1["late"]), (1, 1, 1))     # abc123 is day 1's; answered on day 2
         self.assertEqual((d2["n"], d2["held"], d2["late"]), (1, 0, 1))     # only def456 is new on day 2
 
+    def test_list_prints_repo_and_id_of_each_finding_with_that_disposition(self):
+        """--list declined (COMMITMENTS:1172): prints repo and the latest-answered id of each declined kept finding, once
+        even when two stored rounds show it, and nothing for other dispositions."""
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "held_unit.py")
+        spec = importlib.util.spec_from_file_location("held_unit", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        f = {"id": "CR-abc12345", "source": "review", "title": "Off by one in loop", "file": "a.c"}
+        g = {"id": "CR-def67890", "source": "review", "title": "Leak on error path", "file": "b.c"}
+        for sha, fin, ans in (("s1", [f], {"CR-abc12345": {"disposition": "fixed", "at": "2026-12-20T10:00"}}),
+                              ("s2", [f, g], {"CR-abc12345": {"disposition": "declined", "at": "2026-12-21T10:00"},
+                                              "CR-def67890": {"disposition": "fixed", "at": "2026-12-21T10:00"}})):
+            d = os.path.join(t, "o__r", sha); os.makedirs(d)
+            json.dump({"status": "done", "repo": "o/r", "finished": "2026-12-20T12:00:00", "findings": fin},
+                      open(os.path.join(d, "review.json"), "w"))
+            json.dump(ans, open(os.path.join(d, "answers.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            s = m.main([t, "--since", "2026-12-19T00:00", "--until", "2026-12-22T00:00", "--list", "declined"])
+        self.assertEqual(s["listed"], [("o/r", "CR-abc12345")])
+        self.assertIn("declined: 1\n  o/r CR-abc12345\n", buf.getvalue())
+        self.assertNotIn("CR-def67890", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
