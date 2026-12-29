@@ -15862,6 +15862,33 @@ class TestGhReadOnly(unittest.TestCase):
         self.assertEqual(self._gh_lines("util.py", 'raise Failed(f"gh api {a}: {e}")'), ([], []))   # a message
 
 
+class TestHeldUnit(unittest.TestCase):
+    """eval/replays/held_unit.py (COMMITMENTS:1169): two stored rounds of one PR sharing a finding id count as one finding,
+    answered by its latest answer, and it is reported as shown in more than one round."""
+
+    def test_two_rounds_sharing_one_id_count_once(self):
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "held_unit.py")
+        spec = importlib.util.spec_from_file_location("held_unit", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        f = {"id": "abc123", "source": "review", "title": "Off by one in loop", "file": "a.c"}
+        g = {"id": "def456", "source": "review", "title": "Leak on error path", "file": "b.c"}
+        for sha, fin, ans in (("s1", [f], {"abc123": {"disposition": "deferred", "at": "2026-12-20T10:00"}}),
+                              ("s2", [f, g], {"abc123": {"disposition": "fixed", "at": "2026-12-21T10:00"},
+                                              "def456": {"disposition": "refuted", "at": "2026-12-21T10:00"}})):
+            d = os.path.join(t, "o__r", sha); os.makedirs(d)
+            json.dump({"status": "done", "repo": "o/r", "finished": "2026-12-20T12:00:00", "findings": fin},
+                      open(os.path.join(d, "review.json"), "w"))
+            json.dump(ans, open(os.path.join(d, "answers.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            s = m.main([t, "--since", "2026-12-19T00:00", "--until", "2026-12-22T00:00"])
+        self.assertEqual(s["n"], 2)                                 # two findings, not three rows
+        self.assertEqual(s["disp"], {"fixed": 1, "refuted": 1})     # the shared id takes its latest answer
+        self.assertEqual((s["multi"], s["same_id"], s["multi_file"]), (1, 1, 0))
+        self.assertIn("1/2", buf.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
 
