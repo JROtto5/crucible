@@ -7213,6 +7213,34 @@ class TestTokenMetering(unittest.TestCase):
             with self.assertRaisesRegex(U.Failed, "bwrap"):
                 review.run_review("/nonexistent-crucible-repo")
 
+    def test_probe_net_spares_a_script_cli_and_salts_the_verify_cache(self):
+        """An npm-installed `claude` (a #! script on node) gets no shims on its own PATH, only the env file its Bash
+        tool sources (self-review CR-87957214); a verdict cached with probes on the network is never replayed with
+        them off, and the default keys are unchanged (CR-e13ff0dd)."""
+        import tempfile
+        from unittest import mock
+        from crucible import review
+        bw = shutil.which("bwrap")
+        if not bw or subprocess.run([bw, "--unshare-net", "--dev-bind", "/", "/", "--", "true"],
+                                    capture_output=True).returncode:
+            self.skipTest("bwrap can't make a network namespace here")
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        npm = os.path.join(t, "claude")
+        with open(npm, "w") as f:
+            f.write("#!/usr/bin/env node\n")
+        real_which = shutil.which
+        with mock.patch.object(U.shutil, "which", lambda n, *a, **k: npm if n == "claude" else real_which(n, *a, **k)):
+            env = self._net_env(CRUCIBLE_PROBE_NET="off")
+        self.assertNotIn("PATH", env)
+        self.assertTrue(os.path.exists(env["CLAUDE_ENV_FILE"]))
+        self.assertTrue(U._is_script(npm))
+        self.assertFalse(U._is_script(None))
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": ""}):
+            self.assertEqual(review.probe_salt(False), "")              # default: existing cache keys stay valid
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
+            self.assertNotEqual(review.probe_salt(False), "")
+            self.assertEqual(review.probe_salt(True), "")               # --no-exec runs no probe: same key either way
+
     def _stream(self, root, result=None):
         """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
         ev = [{"type": "system", "subtype": "init"},

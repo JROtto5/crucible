@@ -543,8 +543,10 @@ def probe_net_env():
     command, goes first on the CLI's PATH; each runs the real binary under `bwrap --unshare-net`, whose children
     (a test runner's subprocesses, `npx`'s node) inherit the empty network namespace. CLAUDE_ENV_FILE, which the CLI
     sources before each Bash command, puts the shims first again after anything a shell rc did to PATH (a user's own
-    CLAUDE_ENV_FILE is sourced first). The CLI is a native binary, so no shim sits under it. Checked at $0 with the
-    CLI pointed at a scripted stub API (bench/probe_net/check.sh): a `node -e fetch(...)` probe reached a loopback
+    CLAUDE_ENV_FILE is sourced first). The shims go on the CLI process's own PATH only when the `claude` found is not a
+    `#!` script: an npm-installed CLI runs on `node` and would itself land in the empty namespace (self-review
+    CR-87957214); then the env file alone carries them. Checked at $0 with the CLI pointed at a scripted stub API
+    (bench/probe_net/check.py): a `node -e fetch(...)` probe reached a loopback
     canary without this and got ECONNREFUSED with it, while the call still finished. No bwrap, or one that can't make
     a network namespace here, stops the review: a knob that asked for no network never runs probes with it."""
     if not probe_net_off():
@@ -586,7 +588,21 @@ def _make_probe_shims():
         if user:
             f.write(f"[ -r {shlex.quote(user)} ] && . {shlex.quote(user)}\n")
         f.write(f"export PATH={shlex.quote(d)}:\"$PATH\"\n")
-    return {"PATH": d + os.pathsep + os.environ.get("PATH", ""), "CLAUDE_ENV_FILE": envf}
+    env = {"CLAUDE_ENV_FILE": envf}
+    if not _is_script(shutil.which("claude")):
+        env["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+    return env
+
+
+def _is_script(path):
+    """True when `path` starts with `#!` (an interpreter runs it), or can't be read."""
+    if not path:
+        return False
+    try:
+        with open(path, "rb") as f:
+            return f.read(2) == b"#!"
+    except OSError:
+        return True
 
 
 BUDGET_EXHAUSTED = "budget exhausted"     # claude()'s refusal before a call starts (review.py tells holds apart by it)
