@@ -378,7 +378,10 @@ def main(argv=None):
     an = s.add_parser("answer", help="answer a finding on HEAD's review (else the nearest reviewed "
                                          "ancestor's, else the project's newest stored review with it); the verdict is recomputed")
     an.add_argument("id", help="finding id, e.g. CR-1a2b3c4d")
-    an.add_argument("disposition", choices=["fixed", "refuted", "deferred", "declined"])
+    an.add_argument("disposition", choices=["fixed", "refuted", "deferred", "declined"],
+                    help="fixed: changed in a commit. refuted: the claim is false (wrong premise, doesn't apply here). "
+                         "deferred: true, done later. declined: true, but you won't change it (a deliberate trade-off). "
+                         "stats counts fixed/deferred/declined as held up, so a disputed finding is refuted, never declined")
     an.add_argument("note", help="the evidence: the fixing commit, or why the claim is wrong")
     an.add_argument("--any-branch", action="store_true",
                     help="when no review on this branch's line has the id, allow answering the newest stored review "
