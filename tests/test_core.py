@@ -15862,6 +15862,19 @@ class TestGhReadOnly(unittest.TestCase):
         self.assertEqual(self._gh_lines("util.py", 'raise Failed(f"gh api {a}: {e}")'), ([], []))   # a message
 
 
+class TestAnswerHelp(unittest.TestCase):
+    def test_answer_help_defines_declined_as_true(self):
+        """eval/NOTES 12-29: 3 of 7 declined answers disputed the finding; -h must say a disputed premise is refuted."""
+        import contextlib, io
+        from crucible import cli
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit):
+            cli.main(["answer", "-h"])
+        h = " ".join(buf.getvalue().split())
+        self.assertIn("declined: true, but you won't change it", h)
+        self.assertIn("a disputed finding is refuted, never declined", h)
+
+
 class TestHeldUnit(unittest.TestCase):
     """eval/replays/held_unit.py (COMMITMENTS:1169): two stored rounds of one PR sharing a finding id count as one finding,
     answered by its latest answer, and it is reported as shown in more than one round."""
