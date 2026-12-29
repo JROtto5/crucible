@@ -1,7 +1,7 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
 import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
-from .util import (BLOCKING, BUDGET_EXHAUSTED, probe_net_env, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
+from .util import (BLOCKING, BUDGET_EXHAUSTED, probe_net_env, probe_net_off, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
@@ -2138,6 +2138,13 @@ def trace_label(findings):
     return "; ".join(f"{f.get('file')}:{f.get('line')} {str(f.get('title') or '')[:40]}" for f in findings)
 
 
+def probe_salt(no_exec):
+    """A verify cache key's suffix for how its probes ran: "" as before, so the existing cache stays valid, and a
+    distinct one when they ran with no network (CRUCIBLE_PROBE_NET=off), so an on/off comparison never replays the
+    other setting's verdict (self-review CR-e13ff0dd)."""
+    return "" if no_exec or not probe_net_off() else "\0probe-net-off"
+
+
 def verify_tiered(f, code, repo, budget, tiers, fresh=False, since="", draft_label=None, argument=False,
                   no_exec=False, scope="", measured=""):
     """-> (verdict, trail). trail lists each tier's model, keep, severity and confidence.
@@ -2147,7 +2154,7 @@ def verify_tiered(f, code, repo, budget, tiers, fresh=False, since="", draft_lab
     prompt = verify_prompt(f, code, since, draft_label, argument, no_exec, scope, measured, release_note(f, repo))
     for i, model in enumerate(tiers):
         kind = verify_kind(model, i, tiers)
-        key = "v-" + hashlib.sha256((model + prompt).encode()).hexdigest()[:32]
+        key = "v-" + hashlib.sha256((model + prompt + probe_salt(no_exec)).encode()).hexdigest()[:32]
         use_cache = not fresh and os.environ.get("CRUCIBLE_CACHE_VERIFY", "1") != "0"
         hit = cache_hit(key, budget, kind) if use_cache else None
         if hit:
@@ -2305,7 +2312,7 @@ def verify_batched(items, repo, budget, model, fresh=False, base="", added=None,
     for start in range(0, len(items), VERIFY_BATCH):
         batch = items[start:start + VERIFY_BATCH]
         prompt = batch_verify_prompt(batch, base, added, no_exec, repo)
-        key = "vb-" + hashlib.sha256((model + prompt).encode()).hexdigest()[:32]
+        key = "vb-" + hashlib.sha256((model + prompt + probe_salt(no_exec)).encode()).hexdigest()[:32]
         res = None if fresh or os.environ.get("CRUCIBLE_CACHE_VERIFY", "1") == "0" else cache_hit(key, budget, "verify")
         err = None
         if res is None:
@@ -2979,7 +2986,10 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         if no_exec:
             record["no_exec"] = True
             log("  execution off: no project checks, and the verifier only reads; nothing from the checkout runs")
-        elif skip_checks:
+        elif probe_net_off():
+            record["probe_net"] = "off"
+            log("  probes run with no network (CRUCIBLE_PROBE_NET=off)")
+        if not no_exec and skip_checks:
             log("  note: --skip-checks doesn't stop the verifier's probes (node/python/test runners); add --no-exec")
 
         chk = {"results": [], "note": "skipped by " + ("--no-exec" if no_exec else "--skip-checks")} if skip_checks else \
