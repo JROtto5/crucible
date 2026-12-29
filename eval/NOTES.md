@@ -5358,3 +5358,12 @@ Same 7-day window as c49676b (reviews finished 12-19 19:00 to 12-26 19:00 ET, 35
 - **Findings first listed on 12-27 UTC: 5 kept, 5 answered (fixed 4, declined 1), 0 refuted, so 5 of 5 held up** (FIXED+DEFERRED+DECLINED). All 5 are from one repo (gabrie30/ghorg). n = 5, far below 60: no rate.
 - **Answers at or after 12-28 00:00Z: 0.** None of the 5 changed after the day closed, so the count is final as of 12-29 07:4xZ.
 - BLAZE's 12-27 alone was 430 held of 439 answered. At n = 5 the two figures cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.
+
+### 12-29 03:0x ET · BLAZE 12-29 technique 2: does our DECLINED ever dispute the finding? $0, one reader (me, not blind)
+We count DECLINED as held up (stats.py HELD). I read every DECLINED note in the store: 8 answers, **7 distinct findings**, 12-18 to 12-28.
+- **4 of 7 accept that the finding is true** and give a reason not to change it: "deliberate trade-off" (MangoHud CR-cf4be95e, CR-682ca7dc), "deliberate" (ghorg CR-4da788f5, the only one of 12-27's 5), and pygit2 CR-e768825b.
+- **3 of 7 dispute the finding's premise.** crucible CR-d47c83bc says the comments are not narration. pygit2 CR-feea4403 says the maintainer writes the CHANGELOG himself, so its absence is not a defect. lutris CR-59118185 says the skip follows the repo's own convention.
+- So our DECLINED is **not clean**. Of 7, 3 read as REFUTED. BLAZE's ACCEPTED was 1 of 53. n = 7, one reader: a direction, not a rate.
+- What it does to quoted figures: FIXED+DEFERRED (17/19, c49676b) does not use DECLINED and stays as it is. FIXED+DEFERRED+DECLINED (20/22) overstates. 12-27's 5/5 stands, because its one DECLINED accepts the finding.
+- Proposed fix, not built: the `crucible answer` help text should say DECLINED means "true, won't change", and a disputed premise is `refuted`. Re-labelling the 3 stored answers is johnr's call, since the answers are his record.
+- BLAZE technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
