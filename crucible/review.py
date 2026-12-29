@@ -2705,6 +2705,7 @@ def review_inputs(repo, base, draft=None, no_exec=False, nits=False, lens=False,
     two |= {"verify_batch": True} if verify_batch_on() else {}
     two |= {"first_pass": "single"} if first_pass_mode() == "single" else {}
     two |= {"review_effort": review_effort()} if review_effort() != "high" else {}
+    two |= {"probe_net": "off"} if not no_exec and probe_net_off() else {}
     if lens:                                           # a lens never reads the draft, so it can't depend on it
         return {"base": base, "draft": None, "draft_sha": None, "lens": True,
                 **({"no_exec": True} if no_exec else {}), **({"nits": True} if nits else {}), **au, **two}
@@ -2788,6 +2789,9 @@ def stale_inputs(prev, inputs):
     # reverse is fine (--no-exec only promises that nothing runs now)
     if old.get("no_exec") and not inputs.get("no_exec"):
         return "its verification was read-only (--no-exec)"
+    # likewise a verdict whose probes had no network doesn't stand in for one whose probes may use it
+    if old.get("probe_net") == "off" and not inputs.get("probe_net") and not inputs.get("no_exec"):
+        return "its probes ran with no network (CRUCIBLE_PROBE_NET=off)"
     if inputs.get("nits") and not old.get("nits"):     # the reverse is fine: a review with nits has every finding
         return "it was reviewed without --nits"
     if inputs.get("seats") and not old.get("seats"):   # the reverse is fine, as with nits
@@ -2986,8 +2990,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
         if no_exec:
             record["no_exec"] = True
             log("  execution off: no project checks, and the verifier only reads; nothing from the checkout runs")
-        elif probe_net_off():
-            record["probe_net"] = "off"
+        elif probe_net_off():                         # review.json records it in inputs (review_inputs)
             log("  probes run with no network (CRUCIBLE_PROBE_NET=off)")
         if not no_exec and skip_checks:
             log("  note: --skip-checks doesn't stop the verifier's probes (node/python/test runners); add --no-exec")

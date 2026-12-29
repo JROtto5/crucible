@@ -7169,7 +7169,7 @@ class TestTokenMetering(unittest.TestCase):
         with open(user, "w") as f:
             f.write("export CRU_USER_ENV=yes\nexport PATH=/usr/bin:$PATH\n")
         env = self._net_env(CRUCIBLE_PROBE_NET="off", CLAUDE_ENV_FILE=user)
-        shims = env["PATH"].split(os.pathsep)[0]
+        shims = os.path.dirname(env["CLAUDE_ENV_FILE"])     # PATH carries it only for a native `claude` (CR-0a4d04a2)
         self.assertTrue(os.path.basename(shims).startswith("crucible-probe-net-"))
         self.assertTrue(set(os.listdir(shims)) >= {"python3", "env.sh"})
         srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1); self.addCleanup(srv.close)
@@ -7240,6 +7240,43 @@ class TestTokenMetering(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
             self.assertNotEqual(review.probe_salt(False), "")
             self.assertEqual(review.probe_salt(True), "")               # --no-exec runs no probe: same key either way
+
+    def test_probe_net_setting_reaches_the_verify_keys_and_the_record(self):
+        """verify_tiered and verify_batched key their cache by the probe setting (the default key is the old
+        sha256(model + prompt)), review_inputs records `probe_net: off`, and a stored no-network verdict doesn't stand
+        in for a run whose probes may use the network (self-review CR-b2a391cf)."""
+        import hashlib
+        from unittest import mock
+        from crucible import review as V
+        f = {"severity": "medium", "file": "a.py", "line": 1, "title": "t", "problem": "p", "wrong_if": "w", "fix": "x"}
+        keys = []
+
+        def hit(key, budget, kind="other"):
+            keys.append(key)
+            return {"keep": True, "severity": "medium", "confidence": "high", "method": "read", "actions": "a",
+                    "evidence": "e", "verdicts": [{"index": 0, "keep": True, "severity": "medium", "confidence": "high",
+                                                   "method": "read", "actions": "a", "evidence": "e"}]}
+        with mock.patch.object(V, "cache_hit", hit), mock.patch.object(V, "claude", side_effect=AssertionError("call")):
+            for net in ("", "off"):
+                with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": net, "CRUCIBLE_CACHE_VERIFY": "1"}):
+                    V.verify_tiered(f, "code", ".", None, ["m"])
+                    V.verify_batched([(f, "code")], ".", None, "m")
+                    V.verify_tiered(f, "code", ".", None, ["m"], no_exec=True)
+        (t_on, b_on, ro_on), (t_off, b_off, ro_off) = keys[:3], keys[3:]
+        self.assertEqual(t_on, "v-" + hashlib.sha256(("m" + V.verify_prompt(f, "code")).encode()).hexdigest()[:32])
+        self.assertNotEqual(t_on, t_off)
+        self.assertNotEqual(b_on, b_off)
+        self.assertEqual(ro_on, ro_off)                                 # --no-exec: no probe, one key
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
+            off = V.review_inputs(".", "b", lens=True)
+            self.assertNotIn("probe_net", V.review_inputs(".", "b", lens=True, no_exec=True))
+        with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": ""}):
+            on = V.review_inputs(".", "b", lens=True)
+        self.assertEqual(off["probe_net"], "off")
+        self.assertNotIn("probe_net", on)
+        self.assertIn("no network", V.stale_inputs({"status": "done", "inputs": off}, on))
+        self.assertIsNone(V.stale_inputs({"status": "done", "inputs": on}, off))   # a networked verdict may stand
+        self.assertIsNone(V.stale_inputs({"status": "done", "inputs": off}, dict(on, no_exec=True)))
 
     def _stream(self, root, result=None):
         """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
