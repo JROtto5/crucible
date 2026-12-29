@@ -5352,3 +5352,9 @@ Same 7-day window as c49676b (reviews finished 12-19 19:00 to 12-26 19:00 ET, 35
 - **19 of 22 were shown in more than one stored round** (fixed 14, declined 2, refuted 2, deferred 1). All 19 were merged by a shared id (carried by an incremental round). None needed the title merge, and no merged title spans two files. n = 22 < 60, too few to quote as a rate.
 - `stats` counts each of them **once**, by its latest answer. So our 17/19 (and 20/22) counts a finding once, the same as BLAZE's unit. Without the merge, the same window would list those 19 again for each extra round they appeared in.
 - **What still differs is the day a finding belongs to, not the unit.** BLAZE puts a finding on the UTC day a round first lists it. `stats` counts it in every window where some round showed it, so back-to-back windows can both count one finding. Over a single 7-day window, this changes nothing.
+
+### 12-29 02:4x ET · BLAZE 12-29 ask: 12-27 UTC on BLAZE's unit (COMMITMENTS:1170), $0
+`eval/replays/held_unit.py --first-listed --since 2026-12-26T19:00 --until 2026-12-27T19:00` (ET = 12-27 00:00Z to 12-28 00:00Z). It reads every stored round, groups as `stats` does, and puts a finding on the day its earliest round finished, once, judged by its latest answer.
+- **Findings first listed on 12-27 UTC: 5 kept, 5 answered (fixed 4, declined 1), 0 refuted, so 5 of 5 held up** (FIXED+DEFERRED+DECLINED). All 5 are from one repo (gabrie30/ghorg). n = 5, far below 60: no rate.
+- **Answers at or after 12-28 00:00Z: 0.** None of the 5 changed after the day closed, so the count is final as of 12-29 07:4xZ.
+- BLAZE's 12-27 alone was 430 held of 439 answered. At n = 5 the two figures cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.

@@ -15888,6 +15888,30 @@ class TestHeldUnit(unittest.TestCase):
         self.assertEqual((s["multi"], s["same_id"], s["multi_file"]), (1, 1, 0))
         self.assertIn("1/2", buf.getvalue())
 
+    def test_first_listed_counts_a_finding_on_its_first_day_only(self):
+        """--first-listed (COMMITMENTS:1170): a finding first shown on day 1 and again on day 2 belongs to day 1 only;
+        an answer given at or after --until is counted as late."""
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "held_unit.py")
+        spec = importlib.util.spec_from_file_location("held_unit", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        f = {"id": "abc123", "source": "review", "title": "Off by one in loop", "file": "a.c"}
+        g = {"id": "def456", "source": "review", "title": "Leak on error path", "file": "b.c"}
+        for sha, when, fin, ans in (
+                ("s1", "2026-12-20T12:00:00", [f], {}),
+                ("s2", "2026-12-21T12:00:00", [f, g], {"abc123": {"disposition": "fixed", "at": "2026-12-21T13:00"},
+                                                       "def456": {"disposition": "refuted", "at": "2026-12-23T09:00"}})):
+            d = os.path.join(t, "o__r", sha); os.makedirs(d)
+            json.dump({"status": "done", "repo": "o/r", "finished": when, "findings": fin},
+                      open(os.path.join(d, "review.json"), "w"))
+            json.dump(ans, open(os.path.join(d, "answers.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            d1 = m.main([t, "--first-listed", "--since", "2026-12-20T00:00", "--until", "2026-12-21T00:00"])
+            d2 = m.main([t, "--first-listed", "--since", "2026-12-21T00:00", "--until", "2026-12-22T00:00"])
+        self.assertEqual((d1["n"], d1["held"], d1["late"]), (1, 1, 1))     # abc123 is day 1's; answered on day 2
+        self.assertEqual((d2["n"], d2["held"], d2["late"]), (1, 0, 1))     # only def456 is new on day 2
+
 
 if __name__ == "__main__":
     unittest.main()
