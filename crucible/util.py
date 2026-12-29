@@ -505,13 +505,14 @@ def probe_env(tools):
     tool gives a command 2 min unless the model asks for more, up to 10 min, so one hung probe (a test that waits on
     a socket) could hold a verify call for most of its 1500 s. CRUCIBLE_PROBE_TIMEOUT_S (default 120, the CLI's own
     default, so only a probe that asked for longer is cut) sets both limits; 0/off leaves the CLI's. With the knob
-    unset, a BASH_*_TIMEOUT_MS the user exported is kept. ROADMAP L24."""
+    unset, a BASH_*_TIMEOUT_MS the user exported is kept. With CRUCIBLE_PROBE_NET=off it also carries
+    probe_net_env(). ROADMAP L24."""
     if not tools or not set(tools) - set(TOOLS_READ):
         return {}
     explicit = "CRUCIBLE_PROBE_TIMEOUT_S" in os.environ
     v = os.environ.get("CRUCIBLE_PROBE_TIMEOUT_S", "120").strip().lower()
     if v in ("", "0", "off", "no", "false"):
-        return {}
+        return probe_net_env()
     try:
         s = float(v)
     except ValueError:
@@ -520,7 +521,72 @@ def probe_env(tools):
         raise Failed(f"CRUCIBLE_PROBE_TIMEOUT_S={v!r}: use a positive number of seconds, or 0/off")
     ms = str(max(1, round(s * 1000)))
     # the default yields to a limit the user exported for the CLI themselves; a CRUCIBLE_PROBE_TIMEOUT_S they set wins
-    return {k: ms for k in ("BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS") if explicit or not os.environ.get(k)}
+    env = {k: ms for k in ("BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS") if explicit or not os.environ.get(k)}
+    return {**env, **probe_net_env()}
+
+
+# Every command TOOLS_RUN lets a probe start with. Each gets a shim that runs the real one with no network.
+PROBE_BINS = ("node", "npx", "npm", "pytest", "python3", "python")
+_NET_LOCK, _NET_ENV = threading.Lock(), {}
+
+
+def probe_net_off():
+    return os.environ.get("CRUCIBLE_PROBE_NET", "").strip().lower() == "off"
+
+
+def probe_net_env():
+    """-> the CLI env that runs every probe with no network, or {} when CRUCIBLE_PROBE_NET isn't `off` (the default:
+    probes keep the network, as before). ROADMAP L24, second half.
+
+    The probe runs inside the CLI's Bash tool, so wrapping the whole call (`unshare -n`) would cut the CLI's own API
+    traffic, and the CLI's sandbox needs socat, which ax1 lacks. Instead a temp dir of shims, one per PROBE_BINS
+    command, goes first on the CLI's PATH; each runs the real binary under `bwrap --unshare-net`, whose children
+    (a test runner's subprocesses, `npx`'s node) inherit the empty network namespace. CLAUDE_ENV_FILE, which the CLI
+    sources before each Bash command, puts the shims first again after anything a shell rc did to PATH (a user's own
+    CLAUDE_ENV_FILE is sourced first). The CLI is a native binary, so no shim sits under it. Checked at $0 with the
+    CLI pointed at a scripted stub API (bench/probe_net/check.sh): a `node -e fetch(...)` probe reached a loopback
+    canary without this and got ECONNREFUSED with it, while the call still finished. No bwrap, or one that can't make
+    a network namespace here, stops the review: a knob that asked for no network never runs probes with it."""
+    if not probe_net_off():
+        return {}
+    with _NET_LOCK:
+        if not _NET_ENV:
+            _NET_ENV.update(_make_probe_shims())
+        return dict(_NET_ENV)
+
+
+def _make_probe_shims():
+    import atexit, shlex, tempfile
+    bw = shutil.which("bwrap")
+    why = "bwrap (bubblewrap) is not installed" if not bw else None
+    if bw:
+        try:
+            r = subprocess.run([bw, "--unshare-net", "--dev-bind", "/", "/", "--", "true"], capture_output=True,
+                               text=True, timeout=30)
+            if r.returncode:
+                why = f"`bwrap --unshare-net` fails here: {(r.stderr or '').strip()[:200] or f'exit {r.returncode}'}"
+        except (OSError, subprocess.SubprocessError) as e:
+            why = f"`bwrap --unshare-net` fails here: {e}"
+    if why:
+        raise Failed(f"CRUCIBLE_PROBE_NET=off: {why}. Install bubblewrap, unset the knob, or use --no-exec.")
+    d = tempfile.mkdtemp(prefix="crucible-probe-net-")
+    atexit.register(shutil.rmtree, d, True)
+    for name in PROBE_BINS:
+        real = shutil.which(name)
+        if not real:
+            continue
+        sh = os.path.join(d, name)
+        with open(sh, "w") as f:
+            f.write(f"#!/bin/sh\n# crucible CRUCIBLE_PROBE_NET=off: {name} with no network\n"
+                    f"exec {shlex.quote(bw)} --unshare-net --die-with-parent --dev-bind / / -- {shlex.quote(real)} \"$@\"\n")
+        os.chmod(sh, 0o755)
+    envf = os.path.join(d, "env.sh")
+    with open(envf, "w") as f:
+        user = os.environ.get("CLAUDE_ENV_FILE")
+        if user:
+            f.write(f"[ -r {shlex.quote(user)} ] && . {shlex.quote(user)}\n")
+        f.write(f"export PATH={shlex.quote(d)}:\"$PATH\"\n")
+    return {"PATH": d + os.pathsep + os.environ.get("PATH", ""), "CLAUDE_ENV_FILE": envf}
 
 
 BUDGET_EXHAUSTED = "budget exhausted"     # claude()'s refusal before a call starts (review.py tells holds apart by it)

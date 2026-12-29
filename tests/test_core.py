@@ -7147,6 +7147,72 @@ class TestTokenMetering(unittest.TestCase):
             U.claude("p", "m", {"type": "object"}, ".", tools=U.TOOLS_RUN)
         self.assertEqual(seen, [("120000", "600000"), ("30000", "30000")])
 
+    def _net_env(self, **env):
+        """probe_net_env() built fresh under `env` (its shims are cached per process)."""
+        from unittest import mock
+        U._NET_ENV.clear()
+        self.addCleanup(U._NET_ENV.clear)
+        with mock.patch.dict(os.environ, env):
+            return U.probe_net_env()
+
+    def test_probe_net_off_runs_probes_with_no_network(self):
+        """CRUCIBLE_PROBE_NET=off (ROADMAP L24): the shim a probe's `python3` resolves to cannot reach a loopback
+        listener the unwrapped python3 reaches, keeps the cwd and argv, and its env file puts the shims first again
+        after a PATH change (and sources the user's own CLAUDE_ENV_FILE first)."""
+        import socket, tempfile
+        bw = shutil.which("bwrap")
+        if not bw or subprocess.run([bw, "--unshare-net", "--dev-bind", "/", "/", "--", "true"],
+                                    capture_output=True).returncode:
+            self.skipTest("bwrap can't make a network namespace here")
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        user = os.path.join(t, "user_env.sh")
+        with open(user, "w") as f:
+            f.write("export CRU_USER_ENV=yes\nexport PATH=/usr/bin:$PATH\n")
+        env = self._net_env(CRUCIBLE_PROBE_NET="off", CLAUDE_ENV_FILE=user)
+        shims = env["PATH"].split(os.pathsep)[0]
+        self.assertTrue(os.path.basename(shims).startswith("crucible-probe-net-"))
+        self.assertTrue(set(os.listdir(shims)) >= {"python3", "env.sh"})
+        srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1); self.addCleanup(srv.close)
+        connect = f"import socket; socket.create_connection(('127.0.0.1', {srv.getsockname()[1]}), 3); print('NET-OK')"
+        run = dict(capture_output=True, text=True, timeout=60, cwd=t)
+        self.assertIn("NET-OK", subprocess.run([shutil.which("python3"), "-c", connect], **run).stdout)
+        boxed = subprocess.run([os.path.join(shims, "python3"), "-c", connect], **run)
+        self.assertNotIn("NET-OK", boxed.stdout)
+        self.assertIn("ConnectionRefused", boxed.stderr)
+        same = subprocess.run([os.path.join(shims, "python3"), "-c", "import os, sys; print(os.getcwd(), sys.argv[1:])",
+                               "a", "b c"], **run)
+        self.assertEqual(same.stdout.strip(), f"{os.path.realpath(t)} ['a', 'b c']")
+        sh = subprocess.run(["bash", "-c", f'. {env["CLAUDE_ENV_FILE"]}; echo "$CRU_USER_ENV $(command -v python3)"'],
+                            **run, env={**os.environ, "PATH": "/usr/bin:/bin"})
+        self.assertEqual(sh.stdout.strip(), f"yes {os.path.join(shims, 'python3')}")
+
+    def test_probe_net_reaches_run_calls_only_and_fails_closed(self):
+        """The shim env goes to calls that may run probes, also with the wall clock off, never to read-only calls;
+        the default leaves probes their network; no working bwrap stops a review before any model work."""
+        from unittest import mock
+        fake = {"PATH": "/shims:/usr/bin", "CLAUDE_ENV_FILE": "/shims/env.sh"}
+        U._NET_ENV.clear(); self.addCleanup(U._NET_ENV.clear)
+        with mock.patch.object(U, "_make_probe_shims", return_value=fake) as made, \
+                mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off", "CRUCIBLE_PROBE_TIMEOUT_S": "0"}):
+            self.assertEqual(U.probe_env(U.TOOLS_RUN), fake)
+            self.assertEqual(U.probe_env(U.TOOLS_READ), {})
+            os.environ["CRUCIBLE_PROBE_TIMEOUT_S"] = "45"
+            self.assertEqual(U.probe_env(U.TOOLS_RUN)["CLAUDE_ENV_FILE"], "/shims/env.sh")
+            self.assertEqual(made.call_count, 1)                    # built once per process
+            for unset in ("", "on"):
+                os.environ["CRUCIBLE_PROBE_NET"] = unset
+                self.assertNotIn("CLAUDE_ENV_FILE", U.probe_env(U.TOOLS_RUN))
+        from crucible import knobs, review
+        self.assertIsNone(knobs.problem("CRUCIBLE_PROBE_NET", "off"))
+        self.assertIsNotNone(knobs.problem("CRUCIBLE_PROBE_NET", "of"))
+        U._NET_ENV.clear()
+        real_which = shutil.which
+        with mock.patch.object(U.shutil, "which", lambda n, *a, **k: None if n == "bwrap" else real_which(n, *a, **k)), \
+                mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}), \
+                mock.patch.object(review, "claude", side_effect=AssertionError("model call")):
+            with self.assertRaisesRegex(U.Failed, "bwrap"):
+                review.run_review("/nonexistent-crucible-repo")
+
     def _stream(self, root, result=None):
         """A stream-json stdout as the CLI writes it (shape checked on Claude Code 2.1.325)."""
         ev = [{"type": "system", "subtype": "init"},
