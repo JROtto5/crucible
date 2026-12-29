@@ -48,6 +48,7 @@ KNOBS = {
     "CRUCIBLE_NITS_MAX_USD": ("usd",), "CRUCIBLE_NITS_SWEEP_USD": ("usd",), "CRUCIBLE_BUG_SWEEP_USD": ("usd",),
     "CRUCIBLE_PASS_USD_EST": ("usd",), "CRUCIBLE_SEAT2_SHARE": ("share",),
     "CRUCIBLE_PROBE_TIMEOUT_S": ("seconds",),       # util.probe_env: a positive number, or OFF
+    "CRUCIBLE_PROBE_NET": _set("", "on", "off"),     # util.probe_net_env: off = probes run with no network
     # models: what a blank value means depends on the parser. "raw": `get() or default` reads only the exact "" as the
     # default, and " " goes to the CLI as the model's name. "strip": the parser strips first, so a blank is the
     # default (or off). None: `get(..., default)` sends even "" to the CLI as the model

@@ -1,7 +1,7 @@
 """The review pipeline: checks → scanners → chunked review → per-finding verification → verdict."""
 import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
-from .util import (BLOCKING, BUDGET_EXHAUSTED, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
+from .util import (BLOCKING, BUDGET_EXHAUSTED, probe_net_env, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
@@ -2920,6 +2920,8 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     offline = offline or lens                          # a lens judges code only: no issue, claim or overlap lookups
     no_exec = bool(no_exec) or os.environ.get("CRUCIBLE_NO_EXEC", "0") == "1"
     skip_checks = skip_checks or no_exec            # the project's lint/test commands are code from the checkout too
+    if not no_exec:
+        probe_net_env()                              # CRUCIBLE_PROBE_NET=off with no working bwrap stops here, $0
     repo = os.path.abspath(repo)
     project = project_key(repo)
     SPEND_CTX.update(cmd=SPEND_CTX.get("cmd") or "review", project=project)   # a library caller's calls are tagged too
