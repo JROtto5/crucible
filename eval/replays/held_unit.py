@@ -9,7 +9,10 @@ Default window: c49676b's 7 days (reviews finished 12-19 19:00 to 12-26 19:00 ET
 --first-listed (BLAZE's unit, COMMITMENTS:1170): read every stored round, and keep the findings whose EARLIEST round
 finished in the window (a finding counts on the day it is first listed, once), by their latest answer; it also
 counts the answers given at or after --until. Times are the reader's zone, like stats (12-27 UTC = --since
-2026-12-26T19:00 --until 2026-12-27T19:00 in ET)."""
+2026-12-26T19:00 --until 2026-12-27T19:00 in ET).
+
+--list DISPOSITION (COMMITMENTS:1172): after the default-window summary, print repo and id (the id whose answer is the
+latest) of each answered kept finding with that disposition; `--list declined` re-prints the 3 DECLINED."""
 import argparse, collections, os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,9 +52,9 @@ def units(reviews, answers):
         for fid in u["ids"]:
             a = answers.get((u["repo"], fid))
             if a and (latest is None or (a.get("at") or "") >= (latest.get("at") or "")):
-                latest = a
+                latest, lid = a, fid
         if latest:
-            u["answer"] = latest
+            u["answer"], u["answer_id"] = latest, lid
             out.append(u)
     return out
 
@@ -75,6 +78,8 @@ def main(argv=None):
     ap.add_argument("--since", default="2026-12-19T19:00")
     ap.add_argument("--until", default="2026-12-26T19:00")
     ap.add_argument("--first-listed", action="store_true")
+    ap.add_argument("--list", metavar="DISPOSITION", help="also print repo and id of each answered kept finding whose "
+                    "latest answer has this disposition (e.g. declined), one per line, sorted")
     a = ap.parse_args(argv)
     since, until = _iso_time(a.since), _iso_time(a.until)
     if a.first_listed:
@@ -87,10 +92,16 @@ def main(argv=None):
               f"answered at/after {until}: {s['late']}  (n<60 is too few to quote a rate)")
         return s
     reviews, answers, _ = S._load(os.path.expanduser(a.store), False, None, since, until)
-    s = summary(units(reviews, answers))
+    us = units(reviews, answers)
+    s = summary(us)
     print(f"reviews {len(reviews)}  answered kept {s['n']} {s['disp']}")
     print(f"in >1 stored round {s['multi']}/{s['n']} {s['multi_disp']}  same id {s['same_id']}  "
           f"spanning >1 file {s['multi_file']}  (each counted once; n<60 is too few to quote)")
+    if a.list:
+        s["listed"] = sorted((u["repo"], u["answer_id"]) for u in us if u["answer"]["disposition"] == a.list)
+        print(f"{a.list}: {len(s['listed'])}")
+        for repo, fid in s["listed"]:
+            print(f"  {repo.replace('__', '/', 1)} {fid}")
     return s
 
 
