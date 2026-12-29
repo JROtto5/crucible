@@ -2209,6 +2209,17 @@ class TestIncremental(unittest.TestCase):
                 U.write_json(os.path.join(home, "reviews", proj, c1, "review.json"), rev)
                 self.assertEqual(V.previous_review(repo, proj, c2, base)[0], c1)
                 self.assertEqual(V.previous_review(repo, proj, c2, "0" * 40), (None, None))       # base moved
+                # a no-network round is no base for a networked one; the reverse is, and --no-exec runs nothing
+                from unittest import mock
+                U.write_json(os.path.join(home, "reviews", proj, c1, "review.json"), dict(rev, inputs={"probe_net": "off"}))
+                with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": ""}):
+                    self.assertEqual(V.previous_review(repo, proj, c2, base), (None, None))
+                    self.assertEqual(V.previous_review(repo, proj, c2, base, no_exec=True)[0], c1)
+                with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
+                    self.assertEqual(V.previous_review(repo, proj, c2, base)[0], c1)
+                U.write_json(os.path.join(home, "reviews", proj, c1, "review.json"), rev)
+                with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
+                    self.assertEqual(V.previous_review(repo, proj, c2, base)[0], c1)
                 U.write_json(os.path.join(home, "reviews", proj, c1, "review.json"), dict(rev, coverage={"complete": False}))
                 self.assertEqual(V.previous_review(repo, proj, c2, base), (None, None))          # incomplete
                 U.write_json(os.path.join(home, "reviews", proj, c1, "review.json"), rev)
@@ -7266,6 +7277,8 @@ class TestTokenMetering(unittest.TestCase):
         self.assertEqual(t_on, "v-" + hashlib.sha256(("m" + V.verify_prompt(f, "code")).encode()).hexdigest()[:32])
         self.assertNotEqual(t_on, t_off)
         self.assertNotEqual(b_on, b_off)
+        self.assertEqual(b_on, "vb-" + hashlib.sha256(("m" + V.batch_verify_prompt([(f, "code")], "", None, False, "."))
+                                                       .encode()).hexdigest()[:32])      # default batched key (CR-829dc026)
         self.assertEqual(ro_on, ro_off)                                 # --no-exec: no probe, one key
         with mock.patch.dict(os.environ, {"CRUCIBLE_PROBE_NET": "off"}):
             off = V.review_inputs(".", "b", lens=True)

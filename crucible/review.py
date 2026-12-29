@@ -2453,7 +2453,8 @@ def previous_review(repo, project, sha, base, no_exec=False):
     the rounds. Before this, 38 of 57 upstream reviews were full re-reviews of an amended commit (67% of spend).
     The old commit must still exist (not garbage-collected), and a non-ancestor must share a changed file with HEAD:
     a branch name reused for an unrelated change starts over with a full review.
-    A read-only (--no-exec) review isn't a base for a run that may execute: its verdicts would be carried unexecuted."""
+    A read-only (--no-exec) review isn't a base for a run that may execute: its verdicts would be carried unexecuted.
+    Nor is a CRUCIBLE_PROBE_NET=off review for a run whose probes may use the network."""
     for prev in reversed(branch_history(repo, project, sha)):
         if prev == sha:
             continue
@@ -2461,6 +2462,9 @@ def previous_review(repo, project, sha, base, no_exec=False):
         if not rev or rev.get("status") != "done" or rev.get("base") != base or not rev.get("coverage", {}).get("complete"):
             continue
         if rev.get("budget_exhausted") or (rev.get("no_exec") and not no_exec):
+            continue
+        # likewise a round whose probes had no network isn't a base for one whose probes may use it (CR-e1c8f127)
+        if (rev.get("inputs") or {}).get("probe_net") == "off" and not no_exec and not probe_net_off():
             continue
         if subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{prev}^{{commit}}"], capture_output=True).returncode:
             continue
