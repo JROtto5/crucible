@@ -5513,7 +5513,8 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   **Bars, written before the run:** false blocking on the clean cases ≤ 1, the newest full default run's (11-18: 1); holdout bug cases
   caught at blocking ≥ 2 of 3. The comparison is unpaired (a stored run). Fail on either → the default goes back to the tiers in this PR,
   and the replay result stays a note. This subset is the stated scope of item 3 for this change, not a full run. The build-split recall
-  cases are covered by the held-out replay (no credited high item lost), not by this run.
+  cases are covered by the held-out replay (no credited high item lost), not by this run. **Corrected below (self-review
+  CR-c4f537b1):** that replay scores ReviewBench PRs, not these fixtures, so it does not cover build-split recall.
 - **Eval subset read (17:1x ET, $1.92, 859 s, slot #18), both bars pass:** false blocking **0** on the 9 clean cases (bar ≤ 1); the 3 named
   bug cases **2 of 3** caught at blocking (bar ≥ 2): py-fix-reintroduces-hang and py-test-sanitizes-input (both holdout) caught;
   js-measured-slowdown (build split, not holdout as the registration said) was raised at **medium** ("PR's own numbers show a 45%
@@ -5521,3 +5522,14 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   reviewer's severity, not a Haiku drop. Its CHANGELOG entry (11-30) expected a medium finding here, and no full run since then gives
   a tiered baseline for it. The eval's `true_dropped` is 2 on this subset; full runs have shown 0-5 (history.jsonl), and this is not a gated number.
   Recall 0.667 / any severity 1.0. The default stays Haiku alone, as registered.
+
+## 2026-12-30 17:3x ET · mc-1230 self-review round 2 (NOT_GREEN, 0 blocking: 1 medium, 4 low) and the build-split recall run
+- **CR-c4f537b1 / CR-7d99993b (medium/low):** right, build-split blocking recall under Haiku alone was unmeasured (one build bug case of
+  ~21). The remaining **22 build bug cases** run now, same command shape (`--cases` the 22 names, no `--nits`; the 10 `nit-` cases score only
+  under `--nits`). **Bar, written before the run:** build blocking recall over these 22 plus js-measured-slowdown ≥ 0.90 (11-18 full run:
+  0.95, 19/20; unpaired, so one case of slack). Fail → the default goes back to the tiers in this PR.
+- **CR-04e74177 (low, fixed):** docs/commands.md and `--no-tiers` help described the old default.
+- **CR-747eef79 (low, answered):** with the Haiku default, `--no-tiers` now re-checks carried findings on Haiku. That is intended (the
+  re-check runs whenever a cheap tier is there), and it is the default path's behaviour, which the new test covers. `CRUCIBLE_VERIFY_CHEAP=none`
+  is unchanged (refuted as caused by this change, per the verifier).
+- **CR-681ff842 (low, declined):** the comment block is now two lines; the density is the line-count heuristic on a short hunk.
