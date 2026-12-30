@@ -30,6 +30,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from crucible import catalog as C, diff as D, readiness as R, review as V, routing as RT, style as S, util as U  # noqa: E402
 
+# Most verifier tests exercise the Haiku-then-Sonnet tiers, which CRUCIBLE_VERIFY_MODEL=sonnet keeps. The shipped default
+# (Haiku alone, eval/NOTES 2026-12-30 mc-1230) has its own tests in TestVerifyDefault, which put it back.
+SHIPPED_VERIFY_DEFAULT = V.VERIFY_DEFAULT
+V.VERIFY_DEFAULT = U.MODELS["sonnet"]
+
 # util reads CRUCIBLE_HOME once, at import. If crucible was imported before this module (a probe that imports it and
 # then runs the tests), every fixture would land in the user's real ~/.crucible and show up in `crucible stats`
 # (2026-11-07 01:24: crucible-repo-*, o__r, t__polish). Stop instead of writing there.
@@ -16256,6 +16261,38 @@ class TestHeldUnit(unittest.TestCase):
         self.assertEqual(s["listed"], [("o/r", "CR-abc12345")])
         self.assertIn("declined: 1\n  o/r CR-abc12345\n", buf.getvalue())
         self.assertNotIn("CR-def67890", buf.getvalue())
+
+
+class TestVerifyDefault(unittest.TestCase):
+    """The default verifier is Haiku 5.5 alone (eval/NOTES 2026-12-30 mc-1230), unless Haiku reviews or wrote the change."""
+    def setUp(self):
+        p = _mock.patch.object(V, "VERIFY_DEFAULT", SHIPPED_VERIFY_DEFAULT)
+        p.start(); self.addCleanup(p.stop)
+        e = _mock.patch.dict(os.environ, {"CRUCIBLE_REVIEW_MODEL": "", "CRUCIBLE_VERIFY_MODEL": "",
+                                          "CRUCIBLE_VERIFY_CHEAP": ""})
+        e.start(); self.addCleanup(e.stop)
+        os.environ.pop("CRUCIBLE_VERIFY_CHEAP")
+
+    def test_haiku_verifies_alone_by_default(self):
+        self.assertEqual(SHIPPED_VERIFY_DEFAULT, "claude-haiku-5-5")
+        rv, vf = V.pick_models(set())
+        self.assertEqual((rv, vf), ("claude-opus-5-5", "claude-haiku-5-5"))
+        self.assertEqual(V.verify_tiers(vf), ["claude-haiku-5-5"])   # equal to the cheap tier: one final call
+        self.assertEqual(V.verify_kind(vf, 0, V.verify_tiers(vf)), "verify_cheap")
+
+    def test_not_when_haiku_wrote_or_reviews_the_change(self):
+        self.assertEqual(V.pick_models({"claude-haiku-5-5"}), ("claude-opus-5-5", "claude-sonnet-5-5"))
+        os.environ["CRUCIBLE_REVIEW_MODEL"] = "claude-haiku-5-5"
+        self.assertEqual(V.pick_models(set()), ("claude-haiku-5-5", "claude-opus-5-5"))
+
+    def test_the_knob_restores_the_tiers(self):
+        os.environ["CRUCIBLE_VERIFY_MODEL"] = "claude-sonnet-5-5"
+        rv, vf = V.pick_models(set())
+        self.assertEqual(V.verify_tiers(vf), ["claude-haiku-5-5", "claude-sonnet-5-5"])
+
+    def test_the_nit_verifier_stays_sonnet(self):
+        os.environ.pop("CRUCIBLE_NITS_VERIFY_MODEL", None)
+        self.assertEqual(V.nits_model(), "claude-sonnet-5-5")
 
 
 if __name__ == "__main__":
