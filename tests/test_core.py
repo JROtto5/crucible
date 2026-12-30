@@ -16158,6 +16158,24 @@ class TestPreDrops(unittest.TestCase):
             n = m.main([t, "--noise"])
         self.assertEqual(n, {"reviews": 4, "unique": 1, "per_review": 0.25})   # one id in two rounds; self excluded
 
+    def test_kept_lists_verified_pre_existing_notes_once(self):
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pre_drops.py")
+        spec = importlib.util.spec_from_file_location("pre_drops", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        ok = {"status": "verified"}
+        fs = [{"id": "CR-k1", "source": "review", "file": "a.c", "line": 1, "caused_by_this_change": False, "verification": ok},
+              {"id": "CR-k2", "source": "review", "file": "b.c", "line": 2, "caused_by_this_change": True, "verification": ok},
+              {"id": "CR-k3", "source": "review", "file": "c.c", "line": 3, "caused_by_this_change": False,
+               "verification": {"status": "disputed"}}]
+        for sha, fin in (("s1", "2026-12-30T10:00:00"), ("s2", "2026-12-30T11:00:00"), ("s0", "2026-12-29T10:00:00")):
+            d = os.path.join(t, "o__r", sha); os.makedirs(d)
+            json.dump({"status": "done", "finished": fin, "findings": fs, "dropped": []}, open(os.path.join(d, "review.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            k = m.main([t, "--kept", "--until", "2026-12-31T00:00"])
+        self.assertEqual([r["id"] for r in k["rows"]], ["CR-k1"])   # once across rounds; caused-by-change and disputed excluded
+
 
 class TestHeldUnit(unittest.TestCase):
     """eval/replays/held_unit.py (COMMITMENTS:1169): two stored rounds of one PR sharing a finding id count as one finding,
