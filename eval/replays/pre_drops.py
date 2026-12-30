@@ -5,7 +5,10 @@ Lists each distinct dropped model finding (by id) with `caused_by_this_change: f
 repo, file:line, the stored verifier status and method, and the one-reader verdict from 028c14e ("survived": the claim is true
 at HEAD and it was dropped only for causation; "refuted": dropped on the facts; "unread": not in 028c14e's reading).
 Default window: 028c14e's (reviews finished 12-22 18:00 to 12-29 18:00 ET), which re-prints 9: 7 survived, 2 refuted.
-Times are the reader's zone, like stats. Read-only, $0."""
+Times are the reader's zone, like stats. Read-only, $0.
+
+--noise: bar N of the CRUCIBLE_KEEP_PRE registration (eval/NOTES 2026-12-30 02:5x ET): over the whole store (no window), unique
+(repo, id) conceded drops per finished upstream review (JROtto5__crucible excluded). An upper bound on the notes the knob adds."""
 import argparse, glob, json, os, sys
 from datetime import datetime
 
@@ -41,12 +44,35 @@ def conceded(store, lo, hi, hand=HAND):
     return list(seen.values())
 
 
+def noise(store):
+    revs, seen = 0, set()
+    for p in sorted(glob.glob(os.path.join(store, "*", "*", "review.json"))):
+        repo = p.split(os.sep)[-3]
+        if repo.endswith("__crucible"):
+            continue
+        try:
+            r = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        if r.get("status") != "done":
+            continue
+        revs += 1
+        seen |= {(repo, f["id"]) for f in r.get("dropped") or []
+                 if f.get("source") == "review" and f.get("id") and f.get("caused_by_this_change") is False}
+    return {"reviews": revs, "unique": len(seen), "per_review": round(len(seen) / revs, 3) if revs else None}
+
+
 def main(argv=None):
     a = argparse.ArgumentParser()
     a.add_argument("store", nargs="?", default=os.path.expanduser("~/.crucible/reviews"))
     a.add_argument("--since", default="2026-12-22T18:00")
     a.add_argument("--until", default="2026-12-29T18:00")
+    a.add_argument("--noise", action="store_true")
     o = a.parse_args(argv)
+    if o.noise:
+        n = noise(o.store)
+        print(f'{n["unique"]} unique conceded drops over {n["reviews"]} upstream reviews = {n["per_review"]} per review (bar N: <= 0.2)')
+        return n
     rows = conceded(o.store, _t(o.since), _t(o.until))
     tally = {}
     for r in rows:
