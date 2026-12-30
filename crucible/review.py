@@ -1144,9 +1144,7 @@ def unknown_authors(authors):
     return sorted(a for a in authors if a not in MODELS.values() and not a.startswith("claude-"))
 
 
-# The default verifier (eval/NOTES 2026-12-30 mc-1230): Haiku 5.5 alone, the cheap tier's verdict made final. On the
-# sealed held-out 50 it kept every credited high item and the high precision of the Haiku-then-Sonnet tiers (22/60 and
-# 19/20 both), worst-case FP 9.6% against 8.8%, at 13.6% less per PR. CRUCIBLE_VERIFY_MODEL=sonnet restores the tiers.
+# Haiku alone, the cheap tier's verdict made final (eval/NOTES 2026-12-30 mc-1230); CRUCIBLE_VERIFY_MODEL=sonnet: tiers
 VERIFY_DEFAULT = MODELS["haiku"]
 
 
@@ -3130,7 +3128,9 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
             log(f"  catalogs shown as a digest of their entries, not a diff: {', '.join(digested)} "
                 f"(CRUCIBLE_CATALOG_DIGEST=0 for the raw diff)")
         tiers = verify_tiers(verify_model, no_tiers)
-        tiered = len(tiers) > 1                        # before routing: a routed round keeps the carried re-check
+        # a cheap tier is there (Haiku alone counts: it is the cheap tier made final, self-review CR-09598dd9);
+        # read before routing, so a routed round keeps the carried re-check
+        tiered = len(tiers) > 1 or tiers[0] == cheap_model()
         if route:
             kind = routing.change_kind([f["path"] for f in (dfiles if prev_sha else files)])
             review_model, tiers = routing.route(kind, review_model, tiers, authors)

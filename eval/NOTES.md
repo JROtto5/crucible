@@ -5499,3 +5499,18 @@ them all. A finding that blocks the verdict now rests on Haiku alone, with the s
 **Shipped as registered** (this PR): `review.VERIFY_DEFAULT = claude-haiku-5-5`; Sonnet when Haiku reviews or wrote the change; the nit
 verifier stays Sonnet; `CRUCIBLE_VERIFY_MODEL=sonnet` restores the tiers. Watch (registered): a hand read of the first 10 kept
 findings in upstream reviews after the merge, k/10 written here; under 8 that hold up turns the default back.
+
+## 2026-12-30 17:0x ET · mc-1230 self-review round 1 (NOT_GREEN: 1 important, 1 medium, 1 low) and the `crucible eval` the change needs
+- **CR-09598dd9 (important, fixed):** with Haiku as the only tier, `tiered = len(tiers) > 1` was false, which turned off the carried-finding
+  re-check in every default incremental round. The gate now asks whether a cheap tier is there (`or tiers[0] == cheap_model()`), so the re-check
+  runs on Haiku as before. New test `test_an_incremental_round_still_rechecks_carried_findings` (fails on 2148cee7, passes now).
+- **CR-681ff842 (low, fixed):** the VERIFY_DEFAULT comment is cut to one line; the numbers are in this file.
+- **CR-7d99993b (medium): CONTRIBUTING item 3 applies.** Unlike KEEP_PRE, this change can move the gated numbers, because a blocking keep
+  now rests on Haiku alone. A full run (~$15-20) doesn't fit the study's $25 cap next to cp-sn-s1. The risk the held-out replay can't
+  see is false blocking from findings Haiku keeps (the 9 blind-spot findings). So the run covers the cases that gate it: the 9 clean
+  cases (false blocking) plus the 3 holdout bug cases (recall on cases never tuned on): `crucible eval --no-write --budget 1.5 --jobs 3
+  --cases clean- js-measured-slowdown py-fix-reintroduces-hang py-test-sanitizes-input`, default models (Haiku alone), no `--nits`.
+  **Bars, written before the run:** false blocking on the clean cases ≤ 1, the newest full default run's (11-18: 1); holdout bug cases
+  caught at blocking ≥ 2 of 3. The comparison is unpaired (a stored run). Fail on either → the default goes back to the tiers in this PR,
+  and the replay result stays a note. This subset is the stated scope of item 3 for this change, not a full run. The build-split recall
+  cases are covered by the held-out replay (no credited high item lost), not by this run.
