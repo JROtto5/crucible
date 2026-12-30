@@ -1,0 +1,60 @@
+"""pre_drops.py [store] [--since T] [--until T] : verification-dropped findings that already conceded they were pre-existing.
+(eval/NOTES 12-29 21:1x ET, COMMITMENTS:1176/1178.)
+
+Lists each distinct dropped model finding (by id) with `caused_by_this_change: false` in reviews finished in the window, with
+repo, file:line, the stored verifier status and method, and the one-reader verdict from 028c14e ("survived": the claim is true
+at HEAD and it was dropped only for causation; "refuted": dropped on the facts; "unread": not in 028c14e's reading).
+Default window: 028c14e's (reviews finished 12-22 18:00 to 12-29 18:00 ET), which re-prints 9: 7 survived, 2 refuted.
+Times are the reader's zone, like stats. Read-only, $0."""
+import argparse, glob, json, os, sys
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+from crucible import stats as S  # noqa: E402
+
+# One reader, not blind: eval/NOTES 2026-12-29 21:1x ET (crucible 028c14e).
+HAND = {**{i: "survived" for i in ("CR-e2809d42", "CR-4dd72ddf", "CR-d0f7483c", "CR-18564c1a", "CR-f003f48b",
+                                   "CR-0f0e3319", "CR-12cd1d76")},
+        "CR-288d7e23": "refuted", "CR-e01704a1": "refuted"}
+
+
+def _t(s):
+    t = datetime.fromisoformat(s.replace("Z", "+00:00")) if isinstance(s, str) else s
+    return t.astimezone() if t.tzinfo is None else t
+
+
+def conceded(store, lo, hi, hand=HAND):
+    seen = {}
+    for p in sorted(glob.glob(os.path.join(store, "*", "*", "review.json"))):
+        r = json.load(open(p)); t = S.when(r)
+        if t is None or not (lo <= _t(t) < hi):
+            continue
+        repo = p.split(os.sep)[-3]
+        for f in r.get("dropped") or []:
+            if f.get("source") != "review" or not f.get("id") or f.get("caused_by_this_change") is not False:
+                continue
+            v = f.get("verification") or {}
+            seen.setdefault(f["id"], {"id": f["id"], "repo": repo, "file": f.get("file"), "line": f.get("line"),
+                                      "status": v.get("status"), "method": v.get("method"),
+                                      "verdict": hand.get(f["id"], "unread")})
+    return list(seen.values())
+
+
+def main(argv=None):
+    a = argparse.ArgumentParser()
+    a.add_argument("store", nargs="?", default=os.path.expanduser("~/.crucible/reviews"))
+    a.add_argument("--since", default="2026-12-22T18:00")
+    a.add_argument("--until", default="2026-12-29T18:00")
+    o = a.parse_args(argv)
+    rows = conceded(o.store, _t(o.since), _t(o.until))
+    tally = {}
+    for r in rows:
+        tally[r["verdict"]] = tally.get(r["verdict"], 0) + 1
+        print(f'{r["id"]}  {r["repo"]}  {r["file"]}:{r["line"]}  verifier={r["status"]}/{r["method"]}  hand={r["verdict"]}')
+    print(f"{len(rows)} conceded pre-existing drops: " + ", ".join(f"{k} {v}" for k, v in sorted(tally.items())))
+    return {"n": len(rows), "tally": tally, "rows": rows}
+
+
+if __name__ == "__main__":
+    main()

@@ -16019,6 +16019,31 @@ class TestAnswerHelp(unittest.TestCase):
         self.assertIn("a disputed finding is refuted, never declined", h)
 
 
+class TestPreDrops(unittest.TestCase):
+    """eval/replays/pre_drops.py (COMMITMENTS:1178): conceded pre-existing drops are listed once by id with their hand verdict;
+    a drop the finding blamed on this change is not listed."""
+
+    def test_one_survived_one_refuted_conceded_drop(self):
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pre_drops.py")
+        spec = importlib.util.spec_from_file_location("pre_drops", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        v = {"status": "dropped", "method": "read"}
+        drops = [{"id": "CR-0f0e3319", "source": "review", "file": "a.c", "line": 1, "caused_by_this_change": False, "verification": v},
+                 {"id": "CR-288d7e23", "source": "review", "file": "b.c", "line": 2, "caused_by_this_change": False, "verification": v},
+                 {"id": "CR-aaaaaaaa", "source": "review", "file": "c.c", "line": 3, "caused_by_this_change": True, "verification": v}]
+        for sha in ("s1", "s2"):                                   # the same drops in two rounds count once
+            d = os.path.join(t, "o__r", sha); os.makedirs(d)
+            json.dump({"status": "done", "repo": "o/r", "finished": "2026-12-25T12:00:00", "findings": [], "dropped": drops},
+                      open(os.path.join(d, "review.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            s = m.main([t, "--since", "2026-12-24T00:00", "--until", "2026-12-26T00:00"])
+        self.assertEqual(s["n"], 2)
+        self.assertEqual(s["tally"], {"survived": 1, "refuted": 1})
+        self.assertNotIn("CR-aaaaaaaa", buf.getvalue())
+
+
 class TestHeldUnit(unittest.TestCase):
     """eval/replays/held_unit.py (COMMITMENTS:1169): two stored rounds of one PR sharing a finding id count as one finding,
     answered by its latest answer, and it is reported as shown in more than one round."""
