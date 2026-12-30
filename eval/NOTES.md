@@ -5441,3 +5441,60 @@ Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any coun
 ## 2026-12-31 02:4x ET · why no upstream review has finished since 17:15 ET 12-30 (check-in 00:00 (c))
 - **Lane idle, no new fix work; not a failure.** The OSS lane shifts 1800 through 0200 (12-30/12-31) each report "nothing ungated": every liked repo with a free slot was dug on 12-30, the rest are capped at 3/3 open (MangoHud, three-mesh-bvh, atuin) or on a recorded hold, `pending/` is empty, and the one new liked-repo issue (MangoHud #2284) was checked and not taken. No fix reached the GREEN gate, so no `crucible review` was asked for.
 - No failure behind it: `crucible stats --since 2026-12-30T17:00` lists only the 2 pygit2 reviews already counted (newest 17:15 ET), failed 0, stale 0. `pre_drops.py --kept` is unchanged at **1** (n = 1 of 10 for 1180).
+
+## 2026-12-30 16:2x ET · mc-1230: the newest models per stage, pre-registered (before any held-out read or paid run)
+**Why.** johnr 12-30: "improve crucible on new models". Current models (claude-api reference, cached 11-03): Fable 5.2, Opus 5.5,
+Sonnet 5.5, Haiku 5.5. **What crucible runs now, per stage** (`util.MODELS/PREFERENCE`, `review.pick_models`, `cheap_model`,
+`nits_model`, `seat2_model`): reviewer Opus 5.5 (Sonnet 5.5 when Opus wrote the change), verifier Sonnet 5.5 behind a Haiku 5.5
+cheap tier that escalates on any blocking keep or any verdict short of high confidence, nit verifier Sonnet 5.5, second seat
+Sonnet 5.5 (off by default), learn/style Sonnet 5.5, assist/polish Opus 5.5. **API check, $0:** every call goes through the
+Claude Code CLI with `--effort` passed explicitly (`util._claude_once`; pass default `high`), never `budget_tokens` or a thinking
+setting, so nothing breaks on these models: thinking can't be turned off on Opus 5.5 / Fable 5.2 / Sonnet 5.5 and `budget_tokens`
+is a 400 on all four, and crucible sends neither. Opus 5.5 and Haiku 5.5 default to effort `medium` in the API, and the explicit
+flag keeps crucible's calls where they were measured. The CLI streams and owns tool versions, and no Anthropic SDK or API call is
+in the repo. Nothing to change there.
+**Scorer, new** (`eval/replays/model_compare.py`, this commit): the board's metric (HIGH-severity grounded F1, the macro of per-PR
+grounded P and R by golden severity), micro high R/P with Wilson 95%, the FP rate (judge fp candidates over all candidates) and
+list $/PR (`list_price`). Placebo ($0, the build host): **it reproduces r8train's TRAIN-60 high F1 73.1** (results.json high P/R
+1.000 / 0.576) and cp-op-s1's (1.000 / 0.355). The sealed guard was checked: a sealed key stops it unless `--heldout`, which prints
+totals only. No held-out figure was read before this entry, apart from R8's stored row published 11-25 (55.6, the guard's check).
+**Budget:** $25 list for the whole study, Dragon slots only (#18 first: 24% weekly at 16:10 ET), stop at 85% weekly.
+
+### Part V, cheap stage (verifier): Haiku 5.5 vs the current tiered verifier, $0
+- **Arm V** = `CRUCIBLE_VERIFY_MODEL=claude-haiku-5-5` (equal to the cheap tier, so one Haiku call per finding is final); the nit
+  verifier stays Sonnet. On a stored tiered run, `model_compare.py --haiku-verify` makes Haiku's stored first-tier verdict final
+  (haiku_verify_replay's rule), removes the judge candidates of the findings it drops (nothing re-judged), takes out the strong-verify $,
+  and counts the **blind spot**: findings Haiku kept and Sonnet then dropped. Haiku alone would keep those. They were never judged,
+  so the worst-case FP rate charges each of them as an FP.
+- **TRAIN (chooses), r8train, 60 PRs:** high F1 73.1 → 73.1 (micro R 18/30 both, P 17/17 both), FP 8.7% → 8.6% (worst case 9.2%,
+  8 blind-spot findings), list $/PR 2.67 → **2.23 (−16.5%)**. On the 13: cp-s1 76.9 → 76.9, cp-op-s1 52.4 → 52.4. Live
+  Haiku-only arms already exist (cp-hk-s1, cp-med-s1: high P 16/16, 15/15). TRAIN picks Arm V.
+- **Held-out read (reports), once, totals only:** `model_compare.py --heldout --haiku-verify r8h50` (R8's stored held-out 50; a
+  $0 replay of stored verdicts, not a new run; the held-out 50's 5th use, after R7, R8, the R7∪R8 union and R8's field reads).
+- **Bars, all four, held-out:** V1 high micro R not below the baseline's (no credited high item lost); V2 high micro P not below;
+  V3 worst-case FP ≤ baseline FP + 1.0 point; V4 list $/PR ≤ 0.90 × baseline.
+- **Outcomes.** All pass → ship: the default verifier becomes Haiku 5.5 (`CRUCIBLE_VERIFY_MODEL` still restores Sonnet), CHANGELOG
+  and README say so, and the first 10 upstream reviews' kept findings get a hand read for precision (k/10; fewer than 8 held up turns it back).
+  V1 or V2 fails → no change; name only the count. V3 fails → no change; the blind spot is the risk, and a live run would be needed.
+  V4 fails → no change (the cost isn't worth a weaker verifier).
+
+### Part R, review stage: Fable 5.2 vs Opus 5.5 vs Sonnet 5.5 vs current
+- **TRAIN (chooses), the 13 stage-1 TRAIN PRs, stored arms ($0, `model_compare.py --keys-of cp-op-s1`):**
+| arm (reviewer, pass, verifier) | high P / R / F1 | micro R | FP | list $/PR |
+|---|---|---|---|---|
+| r8train on the 13 (Opus, chunked + sweeps, tiered Sonnet; ≈ current) | 100 / 38.0 / 55.1 | 12/23 | 5.0% | 3.61 |
+| cp-op-s1 (Opus 5.5, single, tiered Sonnet) | 100 / 35.5 / 52.4 | 10/23 | 14.5% | 1.88 |
+| cp-s1 (Fable 5.2 high, single, tiered Sonnet) | 100 / 62.5 / 76.9 | 16/23 | 9.5% | 4.29 |
+| cp-hk-s1 (Fable 5.2 high, single, Haiku) | 100 / 68.0 / 81.0 | 17/23 | 7.8% | 4.12 |
+| cp-med-s1 (Fable 5.2 medium, single, Haiku) | 100 / 60.5 / 75.4 | 15/23 | 9.0% | 2.03 |
+- **Missing: Sonnet 5.5 as the reviewer.** New arm **cp-sn-s1** = image `crucible-rb:cpsn` = `FROM crucible-rb:cp` + `ENV
+  CRUCIBLE_REVIEW_MODEL=claude-sonnet-5-5`: one knob against cp-s1/cp-op-s1 (single pass at high, verifier Sonnet with the Haiku
+  tier, nit verifier Sonnet, $5 budget, Claude Code 2.1.319, Sonnet 5 judge). Caveat: reviewer and verifier are then the same model.
+  The 13 PRs, account #18: `SET=train60 IMG=cpsn TOK=tok18 PRS="7 8 13 25 29 86 90 92 151 192 2 5 19" ~/rb-work/rb-run-set.sh cp-sn-s1`.
+  Forecast ($0, `list_price.py --swap claude-opus-5-5=claude-sonnet-5-5 cp-op-s1`): **$1.20/PR, ≈ $16** + the judge. Hard stop: a
+  `STOP-cp-sn-s1` file once the run's logged $ passes $21.
+- **TRAIN pick rule:** among arms at ≤ $3.00/PR list, the highest high F1 on the 13; within 2 micro-R items of each other, the cheaper.
+  Caveat written now: the 13 were chosen as stage 1 by flaws the Fable runs reached (T), so this set leans toward Fable.
+- **Held-out:** the pick needs a fresh run on the 50 (≈ 50 × its $/PR + the judge; cp-med's config ≈ $100+). **That is over this
+  study's $25 cap, so Part R reports no held-out number today.** The run is registered for johnr's go with its price, and no default
+  changes on TRAIN numbers.
