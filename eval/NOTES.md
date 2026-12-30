@@ -5533,3 +5533,10 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   caught at blocking ≥ 2 of 3. The comparison is unpaired (a stored run). Fail on either → the default goes back to the tiers in this PR,
   and the replay result stays a note. This subset is the stated scope of item 3 for this change, not a full run. The build-split recall
   cases are covered by the held-out replay (no credited high item lost), not by this run.
+- **Eval subset read (17:1x ET, $1.92, 859 s, slot #18), both bars pass:** false blocking **0** on the 9 clean cases (bar ≤ 1); the 3 named
+  bug cases **2 of 3** caught at blocking (bar ≥ 2): py-fix-reintroduces-hang and py-test-sanitizes-input (both holdout) caught;
+  js-measured-slowdown (build split, not holdout as the registration said) was raised at **medium** ("PR's own numbers show a 45%
+  slowdown"), so it counts as caught at any severity, not as blocking. The verifier dropped 0 findings on that case, so this is the
+  reviewer's severity, not a Haiku drop. Its CHANGELOG entry (11-30) expected a medium finding here, and no full run since then gives
+  a tiered baseline for it. The eval's `true_dropped` is 2 on this subset; full runs have shown 0-5 (history.jsonl), and this is not a gated number.
+  Recall 0.667 / any severity 1.0. The default stays Haiku alone, as registered.
