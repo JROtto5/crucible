@@ -16026,8 +16026,8 @@ class TestKeepPre(unittest.TestCase):
 
     F = {"title": "Payload leak on Passthrough", "file": "src/filter.c", "line": 473, "severity": "low",
          "wrong_if": "the payload is freed on that path", "caused_by_this_change": False}
-    # the off sentence as it lands after dedent, whatever indent is left on its second line
-    RX = re.compile(r"\s+".join(map(re.escape, V.KEEP_RULE.split("\n        "))))
+    # the pre-knob sentence, written out (not derived from KEEP_RULE): rewording the off prompt must fail here
+    RX = re.compile(r"Keep the claim only if it survives AND is caused by this change\s+AND is reachable in real use\.")
     CODE = "#include <a.h>\n    x = 1;\n"      # a column-0 line changes how far dedent goes: the swap must not care
 
     def _prompt(self, env, f=None, code=None, **kw):
@@ -16053,7 +16053,7 @@ class TestKeepPre(unittest.TestCase):
         self.assertEqual(self._prompt("", scanner), self._prompt("0", scanner))
 
     def test_every_prompt_shape_swaps(self):
-        # if the sentence is reworded, the knob would silently do nothing: each shape must still match, and swap
+        # every prompt shape carries the chosen sentence: the old one off, the pre-existing one on
         for kw in ({}, {"no_exec": False}, {"argument": True}, {"since": "later commits"}, {"scope": ""}):
             with self.subTest(**kw):
                 self.assertRegex(self._prompt("0", **kw), self.RX)
