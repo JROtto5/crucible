@@ -2015,13 +2015,10 @@ NO_EXEC_NOTE = ("Do the falsification test by reading only: this review runs wit
                 "tracked files.")
 EXEC_NOTE_START = "Do the falsification test for real:"
 EXEC_NOTE_END = "under a fresh temp dir."
-# CRUCIBLE_KEEP_PRE (eval/NOTES 2026-12-30): a finding that already set caused_by_this_change=false is listed as a capped,
-# non-blocking note (apply_honesty), so the verifier's causation gate only removed true defects: in 12-22..12-29, 7 of
-# 9 such drops were true at HEAD and dropped for predating the change (028c14e; MangoHud, ghorg, pygit2). With the knob
-# on, the verifier is asked whether it survives and is reachable, not who caused it. On by default since its registered
-# bars passed (12-30 replay: 7 of 7 true ones kept, 0 of 2 refuted ones, 7 of 7 still dropped with it off).
-# CRUCIBLE_KEEP_PRE=0: the prompt is byte-identical to the one before the knob.
-# a regex: the prompt's indent after dedent depends on the code region (a column-0 line leaves the rest indented)
+# CRUCIBLE_KEEP_PRE (default on; eval/NOTES 2026-12-30): a finding that conceded caused_by_this_change=false is already a
+# capped non-blocking note (apply_honesty), so the causation gate only dropped true defects (7 of 9 in a week, 028c14e).
+# Picked before interpolation: a regex over the finished prompt could rewrite a quoted copy in the code region instead.
+KEEP_RULE = "Keep the claim only if it survives AND is caused by this change\n        AND is reachable in real use."
 KEEP_RULE_RX = re.compile(r"Keep the claim only if it survives AND is caused by this change\s+AND is reachable in real use\.")
 KEEP_PRE_RULE = ("Keep the claim if it survives AND is reachable in real use. The reviewer already marked it as NOT "
                  "caused by this change: it is listed as a non-blocking, pre-existing note at low severity and can't "
@@ -2041,6 +2038,7 @@ def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=F
     checking, so the verifier isn't told to run what it can't (and its verdict has its own cache key). `scope` is
     change_scope()'s line; empty leaves the prompt as it was. `release` is release_note()'s line, also "" by default."""
     scope = f"{scope}\n        " if scope else ""     # empty: the prompt is byte-identical to the one before `scope`
+    keep = KEEP_PRE_RULE if f.get("caused_by_this_change") is False and keep_pre_on() else KEEP_RULE
     sites = sites_note(f)
     sites = f"{sites} {release}" if sites and release else (sites or release)
     prompt = textwrap.dedent(f"""\
@@ -2055,16 +2053,13 @@ def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=F
         Do the falsification test for real: read the cited code and its callers/tests, and where a concrete input
         can show it, run a tiny throwaway probe or the relevant existing test (node -e / npx vitest|jest|mocha /
         npm test / python3 -c / python3 -m unittest|pytest). Do not modify tracked files; a probe that needs a
-        modified copy writes it under a fresh temp dir. Keep the claim only if it survives AND is caused by this change
-        AND is reachable in real use. You may change the severity. Report method=executed only if you actually ran
+        modified copy writes it under a fresh temp dir. {keep} You may change the severity. Report method=executed only if you actually ran
         something that demonstrated the result; list exactly what you read or ran in `actions`.
         """)
     if no_exec:
         a = prompt.index(EXEC_NOTE_START)
         b = prompt.index(EXEC_NOTE_END) + len(EXEC_NOTE_END)
         prompt = prompt[:a] + NO_EXEC_NOTE + prompt[b:]
-    if f.get("caused_by_this_change") is False and keep_pre_on():
-        prompt = KEEP_RULE_RX.sub(lambda m: KEEP_PRE_RULE, prompt, count=1)
     if measured:        # after dedent: the quoted draft lines start at column 0
         prompt = prompt.replace("Code around the cited line at HEAD:", measured + "Code around the cited line at HEAD:", 1)
     if not argument:    # byte-identical to the prompt before the flag existed, so cached verdicts still match
