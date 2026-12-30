@@ -16028,9 +16028,10 @@ class TestKeepPre(unittest.TestCase):
          "wrong_if": "the payload is freed on that path", "caused_by_this_change": False}
     CODE = "#include <a.h>\n    x = 1;\n"      # a column-0 line changes how far dedent goes: the swap must not care
 
-    def _prompt(self, env, f=None, **kw):
+    def _prompt(self, env, f=None, code=None, **kw):
         with unittest.mock.patch.dict(os.environ, {"CRUCIBLE_KEEP_PRE": env}):
-            return V.verify_prompt(f or self.F, self.CODE, **({"scope": "The change is base..HEAD.", "no_exec": True} | kw))
+            return V.verify_prompt(f or self.F, code or self.CODE,
+                                   **({"scope": "The change is base..HEAD.", "no_exec": True} | kw))
 
     def test_default_and_on_swap_the_causation_gate_for_a_conceded_finding(self):
         for env in ("", "1", "yes"):
@@ -16069,9 +16070,50 @@ class TestKeepPre(unittest.TestCase):
         self.assertIn("CRUCIBLE_KEEP_PRE=0", V.stale_inputs(dict(prev, inputs=on), off) or "")
         self.assertIsNone(V.stale_inputs(dict(prev, inputs=on), on))
 
-    def test_knob_value_is_checked(self):
+    def test_a_quoted_copy_in_the_code_is_left_alone(self):
+        # a self-review of verify_prompt cites code holding the sentence: the instruction swaps, the quote doesn't
+        quoted = "x = 1\n" + V.KEEP_RULE + "\n"
+        on, off = self._prompt("", code=quoted), self._prompt("0", code=quoted)
+        self.assertEqual(len(V.KEEP_RULE_RX.findall(off)), 2)
+        self.assertEqual(len(V.KEEP_RULE_RX.findall(on)), 1)     # the quote, untouched
+        self.assertEqual(on.count(V.KEEP_PRE_RULE), 1)
+        self.assertLess(on.index("Code around the cited line"), on.index(V.KEEP_PRE_RULE))
+
+    def test_knob_values_accepted_and_refused(self):
         from crucible import knobs
-        self.assertIn("CRUCIBLE_KEEP_PRE", knobs.KNOBS)
+        for v in ("", "0", "1", "true", "yes", "on", "false", "no", "off", " OFF "):
+            self.assertIsNone(knobs.problem("CRUCIBLE_KEEP_PRE", v), v)
+        for v in ("2", "onn", "maybe"):
+            self.assertIsNotNone(knobs.problem("CRUCIBLE_KEEP_PRE", v), v)
+        for v, on in (("", True), ("on", True), ("1", True), ("0", False), ("off", False), ("No", False)):
+            with unittest.mock.patch.dict(os.environ, {"CRUCIBLE_KEEP_PRE": v}):
+                self.assertEqual(V.keep_pre_on(), on, v)
+
+
+class TestKeepPreReplayBars(unittest.TestCase):
+    """eval/replays/keep_pre_replay.py bars(): the registered thresholds, and an errored arm counts in neither the
+    numerator nor the denominator, so it can only make a bar fail."""
+
+    def _bars(self, rows):
+        import importlib.util
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "keep_pre_replay.py")
+        spec = importlib.util.spec_from_file_location("keep_pre_replay", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m.bars(rows)
+
+    @staticmethod
+    def _row(hand, on, off):
+        arm = lambda k: {"error": "x"} if k is None else {"keep": k}
+        return {"hand": hand, "arms": {"on": arm(on), "off": arm(off)}}
+
+    def test_pass_fail_and_errored_arm(self):
+        ok = [self._row("survived", True, False)] * 5 + [self._row("refuted", False, False)] * 2
+        self.assertTrue(all(self._bars(ok)[k] for k in ("K1", "K2", "K3")))
+        b = self._bars([self._row("survived", True, False)] * 4 + [self._row("survived", None, None)] * 3
+                       + [self._row("refuted", False, False)] * 2)
+        self.assertEqual((b["K1_survived_kept_on"], b["K1"], b["K3"]), ((4, 4), False, False))
+        b = self._bars(ok[:5] + [self._row("refuted", True, False), self._row("refuted", None, False)])
+        self.assertEqual((b["K2_refuted_kept_on"], b["K2"]), ((1, 1), False))   # a keep, and only 1 of 2 scored
 
 
 class TestPreDrops(unittest.TestCase):
