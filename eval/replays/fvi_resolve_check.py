@@ -4,7 +4,7 @@ COMMITMENTS:1141/1144 (eval/NOTES 12-26 fvi go/no-go). Read-only, $0, no fetch, 
 resolvability half of eval/replays/data/fvi_1223_preflight.json before launch: for every head the preflight counts as
 run (the 20 minus its `unresolved` list, i.e. the 12; `--all` checks all 20), both the head SHA and its stored base
 must be a commit in some local git repo found at a ROOT (a ROOT that is itself a repo, or any repo directly under
-it). ROOTs are arguments so the same check runs on ax1 (~/dev, ~/dev/upstream-card) and blaze-3 (~/dragon/work).
+it). ROOTs are arguments so the same check runs on ax1 (~/dev, ~/dev/upstream-card) and the build host (~/dragon/work).
 Prints one line per head (the repo holding each SHA, or MISSING; `split` when no one repo holds both) and exits 1 if
 any SHA is missing or any head is split, else 0. A split head fails: both objects are local, but a run checks out one
 tree, so one repo must hold head and base (self-review of 161c8f7, CR-9d38dd33)."""

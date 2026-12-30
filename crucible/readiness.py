@@ -883,7 +883,7 @@ _remote_git = util.remote_git
 def base_moved(repo, base_ref, base):
     """Has the base branch moved on the remote since the merge-base, in files this change touches? crucible diffs
     against the local remote-tracking ref and never fetches, so commits that landed upstream after the last fetch
-    were invisible: the change is judged against code that no longer exists (BLAZE's 11-08 "stale base" class: 0 of
+    were invisible: the change is judged against code that no longer exists (the peer reviewer's 11-08 "stale base" class: 0 of
     4 caught). Reads the remote tip with `git ls-remote`; if that commit isn't local, fetches it by URL, which updates
     no ref (FETCH_HEAD included), so the checkout and its tracking refs stay as they were. No model call, no
     execution. Only a remote-tracking base (`<remote>/<branch>`) can be checked; a local branch or a SHA is "na".
@@ -977,7 +977,7 @@ def _migration_entry(path):
 
 def migration_order(repo, base, files, base_ref=None):
     """Does a new migration sort AFTER every migration the base already has? A version lower than one already applied
-    runs out of order on a fresh replay (BLAZE escape 2026-11-10: GREEN on the diff, failed on replay). Covers the
+    runs out of order on a fresh replay (peer-reviewer escape 2026-11-10: GREEN on the diff, failed on replay). Covers the
     timestamp/sequence-prefixed layouts (Rails db/migrate, Supabase/golang-migrate migrations/, Flyway V1_2__,
     Django 0001_, Laravel 2026_11_05_000000_, Prisma migrations/<version>_x/migration.sql). Source files only, so
     numbered docs in a migrations folder don't count. Compares with the same directory on the merge-base and the
@@ -1202,7 +1202,7 @@ def _could_define(pr_paths, key):
 def symbol_collisions(repo, base, files, me=None, offline=False, base_ref=None):
     """Does anything else define the same function, view, trigger or class as this change? Two changes that each
     look fine can still collide: two migrations that CREATE OR REPLACE one SQL function (the last one applied wins,
-    silently), or two PRs adding the same top-level def to one module (BLAZE escape #1: each PR GREEN on its own).
+    silently), or two PRs adding the same top-level def to one module (peer-reviewer escape #1: each PR GREEN on its own).
 
     Reads the definitions on this change's added lines (SQL CREATE [OR REPLACE] FUNCTION/PROCEDURE/VIEW/TRIGGER;
     top-level Python def/class; JS/TS function/class/export const; Go func per package; Ruby def), then looks for
@@ -1696,7 +1696,7 @@ def _ci_writers(repo, gen_paths):
 # repos (three-mesh-bvh, supabase-js, freeswitch, gamescope, heroic, janus-gateway, dragon-front): 0 warns; 13 passes,
 # each a real generated file (bvh's API.md/WEBGPU_API.md docs, supabase-js types.generated.ts and generated types).
 def generated_outputs(repo, base, files):
-    """Generated files must be regenerated, not hand-edited, and must move with their inputs (BLAZE escape #3, idea
+    """Generated files must be regenerated, not hand-edited, and must move with their inputs (peer-reviewer escape #3, idea
     only: a hand edit to a generated file passed review and was overwritten by the next codegen run; an input change
     shipped without its output). Warns when (a) a generated file changed while none of its inputs, and no other
     generator input or config, did; (b) an input changed but a generated file built from it didn't; (c) two CI jobs

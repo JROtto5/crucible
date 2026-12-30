@@ -2645,7 +2645,7 @@ def later_touched(dropped, ranges, files_changed=()):
     later"); one never touched is probably a right drop. Touched is not fixed: an unrelated edit nearby counts too, so
     this is an upper bound on verifier misses, never a count of them. Dropped by rule (never judged) and scanner or
     style items are left out. Before this, a touched drop vanished from the record (split_prev only keeps the carried
-    ones), so the two could not be told apart (BLAZE 11-23 ask 2: 950 of 1,958 drops were unaccounted for)."""
+    ones), so the two could not be told apart (peer reviewer 11-23 ask 2: 950 of 1,958 drops were unaccounted for)."""
     out, files_changed = [], set(files_changed)
     for f in dropped:
         vf = f.get("verification") or {}
@@ -3634,7 +3634,7 @@ def carry_forward(repo, project, sha, record):
     shares it (eval/NOTES 2026-12-06).
     An absence finding has a second anchor, where the missing piece would land: a FIXED
     answer isn't carried when that anchor changed and the re-check (split_prev's `anchor_changed`) still holds the
-    finding, so an incomplete fix is re-answered instead of passing as fixed (BLAZE's two-anchor rule, 2026-11-18).
+    finding, so an incomplete fix is re-answered instead of passing as fixed (the peer reviewer's two-anchor rule, 2026-11-18).
     Deferred, declined and refuted answers still carry. A deferral or a decline doesn't depend on the anchor; a
     refutation can ("the test exists"), but no stale one has been seen yet (eval/NOTES.md, 2026-11-18), so it carries
     until one is.

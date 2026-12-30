@@ -1,6 +1,6 @@
 """fvi_run.py KIT [--dry] : the full arm of the 12-23 fvi registration (eval/NOTES 2026-12-23, amendments 1-3).
 
-Runs on the host holding the clones (blaze-3, ~/dragon/work). KIT is a directory made on ax1 at launch:
+Runs on the host holding the clones (the build host, ~/dragon/work). KIT is a directory made on ax1 at launch:
   KIT/crucible/          crucible main at launch (git archive), imported from here
   KIT/home/projects/     ax1 ~/.crucible/projects/<repo> for the run heads (learned rules + style, as at launch)
   KIT/heads.json         per run head: the stored round's repo, sha, base, inputs, review_model, draft copy name

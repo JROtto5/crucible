@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # stage1_golden.sh [--write] : stage1.py's verdict output on the stored placebo rounds (r8base, r8train), every arm,
 # both directions and with --rerun, diffed against stage1_placebo.golden. Pins a change to stage1.py's bars or
-# counting that was meant to keep its output. Needs RB (a ReviewBench checkout with both runs, on blaze-3). $0.
+# counting that was meant to keep its output. Needs RB (a ReviewBench checkout with both runs, on the build host). $0.
 set -u
 cd "$(dirname "$0")"
 out=$(for a in seat rf mentions; do

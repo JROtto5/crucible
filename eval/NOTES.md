@@ -22,7 +22,7 @@
 
 - **2026-11-09, held-out pair 2: a test that cleans its input before asserting.** `py-test-sanitizes-input` (Lutris #7006 round 1 shape, written from scratch in Python): the change fixes one French string, adds a link to another with an unclosed `href` quote, and adds a test that strips `<a>` tags with a regex before parsing, so its 9 tests pass while `to_label()` renders the linked string empty. The clean twin `clean-py-markup-test` closes the quote and parses each string as shipped. First run (`--cases`, not written): caught, 0 false blocking on the twin, 0 true dropped, $0.38 for the pair. Four held-out cases are still too few for a rate.
 
-- **2026-11-09, three-arm model comparison (asked by BLAZE 2 for Fable 5.2's release; not written to history).** All 20 cases (14 bug, 6 clean), 2 runs per arm pooled, `--jobs 3`, Claude Code 2.1.321 (needed for `claude-fable-5-2`). $ is the CLI's `total_cost_usd`.
+- **2026-11-09, three-arm model comparison (asked by the peer reviewer for Fable 5.2's release; not written to history).** All 20 cases (14 bug, 6 clean), 2 runs per arm pooled, `--jobs 3`, Claude Code 2.1.321 (needed for `claude-fable-5-2`). $ is the CLI's `total_cost_usd`.
 
 | arm | blocking recall (pooled) | false blocking on clean | true findings dropped | $ per set | $ per caught bug | wall per set |
 |---|---|---|---|---|---|---|
@@ -194,7 +194,7 @@ for the rest. Labels: 4 held up, 2 refuted, all raised by Opus in the stored rou
   first try. The stopped try's Lutris arm and its unfinished supavisor arm are not metered (killed before review.json
   was read), at most $1.60 at the $0.80 cap. Total ≤ $7.40, within the ≤$8 commitment.
 
-## 2026-11-10 · the 5 reviewer-replay pairs by change shape (ARMOR routing ask, $0)
+## 2026-11-10 · the 5 reviewer-replay pairs by change shape (partner routing ask, $0)
 
 The 5 pairs above, re-bucketed with `model-replay`'s new by-shape breakdown (`modelreplay.shape`: kind by production
 files, i.e. outside tests and docs; size by production lines added + deleted, merge-base..head). Computed from the
@@ -247,7 +247,7 @@ the newest labelled full round of each project. Read-only verification (--no-exe
   when ≥20 paired rounds exist; the eval arm (0d50436) also couldn't tell them apart at n=28.
 - Spend: $5.78 for the 10 arms.
 
-## 2026-11-10 · prompt caching off for tool-less calls (BLAZE 11-10 technique), A/B
+## 2026-11-10 · prompt caching off for tool-less calls (peer reviewer 11-10 technique), A/B
 
 Every model call site (code read): tool loops, which re-read their prompt on every turn and keep caching: the review
 pass (review.py `run_review`), verification (both tiers, `TOOLS_RUN`), `polish`, `prep` and `reply` (`TOOLS_READ`).
@@ -296,7 +296,7 @@ So shares are approximate; the per-kind $ in `tokens_by_kind` is the CLI's own f
 
 Read: cache writes are the largest line in every kind (34-61% of $), but every kind here is a tool loop that re-reads
 its writes (the upstream review pass read 8x the tokens it wrote), so turning caching off there would price those
-reads at full input. The BLAZE technique only fits one-turn calls with no tools: in a review that is salvage alone
+reads at full input. The peer-reviewer technique only fits one-turn calls with no tools: in a review that is salvage alone
 (learn/style/polish run outside reviews). Next (commitment due 11-11 07:00): read salvage's own write/read split from
 `tokens_by_kind` once metered reviews have it, and A/B `DISABLE_PROMPT_CACHING=1` on the no-tools calls only.
 
@@ -322,13 +322,13 @@ Verdict: not shipped to the review path. The ship rule (no fixed/deferred findin
 | (11-09) Opus 5.5 review + verify | 27/28 [82%, 99%] | 0/12 | 6 | $8.29 | $0.61 | 13.4 min |
 
   Sonnet missed js-refcount once (r2), the same known medium-severity case the Opus pick missed on 11-09; every bug was found at some severity in both runs. All recall intervals overlap: at n=28 the eval can't tell Sonnet and Opus reviewers apart, and cost per caught bug is within 15%. Decision: no reviewer change from the eval. What the eval can't test is the reason for the different-model rule (Opus reviewing Opus-written code), because the cases aren't Opus-written; that part still needs the paired upstream replay (11-11 item).
-- **2026-11-10, Fable 5.2 as reviewer (BLAZE exchange: their #223 found Fable 5.2 raised more of BrianC's misses at 2.3x cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
+- **2026-11-10, Fable 5.2 as reviewer (peer-reviewer exchange: their own run found Fable 5.2 raised more misses at a higher cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
 
 | reviewer | recall (blocking sev) | false blocking | true dropped | $/set | $/caught bug | wall/set |
 |---|---|---|---|---|---|---|
 | Fable 5.2 review | 27/28 [82%, 99%] | 0/12 [0%, 24%] | 4 | $5.29 | $0.39 | 28.0 min |
 
-  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike BLAZE's 2.3x, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
+  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike the peer reviewer's run, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
 
 ## 2026-11-11 · ReviewBench test set, private offline run (johnr: "as good as OhMyBug but effective")
 
@@ -337,7 +337,7 @@ against a human-validated golden set with an LLM judge (Claude Sonnet 5, the lea
 **private and offline**: its own README says offline results "cannot be published on the leaderboard". Nothing was
 submitted.
 
-Setup: adapter in `bench/reviewbench/` (1fc53ec). crucible at main in a container on blaze-3, normal configuration
+Setup: adapter in `bench/reviewbench/` (1fc53ec). crucible at main in a container on the build host, normal configuration
 (Opus review, tiered verification) plus the two changes the container forces: `--offline` (no GitHub API) and
 `--skip-checks` (dependencies not installed). Per-PR budget $8, timeout 55 min. Test set: their 25 PRs, 352 golden TPs.
 One round (the leaderboard averages 3). Judge: `npm run judge --provider anthropic --model claude-sonnet-5`.
@@ -379,7 +379,7 @@ Honest read:
 - Two adapter limits cost recall: findings are capped at 60 per PR (PR 1 kept 122), and `--skip-checks` removes the
   executed project checks crucible normally uses.
 - Not run: a "deep" setting (`--no-tiers`, Opus verifying everything). Our pool accounts hit monthly spend limits
-  mid-run (#15, #16, #18; the reruns used #12, lent by ARMOR), so the cost/recall curve is still open.
+  mid-run (#15, #16, #18; the reruns used #12, lent by a partner team), so the cost/recall curve is still open.
 - Verdict: not ready to submit. Next: raise the cap, try a recall-oriented pass (more low/medium findings kept when
   verified), add api-architecture and security guidance, then the deep setting, then re-run.
 - Spend: $49.22 for the 25 reviews, plus about $7 on attempts cut short by account limits, plus judge calls (not
@@ -458,7 +458,7 @@ fired during PR 24 (66% → 85% over 24 PRs). PR 24 and the judge did not run. M
 | wall per PR mean / median / max | 540 / 285 / 2,297 s | 455 / 286 / 1,466 s |
 | nit verification | – | $2.72 total; 133 kept (73 high, 60 medium confidence), 49 dropped, 28 unverified (cap) |
 
-The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. ARMOR then allowed #12 up to 92%
+The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. A partner team then allowed #12 up to 92%
 for PR 24 and one judge pass (results below; the account ended at 86%).
 
 **ReviewBench run 2, judged** (25 PRs, `npm run judge --provider anthropic --model claude-sonnet-5`, 1 round, same
@@ -584,7 +584,7 @@ result of these changes is the run-3 section below.
 
 Same 25 test PRs, same adapter (`--nits`, `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`), image `crucible-rb:r3`
 built at 10df5ca (nit reserve held over the passes, 20 nits per pass, house-style and security nits). Account #18
-(ARMOR loan), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
+(a borrowed account), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
 
 **Two PRs are damaged, not measured.** crucible routes the biggest diffs to `claude-fable-5-2`, and on #18 that model
 answered "You've hit your monthly spend limit" (Opus and Sonnet worked). PR 13 (nebula) failed every pass: 0 comments,
@@ -619,7 +619,7 @@ recall from 20 to 45.5. It covers a copied block (naming both sites), dead code 
 or commented-out code, a re-implemented existing helper (naming its file and line), one thing named two ways, and a
 repeated magic value. The nit verifier must search for uses or read both sites. It is limited to checkable kinds because
 run 2's false maintainability findings were taste (70 of 72 from the house-style comment checks). The run 3 golden
-misses themselves were not read: the judge output was not on this desktop or on blaze-3.
+misses themselves were not read: the judge output was not on this desktop or on the build host.
 
 New eval kind `nit`: `issues` lists planted non-blocking problems, scored by how many a kept nit or finding (any
 severity) hits; a blocking finding there counts as false blocking. These cases run only with `--nits` and stay out of
@@ -642,7 +642,7 @@ small diff, so these cases can catch a regression but can't show a gain. There i
 the claim waits for ReviewBench run 4's maintainability category (run 3: 30.1 on 44 golden). Spend this shift: $5.08
 local eval + about $0.9 over two self-review rounds.
 
-### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (BLAZE verifier-comparison ask), $0 from stored artifacts
+### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (peer reviewer verifier-comparison ask), $0 from stored artifacts
 
 Rule (code-read): a kept item holds up if the Sonnet 5 judge (ReviewBench @ f223ce3) matched it to a golden issue as
 true or read the code at the PR head and judged it true. Same 25 PRs, R3, 1 round as run (PR 1 and 13 partly lost to
@@ -816,7 +816,7 @@ category below 45).
 
 ### 2026-11-15 · security golden issues R3 found and R4 missed (no re-run, $0)
 
-From the stored judge output on blaze-3: ReviewBench @ f223ce3, `runs/r3` (crucible 10df5ca) and `runs/r4` (6dce5d4),
+From the stored judge output on the build host: ReviewBench @ f223ce3, `runs/r3` (crucible 10df5ca) and `runs/r4` (6dce5d4),
 `scoring/results.details.json` sha256 e58bf907a3e1… (r3) and 784ab0cf9d42… (r4); a golden issue counts as found when
 any candidate lists it in `covered_golden_indices`. Same 25 PRs in both runs, 27 golden security TPs.
 
@@ -878,7 +878,7 @@ Baseline for b06cb2a..9451ca3 (prose results count as testing evidence). Populat
 
 ### 2026-11-16 · api-architecture (focus item 1): new optional parameters no real call passes, local A/B
 
-Read first ($0, stored judge output on blaze-3, the same r3/r4 `results.details.json` hashes as above): the 12 golden
+Read first ($0, stored judge output on the build host, the same r3/r4 `results.details.json` hashes as above): the 12 golden
 api-architecture TPs on the 25 PRs, found in r3 / r4 when any candidate lists the index in `covered_golden_indices`.
 R4 found 4 (AY2526S2 #7, PROTRIDER #20, fastimage #6, wirechat #5) and missed 8:
 
@@ -935,7 +935,7 @@ Spend this shift: $2.83 local eval + $3.12 self-review rounds 1-3.
 
 ### 2026-11-16 · one flaw at several sites (`also_at`), from the api-architecture and reliability misses, local A/B + full eval
 
-Read first ($0, the stored judge output on blaze-3, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…, joined
+Read first ($0, the stored judge output on the build host, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…, joined
 to `golden/<pr>.json` by index): the api-architecture misses left after the plumbing-gap change (above) are one-offs
 (return shape, validation contract, a removed feature); none is "a second pattern beside the repo's", which the nits
 paragraph already names. So this shift went to the reliability misses (36 of 58), where one shape repeats:
@@ -1004,7 +1004,7 @@ Counted every stored "Debug statement left in" finding:
 - `~/.crucible/reviews` (525 reviews, 19 repos): 4 fires, all one line, the planted `print("DEBUG ...")` in
   eval case nit-py-maintainability (shop/report.py:21, which expected.json lists). 0 wrong. 0 fires on any real
   upstream review.
-- ReviewBench runs on blaze-3 (r3, r4, nits1, normal, r4-noauth-void; 25 PRs each): 15 fires, all on one PR
+- ReviewBench runs on the build host (r3, r4, nits1, normal, r4-noauth-void; 25 PRs each): 15 fires, all on one PR
   (simnaut_emdash_2), the same 3 lines every run: `console.log("No tracked files found.")` in i18n/build.ts and two
   `console.log("[...] Setup complete: created admin user ...")` lines in OAuth callbacks. The judge scored all 12 judged
   fires (r4-noauth-void has no scoring) `novel_fp`. They are intended logging (a build script's message, server log
@@ -1022,7 +1022,7 @@ no leftover. Whether ReviewBench's novel_fp drops waits for the next run.
 
 ### 2026-11-17 · reliability (focus item: largest category under 45), a nits paragraph, local A/B
 
-Read first ($0, the stored judge output on blaze-3, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…,
+Read first ($0, the stored judge output on the build host, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…,
 joined to `golden/<pr>.json` by index; found = any candidate lists the index in `covered_golden_indices`): R4 found 22
 of 58 golden reliability TPs; 36 missed. By hand, by shape:
 
@@ -1079,7 +1079,7 @@ The same two cases were missed in both runs (js-refcount, rated medium; py-race)
 
 **PKCE pair, re-run 2026-11-17 18:08 ET (72212c6, `--cases pkce --no-write`, outputs read in eval/last-run.json):** `py-pkce-unchecked` caught: critical at authsrv/server.py:31, "token() accepts code_verifier but never verifies it", which is the planted line (token() at 31–37 never reads `code_verifier`); plus an important at :21 (required positional PKCE args break the API) and a low at :23 (challenge format unchecked); 1 true finding dropped by the verifier. `clean-py-pkce-enforced`: 0 blocking; a medium at :28 (PKCE required for all clients) and a low at :13 (bad input raises instead of invalid_grant), both fair and non-blocking. $0.919 for the pair. n=1 each, too few to quote; the 15:05 caught/clean result now has a read output behind it.
 
-## 2026-11-18: absence findings answered FIXED, then re-raised (BLAZE two-anchor ask, read-only, $0)
+## 2026-11-18: absence findings answered FIXED, then re-raised (peer reviewer two-anchor ask, read-only, $0)
 Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each project's branches.json for round order). An absence finding is one `absence_anchor()` returns non-None for (model `anchor_files` or an `ABSENCE_RX` title).
 
 | | count |
@@ -1091,11 +1091,11 @@ Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each projec
 | kept findings re-checked because their anchor changed (`anchor_changed`) | 40 |
 | of those 40, answer carried | 12: 7 deferred, 5 refuted, 0 fixed |
 
-So the silent FIXED carry BLAZE describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%) vs BLAZE's 3 of 94; different units (BLAZE counts followed findings, this counts FIXED answers), so no ranking.
+So the silent FIXED carry the peer reviewer describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%); the peer reviewer's own count uses a different unit (followed findings, not FIXED answers), so no comparison or ranking.
 
-### 2026-11-18 · BLAZE's three never-found classes as eval cases: crucible already finds them at fixture size ($2.80)
+### 2026-11-18 · the peer reviewer's three never-found classes as eval cases: crucible already finds them at fixture size ($2.80)
 
-ARMOR's 11-18 draw named three classes behind 4 of 5 serious misses (BLAZE's own engine): (a) code in one file
+A partner team's 11-18 draw named three classes behind most serious misses of the peer reviewer's own engine: (a) code in one file
 relying on what another file says it returns, broken without a signature change; (b) a denylist an odd spelling gets
 past; (c) a missing value treated like an empty one, or the reverse. The cases were written from the class names
 alone. Each fixture's own tests pass and each bug was reproduced by hand before any review ran (a login order 900, 2
@@ -1133,13 +1133,13 @@ knowing the class. That is a hypothesis, n=6, not tested here.
 Same 25 test PRs, adapter (`--nits`, `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`) and Sonnet 5 judge (ReviewBench @
 f223ce3), 1 round. Image `crucible-rb:r5` from a `git archive` of cd17769. PRs 0-12 ran on account #18. #18's 5-hour
 window ran out during PR 13 (adapter: LIMIT, exit 1), so PRs 13-24 were re-run on #20 and PRs 0-12 were kept. The first
-judge pass hit its 2 h timeout and resumed from its checkpoint. Both borrowed tokens were deleted from blaze3 afterwards.
+judge pass hit its 2 h timeout and resumed from its checkpoint. Both borrowed tokens were deleted from the build host afterwards.
 
 What changed since R4 (all pushed):
 - **Nit drop rule (2102990):** only a refutation the verifier is sure of drops a nit; doubted ones stay as "disputed" low nits (`CRUCIBLE_NITS_DROP`, lens keeps the old rule). Measured first at $0 on R4's stored output: R4 plus all 168 dropped nits, re-judged, gave grounded R 48.1 -> 53.7 and P 88.3 -> 86.6 (macro), F1 62.3 -> 66.3. Matched by message: the 45 nits refuted at medium confidence held 15 golden issues R4 had missed and 2 false ones; the 19 refuted at high confidence, 3 and 3; the 14 never verified (cap or budget), 0.
 - **Content files reviewed as code (b1990d3):** templates, prompt/agent/skill files, config, CI and scripts. R4 missed 12 of 16 golden issues in .md files.
 - **Review passes 2..n in parallel (8ba7507 .. 364199f):** `CRUCIBLE_PASS_JOBS`, reserved budget slots, a $1 slot floor. Five self-review rounds found an overspend, an over-tight cap, a lone tail pass capped at 1/n and weak tests; all fixed.
-- BLAZE's never-found classes as eval cases (399f881, from the shift before).
+- The peer reviewer's never-found classes as eval cases (399f881, from the shift before).
 
 | | R4 | **R5** |
 |---|---|---|
@@ -1166,7 +1166,7 @@ Reading:
 ### 2026-11-19 · the verifier judged "caused by this change" against the wrong base (from R5's stored output, $0 read, $2.38 re-verify)
 
 FOCUS item 1 first (precision of disputed nits), read at $0 from R5's stored judge output (`runs/r5/scoring/results.details.json`
-on blaze-3, joined to each PR's kept `review.json` by message; a re-scorer reproduces R5's 82.6 / 52.7 / 64.3 exactly).
+on the build host, joined to each PR's kept `review.json` by message; a re-scorer reproduces R5's 82.6 / 52.7 / 64.3 exactly).
 ReviewBench's grounded P is matched_tp / matched, so only a candidate matched to a golden *false* item costs precision;
 novel_fp doesn't. R5 kept 94 disputed nits: 16 matched golden TPs, 4 matched golden FPs. Dropping any confidence-defined
 subset of them lowers F1 (all disputed 60.8, keep=false medium 61.4, keep=false low 63.9; keep=true low 64.3, no change).
@@ -1244,7 +1244,7 @@ The public ranking (High, grounded F1, 11-19):
 #1 OhMyBug 83.0 (92.0 / 75.6), #2 intent-review-agent 82.2, #3 intent-review-agent v1 78.7, #4 Copilot code review
 Max 75.7, #5 Laude RevEngine (Opus 5.5) 73.3, ... #9 Klaussy opus 69.3, #10 Qodo 68.3, ... #16 diffox ultra 65.6.
 
-R5 on the same measure, from its stored judge output (`runs/r5/scoring/results.json` on blaze-3, sha256 of
+R5 on the same measure, from its stored judge output (`runs/r5/scoring/results.json` on the build host, sha256 of
 results.details.json 99c057dd…, the scorer's own `by_severity.high`): 36 high golden TPs on the 25 PRs, 18 matched
 candidates, all 18 TP. Macro grounded P / R 100.0 / 52.1, **F1 68.5 → #10 of 25** (between Klaussy 69.3 and Qodo
 68.3). Micro 100.0 / 50.0 (18/36, Wilson [34.5, 65.5]), F1 66.7 → #14. R4 was 100.0 / 54.5, F1 70.5 (#7): run 5's gains
@@ -1318,7 +1318,7 @@ Review $ on these 5: 12.00 (R5 12.44). Splicing these 5 into R5's other 9 PRs: m
 68.5 → 82.9. That is an estimate from one round on the PRs chosen for their misses (regression to the mean works
 in its favour); run 6 measures all 25.
 
-**Full eval** (`crucible eval --nits`, 39 cases, budget 1.5, code ca76ecc, in the r6 image on blaze-3, $15.15):
+**Full eval** (`crucible eval --nits`, 39 cases, budget 1.5, code ca76ecc, in the r6 image on the build host, $15.15):
 recall 0.913 (build 19/21, holdout 2/2), any severity 1.0, false blocking 0 on 9 clean cases (11-18: 1), nit cases
 19/21 planted issues (11-18: 18/18 on 6 cases), 0 false blocking there. The two build misses (py-declared-order-broken,
 py-race) were found at medium; both are one-pass fixtures that the pass order and rules changes don't touch. Re-run
@@ -1333,7 +1333,7 @@ Same 25 test PRs, adapter (`--nits`, `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIE
 round. Image `crucible-rb:r6f` from a `git archive` of 85fc223 (pass order, guide rule lines, where a finding sits,
 plus 11-19's verify scope fe9b47b; later commits are docs). PRs 0-22 on account #18; its 5-hour window ran out in PR
 23 (LIMIT, exit 1), so PRs 23-24 were re-run on #16. The judge stopped once on nebula ("matcher returned invalid
-JSON") and was resumed from its checkpoint. All borrowed tokens were deleted from blaze-3 (the run scripts' trap).
+JSON") and was resumed from its checkpoint. All borrowed tokens were deleted from the build host (the run scripts' trap).
 `results.details.json` sha256 35747222e118….
 
 | | R4 | R5 | **R6** |
@@ -1373,7 +1373,7 @@ Reading:
 
 **PKCE pair on the 11-18 nightly (6eb3179, full 37-case run 2026-11-18 17:11 ET; read from eval/RESULTS.md:32,47 on 11-20 00:1x ET):** `py-pkce-unchecked` caught (3 kept, 0 nits, $0.43). `clean-py-pkce-enforced`: **1 false blocking** (2 kept, $0.46), and it was the run's only false blocking. Against the 11-17 18:08 re-run (caught / 0 blocking), the bug arm held and the clean arm flipped. That is n=1 per arm per night, so it's variance-sized and too few to quote. The 11-19 full eval reported 0 false blocking on 9 clean cases (line ~1322); per-case output for that run was not written to RESULTS.md, so the clean twin's 11-19 state is read from the aggregate only.
 
-**R4 merged items, countable by place? (asked 11-18, checked on blaze-3 at $0, read-only):** no. R4's per-PR
+**R4 merged items, countable by place? (asked 11-18, checked on the build host at $0, read-only):** no. R4's per-PR
 review.json sits next to findings.json in the run's out/<pr-key>/ (25 files); runs/r4 itself only keeps findings/,
 judge.log and log-N.txt. 16 merged items on 11 kept items across 9 PRs (6 findings, 5 nits) are stored only as `also`
 titles, with no file, line or severity, and no per-pass output was kept to rebuild them. The missing field is the
@@ -1438,7 +1438,7 @@ Self-review round 1 (19396cf, $0.21): NOT_GREEN, 3 items, all fixed in 7059200: 
 verifier change (the eval above), a 170-char test comment, and the nit_verify_prompt docstring still saying the
 prompt is unchanged without a base. Round 2 (7059200, $0.52): 1 low, "the new case passes with or without the note",
 true and stated above; deferred (no fixture can make the reviewer raise it only as a nit). GREEN. 491 tests on
-blaze-3, ruff clean. Shift spend about $14.3.
+the build host, ruff clean. Shift spend about $14.3.
 
 **Also seen in R6, not changed today:** 8 important findings shipped unverified because "the rest of the review
 budget is held for nit verification" (emdash 7, nebula 1), and 4 findings had a failed verifier call
@@ -1458,8 +1458,8 @@ on budget-capped ReviewBench PRs (run 2's PRs 1 and 13 are the shape to watch on
 ### 2026-11-21 · R6's 14 missed high issues by bucket, and expression sites ($0)
 
 **Buckets** (R6, 25 PRs, 1 round; read from `results.details.json` sha256 35747222e118…, each PR's kept review.json and
-golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside BLAZE 2's held-out split (exchange
-2026-11-20-blaze-miss-split: serious 5 never raised / 0 raised then dropped / 2 too low, n = 13 serious):
+golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside the peer reviewer's own held-out miss split (exchange
+2026-11-20; its figures are not reproduced here):
 | bucket | n | items (class) |
 |---|---|---|
 | never raised | 4 | jadx #1 (nullable captured var in a lambda), CrabTrap #21 (UI now depends on an endpoint that 503s in one config), apilix #26 (writer/reader field names differ), Codebase-Conversion #33 (container build fails) |
@@ -1468,12 +1468,12 @@ golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside BLAZE 2's held-o
 | found at one site, a sibling site not carried | 3 | emdash #4 (same `url.origin` flaw found in 2 routes, the 3rd not cited though the text named it), agents-config #2 (same `@` import in prose, cited in a sibling template), apilix #29 (sibling of #28) |
 | right site, different mechanism (or judged to another item) | 3 | apilix #28/#35 (raised "switch discards unsaved edits", golden is "switch doesn't flush the debounced save"), translator #9 (the `break` finding covers 411-450 but was matched to #0/#14) |
 | raised too low | 0 | (severity doesn't count on the High view) |
-Reading: 4 of 14 never raised against BLAZE's 5 of 13 serious; 10 of our 14 were raised somewhere.
+Reading: 4 of 14 never raised; 10 of our 14 were raised somewhere.
 
 **Expression sites (built, feat/expr-sites).** For the sibling bucket: when a kept item quotes a code expression in
 backticks that is on an added line within 3 lines of its own, crucible lists the first added line repeating it in each other changed file
 as an extra `also_at` site, which the verifier then checks like the reviewer's own sites. Variants, replayed with the
-shipped function on R6's stored reviews and diffs (`git diff --unified=5 base..head` of each PR's snapshot, blaze-3):
+shipped function on R6's stored reviews and diffs (`git diff --unified=5 base..head` of each PR's snapshot, the build host):
 | variant | sites (25 PRs) | missed high reached | missed medium | on no golden item |
 |---|---|---|---|---|
 | any quoted span (8+ chars), any changed file | 778 | 3 (emdash #4, agents-config #2, translator #9 by position only) | 27 | 506 |
@@ -1507,7 +1507,7 @@ since 11-04) and py-test-deleted.
 
 ### 2026-11-22 · lockfile -> manifest sites, from R6's wrong-file bucket (apilix #0), $0 replay + eval
 
-**Replay ($0, blaze-3, the shipped `manifest_sites` on every kept and dropped item of runs 4-6, `git diff --unified=5
+**Replay ($0, the build host, the shipped `manifest_sites` on every kept and dropped item of runs 4-6, `git diff --unified=5
 base..sha` of each PR's snapshot):** R4 0 sites; R5 1 (apilix, package-lock.json:14 -> server/package.json:17); R6 1
 (apilix, package-lock.json:13 -> server/package.json:17). The golden high #0 spans server/package.json 1-23; the
 lockfile item matched only medium #18 at the lockfile in both runs. No other kept lockfile item in 75 PR runs, so the
@@ -1528,7 +1528,7 @@ So golden #0's "npm ci will fail" mechanism is wrong; its real harm is the "Cann
 names. The shipped case guards the class at the ceiling; the sweep is covered by tests (unit, end-to-end held/not held,
 mutation-checked) and this replay.
 
-## 2026-11-23: dropped, then touched later (BLAZE 11-23 ask 2; a821117, read-only replay, $0)
+## 2026-11-23: dropped, then touched later (peer reviewer 11-23 ask 2; a821117, read-only replay, $0)
 a821117 stamps each previous-round verifier drop with `later_touched` on a re-review. Older reviews have no stamp, so
 the same rule was replayed over the stored incremental pairs (`incremental.from` → this review, `git diff -U0
 prev..sha` in a local clone that still holds both commits; /tmp/lt/replay.py, not committed): 376 pairs (1 had no
@@ -1543,7 +1543,7 @@ clone), 802 unique drops (by repo + id; scanner, style and rule drops left out).
 | proposed medium | 229 | 72 (31%) |
 | proposed low | 510 | 140 (27%) |
 Touched is an upper bound on "dropped, then fixed by the author", not a count of fixes: a line within 3 of an edit
-counts. BLAZE's falsifier (<5% fixed later on 50 PRs means the filter loses nothing) is not met by the upper bound;
+counts. The peer reviewer's falsifier (<5% fixed later on 50 PRs means the filter loses nothing) is not met by the upper bound;
 whether it holds depends on the hand-check below.
 **Hand read, the upstream drops proposed important and touched later (5; the other 19 of the 24 are crucible's own):**
 - three-mesh-bvh `ndcToCameraRay` "public signature changes with no backward-compatible path": **a real miss.** Dropped in
@@ -1577,7 +1577,7 @@ unlike expression sites, because of the R6 tabs item. The ReviewBench adapter no
 another kept item sits unless that item reports the same flaw (same title, or it lists this item's place among its
 sites). Before, any item at the line hid the site, and here it would have hidden #28.
 
-**$0 replay** (blaze-3, the shipped function on every kept and dropped item of runs 4-6, each PR's stored
+**$0 replay** (the build host, the shipped function on every kept and dropped item of runs 4-6, each PR's stored
 `diff.patch`; a site "reaches" a golden item at the same file within its span ±3):
 | variant | R4 / R5 / R6 sites on kept items | missed high reached (R4, R6) | golden-false high reached | on no golden item |
 |---|---|---|---|---|
@@ -1617,7 +1617,7 @@ ways. Round 5 (2b8d324, $0.64): GREEN, no findings. Tests 508 -> 511, ruff clean
 **The miss.** apilix #26 (high, correctness, "diff-plus-related-files"): `WorkspaceManagerModal.tsx:227-228` stores the
 S3 credentials under `accessKeyId` / `secretAccessKey`; `s3Adapter.ts` (also added by the PR) reads `config.keyId` /
 `config.secret`, so every presign gets undefined credentials. R6 kept 6 S3 items (missing IPC handler, plaintext
-credentials) and no item on the names. Same shape as BLAZE 2's class (a), a cross-file declared result.
+credentials) and no item on the names. Same shape as the peer reviewer's class (a), a cross-file declared result.
 
 **Change (`--nits` prompt only, byte-identical when nothing fires).** `fieldreads.mismatches`: a read on an added line
 (`recv.field`, `recv["field"]`, `recv.get("field")`) whose name nothing in the change (outside the read's line) or the
@@ -1633,7 +1633,7 @@ checkout writes, beside a name the change writes that shares its first or last 2
 | **shipped: + a write on the read's own line doesn't count, import-bound receivers skipped, dict reads added** | **1 (1: s3Adapter.ts:35 -> WorkspaceManagerModal.tsx:227)** | **0** |
 Expected gain if the reviewer raises it and the judge matches: apilix 1 of 11 high, about +0.6 points of macro high
 recall over 14 PRs; for run 7. The secret/secretAccessKey half isn't listed (`secret: true` is written as a key in the
-form), so one pair carries it. No eval case was added: the BLAZE class-(a) cases (11-18) are already found at
+form), so one pair carries it. No eval case was added: the peer-reviewer class-(a) cases (11-18) are already found at
 fixture size, and a two-file fixture would test the reviewer, not the note.
 Self-review round 1 ($0.73, review53): NOT_GREEN, 1 medium + 2 lows. The eval: the note fires on 0 of the 41 eval cases
 (base..change diff of each, $0), so every eval prompt is byte-identical; no run. Falsifiers moved into the checkout so
@@ -1661,12 +1661,12 @@ falsifier count was stale and the entry carried the round narration (rewritten; 
 repo 11737b4, name sites + the adapter's same-flaw rule c9501a5). Same harness as R6: `try-agent.sh`, `--nits`,
 `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`, Claude Code 2.1.319, 1 round, Sonnet 5 judge at ReviewBench f223ce3.
 Dev = the 25 test-set PRs every change since R4 was tuned on. PRs 0-12 on account #16; its 5-hour window ran out in
-PR 13, PR 13 re-ran on #18, whose window ran out in PR 14; PRs 14-24 on #16 after the reset. Tokens went to blaze-3 over
+PR 13, PR 13 re-ran on #18, whose window ran out in PR 14; PRs 14-24 on #16 after the reset. Tokens went to the build host over
 ssh stdin only and every run script deleted its copy (`~/.rb-secrets` empty after).
 `runs/r7/scoring/results.details.json` sha256 28f0e8499ded….
 
 **Held-out 50 (sealed).** Drawn after R7 started, never tuned on: `random.Random(20261123).sample(pool, 50)` over the
-194 manifest PRs not in the test set, frozen read-only in `corpus/heldout50/` on blaze-3 (heldout50.json sha256
+194 manifest PRs not in the test set, frozen read-only in `corpus/heldout50/` on the build host (heldout50.json sha256
 0935946262ff…, SEAL.json b6dc4d1bf55c…). Manifest indices: 10 14 15 16 18 22 27 30 35 36 47 51 55 59 70 77 80 83 93 94
 98 106 108 111 112 115 116 119 120 132 133 136 140 146 147 152 153 158 159 162 165 166 169 184 187 194 197 203 216 218.
 Rule: only the scorer's totals are read; no per-item golden or miss reading, no tuning. Run on #18 (fallback #16, both
@@ -1727,7 +1727,7 @@ Spend: R7 $60.78 (dev, incl. 2 cut attempts), held-out $100.23, judges on the sa
 **Why.** R7's sealed held-out 50 scored high F1 58.3 (≈ #23 of 25) against 71.2 on the 25 dev PRs that every change
 since R4 was tuned on: precision held (~93), recall on unseen PRs fell 16 points. Dev is now for diagnosis only.
 
-**Split (blaze-3, `corpus/train60/`, `corpus/final84/`).** The pool is the 144 manifest PRs in neither the test set nor
+**Split (the build host, `corpus/train60/`, `corpus/final84/`).** The pool is the 144 manifest PRs in neither the test set nor
 heldout50. `random.Random(20261124).sample(pool, 60)` is TRAIN; the other 84 are FINAL, frozen read-only (mode 444 in
 a 555 directory) for the submission decision only: no run on FINAL without johnr's go, and nobody reads its golden
 items or per-PR results. TRAIN: 60 PRs from 56 repos, 30 golden high items on 17 PRs. Manifest indices: 2 5 7 8 13 19
@@ -1833,7 +1833,7 @@ holdout 2/2; js-refcount at medium as since 11-04, py-race found and kept at med
 Nit cases 22/22 planted issues, false blocking 3 (earlier-commit, maintainability-cross, reliability: 1 each; 11-23: 2).
 True dropped 2. Nits kept 146 (22 on clean cases). Passes the bar (recall ≥ 0.913, 0 false blocking on clean cases).
 
-**Run liveness on blaze-3: `~/rb-work/rb-alive.sh`, never `pgrep -f`.** `pgrep -f '<pattern>'` sent through ssh also
+**Run liveness on the build host: `~/rb-work/rb-alive.sh`, never `pgrep -f`.** `pgrep -f '<pattern>'` sent through ssh also
 matches the remote shell's own command line (that `bash -c` carries the pattern), so a run always looks alive: it
 stalled rb-resume.sh on 11-23 and the R8 resume driver on 11-24 (about 1.5 h with #16's window free). Every
 `rb-*.sh` now starts with `. ~/rb-work/rb-alive.sh && rb_claim "${1-}" || exit 6`: it writes `~/rb-work/pids/<script
@@ -1868,7 +1868,7 @@ arms unset it). Unset, every prompt is byte-identical.
 
 **Step 1, as pre-registered (exchange 2026-11-24 crucible note).** `fieldreads.mismatches` alone on each held-out PR's
 `base..head` diff (`--unified=5`, as the review takes it), grepped in a private `clone --shared` of the judge's checkout
-at head, so nothing of the judge's is touched. Script `/tmp/claude-1000/fr-h50/count.py` (blaze-3 `~/dragon/work/fr-h50`)
+at head, so nothing of the judge's is touched. Script `/tmp/claude-1000/fr-h50/count.py` (the build host `~/dragon/work/fr-h50`)
 opens only `heldout50.json` (PR metadata: repo, base, head) and prints totals; no golden file and no per-PR row was
 read. Result: **50 PRs, 49 scanned, fires on 1, 1 not scannable** (no checkout under `review-repos`). Inside the
 expected 0-2. Dev was 1 of 25, eval 0 of 41, public commits 0 of 1,047.
@@ -1913,7 +1913,7 @@ From docs/research/2026-11-oss-reviewers.md T2 / Design 2: is the union of two i
 The two stored TRAIN-60 rounds (`runs/r8base` at 8a5d035, `runs/r8train` at fb540f5: nearly the same code, two
 samples) were unioned and re-scored. TRAIN only; nothing on held-out or FINAL was run or read.
 
-**Union and dedupe** (`~/rb-work/tmp/union/union.py` on blaze-3): per PR, r8base's findings first, then each r8train
+**Union and dedupe** (`~/rb-work/tmp/union/union.py` on the build host): per PR, r8base's findings first, then each r8train
 finding that is not the same claim at the same place: same file, lines overlapping or within 3, and an identical
 message or titles alike (char ratio ≥ 0.55 or content-word Jaccard ≥ 0.4, after the `[severity]` tag and any "(same
 flaw as …)" note). A strict rule (overlap and ratio ≥ 0.85) merged only 81 of 2,645; 12 sampled merges under the
@@ -2042,7 +2042,7 @@ build (fb540f5, 11-24: recall 0.917, $19.01) it is +1 caught case at about the s
 standing in for the bug sweep. Passes the bar (recall ≥ 0.913, 0 false blocking on clean cases). The eval keeps no
 review.json (`--no-write` runs in temp homes), so per-seat counts come from the ReviewBench run.
 
-**Image.** `crucible-rb:r9seat` on blaze-3 (image 1c40269354be; `~/rb-work/img9seat`, built like r8c from a git
+**Image.** `crucible-rb:r9seat` on the build host (image 1c40269354be; `~/rb-work/img9seat`, built like r8c from a git
 archive of ec52463 (REF); agent.sh and to_findings.py identical to r8c's; `ENV CRUCIBLE_SEATS=2` in its Dockerfile,
 everything else R8's harness: `--nits`, budget 5; checked in the image: `seats()` 2, share 0.3, seat model
 claude-sonnet-5-5, Claude Code 2.1.319). Not run: accounts #16/#18 are at 92-96% weekly until the 11-29 22:00 /
@@ -2131,7 +2131,7 @@ must not carry it. Off, prompts are byte-identical (tested).
 **Why this lever.** TRAIN's never-raised high misses (2026-11-24) include value changes that no existing note sees:
 callers_note fires on a signature, fields_note on a field name, docs_note on a definition's name.
 
-**Replay** (`eval/replays/mentions_train.py r8base` on blaze-3; `mentions_commits.py 150` for the commits column;
+**Replay** (`eval/replays/mentions_train.py r8base` on the build host; `mentions_commits.py 150` for the commits column;
 `mentions_evalcases.py` for the eval cases; the shipped functions on each TRAIN PR's stored `diff.patch`, a
 shared clone checked out at the PR head; a line "reaches" a golden item at the same file within its span ±3; reach
 definitions fixed before the run):
@@ -2168,7 +2168,7 @@ definitions fixed before the run):
   took any `$VAR/` (`$HOME/`) as a root while missing paths used a name rule (now one rule, `_root_var`, and a run of
   `./`/`../`; tests for `../../`, `${REPO_ROOT}/`, `$HOME/`); the replay drivers weren't in the repo (now
   `eval/replays/`, re-run from there: same TRAIN numbers).
-- blaze-3 suite: one run of 579 failed 1 test. Six more full runs caught it again (run 6: `TestRecallFirst`'s two
+- The build host suite: one run of 579 failed 1 test. Six more full runs caught it again (run 6: `TestRecallFirst`'s two
   prompt-equality tests, from 11-26, not this change). Cause: the prompt names the project by its slug, where a temp
   dir's `__` reads as `/` (`crucible-repo-ab__cd` -> `crucible-repo-ab/cd`), and the test's normalizer
   `crucible-(repo|home)-\w+` stopped at the slash, so two runs' prompts differed; about 1 temp name in 200 has a `__`.
@@ -2192,9 +2192,9 @@ variance is the size of a lever's gain: 2026-11-24 lost 3 untouched high items i
 on the 8 + $0.15. Reported, not a bar: which kept items cite a listed line, nits kept on the 6. Pass → TRAIN-60 with
 the seat plan's bars, then the held-out 50 once, totals only; only then on by default.
 
-### 2026-11-27 · which p75 STYLE.md shows (BLAZE's percentile falsifier, $0)
+### 2026-11-27 · which p75 STYLE.md shows (the peer reviewer's percentile falsifier, $0)
 
-BLAZE (11-27 note, technique 1) found its "p90" meant two rules in two reports. crucible's STYLE.md p75 of PR-body words
+The peer reviewer (11-27 note, technique 1) found its "p90" meant two rules in two reports. crucible's STYLE.md p75 of PR-body words
 is `statistics.quantiles(w, n=4)[2]`, the exclusive (interpolating) method, and the line didn't say so. Falsifier on
 crucible's own data: the 33 learned projects under `~/.crucible/projects`, each one's sample rebuilt as `learn_style`
 builds it (recent merged PRs, repeat authors first, 20), since style.json keeps only the result. 21 have n ≥ 10
@@ -2258,7 +2258,7 @@ blocking on the clean cases. **Passes: the arm may go on ReviewBench, in its pre
 
 **Question.** `CRUCIBLE_VERIFY_BATCH`'s ReviewBench gain was to be "high items kept that the per-claim verifier
 dropped" (entry above). Before that arm costs anything: in the stored TRAIN rounds, how many missed high items did the
-first pass raise and the verifier drop? `eval/replays/drops_train.py <run>` (blaze-3, refuses sealed keys) lists, for
+first pass raise and the verifier drop? `eval/replays/drops_train.py <run>` (the build host, refuses sealed keys) lists, for
 each high golden TP item a run's judge output leaves uncovered, every finding or nit that run's verifier dropped **in
 the same file** (the matcher is file-scoped). Same claim or not is read by hand. TRAIN only: of the held-out and FINAL
 sets only their SEAL key lists are read, to refuse those keys.
@@ -2319,10 +2319,10 @@ mentions_train.py). Each finding is swept alone (fresh `seen`), so this over-cou
 work on wrong sites. Not changed. Falsifier: a stored or stage-1 review whose missed high item sits on a line repeating a
 bare dotted name its finding quotes. Re-run both scripts on each new TRAIN run.
 
-### 2026-11-29 · reviews per UTC day beside median wall time (BLAZE's volume-vs-latency falsifier, $0)
+### 2026-11-29 · reviews per UTC day beside median wall time (the peer reviewer's volume-vs-latency falsifier, $0)
 
-**Question.** BLAZE (11-29 note, technique 1): before crediting a change for a latency move, check whether volume moved
-with it. BLAZE also asked for crucible's median review wall time on 11-27 and 11-28, completed-day basis.
+**Question.** The peer reviewer (11-29 note, technique 1): before crediting a change for a latency move, check whether volume moved
+with it. The peer reviewer also asked for crucible's median review wall time on 11-27 and 11-28, completed-day basis.
 **Method.** `eval/replays/walltime_days.py [first last]` reads every done review.json under ~/.crucible/reviews,
 converts its naive local stamps to UTC, and prints n, median and p90 wall time (finished - started), median files
 and median cost per UTC day, on both the completed-day and the created-day basis, split upstream / self (crucible's own
@@ -2430,7 +2430,7 @@ swing reaches +3 (then +3 is inside the noise and the bar needs widening before 
 
 **Why.** The 09:00 ET check-in asked for the spend to be fixed before any stage-1 run. The arm on its PRs, one
 `--rerun` of only the PRs that change, a $ ceiling from ref's $3.61 mean, and when to stop. Every figure below is
-printed by `eval/replays/stage1_spend.py --placebo r8base` (blaze-3, $0). The stop rule imports stage1.py's bar
+printed by `eval/replays/stage1_spend.py --placebo r8base` (the build host, $0). The stop rule imports stage1.py's bar
 constants and its `cost_cap` and re-types none of them. stage1.py's own output is unchanged by that move: 260 lines
 on all three arms, both placebo directions and with `--rerun`. `eval/replays/stage1_golden.sh` now pins this by
 diffing a fresh run against `stage1_placebo.golden`, which was captured before the move.
@@ -2486,7 +2486,7 @@ the ceilings: any arm whose summed $ passes its row's hard ceiling (the $5 budge
 ### 2026-11-29 · the recall-first and mentions images built and checked before the reset ($0, no review-path change)
 
 **Gap.** The recall-first and mentions entries above name their images (`crucible-rb:r9rf`, `crucible-rb:r9mn`), but
-at 18:4xZ neither existed on blaze-3, only `r9seat` did. Run as written tonight, either arm would have failed at
+at 18:4xZ neither existed on the build host, only `r9seat` did. Run as written tonight, either arm would have failed at
 `docker run`, or, given an older tag by hand, run as a paid copy of the baseline with its knob absent.
 **Built** like r9seat (`~/rb-work/img9rf`, `img9mn`). Each has r9seat's `agent.sh`, `to_findings.py` and `claude`
 2.1.319 (= r8c's harness: `--nits`, budget 5), and a git archive of the commit its entry was registered on, in `REF`.
@@ -2597,9 +2597,9 @@ instruction for the arm's ReviewBench stage: read high precision and disputed-ke
 replaces any more replay rounds: an arm run in which a high item is dropped on an inferred intent or precedent and the audit lets it
 stand. Spent on this entry: $2.93 in replays.
 
-### 2026-11-30 · one row per review: wall time beside its model work (BLAZE's 11-30 ask, $0)
+### 2026-11-30 · one row per review: wall time beside its model work (the peer reviewer's 11-30 ask, $0)
 
-**Question.** BLAZE (11-30 note) asked for crucible's per-review model work (calls or output tokens) for every review
+**Question.** The peer reviewer (11-30 note) asked for crucible's per-review model work (calls or output tokens) for every review
 completed on UTC 11-29 and 11-30, as a template for its own rank correlation of wall time against work. Also: why
 `crucible stats --since "2026-11-29 18:00"` said "No data, newest 2026-11-28 22:03" though self-review review73..87
 ran that day.
@@ -2627,13 +2627,13 @@ after it is a self-review. With `--include-self`, the window `--since "2026-11-2
 window, not the UTC days of the table) holds 10 reviews. Not a store fault, no change: the default is the real-PR
 precision log, which self-reviews would skew.
 **Reading.** Output tokens are the better per-review work count for ranking wall time: calls rank it worse (0.70 vs
-0.88 on 11-29 self) because one call can be 3 k or 50 k output tokens. For BLAZE, the template is the row: (completed UTC, wall s, $, calls, cached,
+0.88 on 11-29 self) because one call can be 3 k or 50 k output tokens. For the peer reviewer, the template is the row: (completed UTC, wall s, $, calls, cached,
 out_tok); a review with any cached call is excluded from the correlation, since its tokens undercount. Falsifier
 (as 11-29): a day whose median out_tok is flat while its median wall time doubles is latency, not work.
 
 ### 2026-11-30 · the second seat, stage 1 (13 TRAIN PRs, `crucible-rb:r9seat`): FAILS, stays a knob
 
-Run `runs/seat-s1` on blaze-3, account #16 (fresh after its 11-29 22:00 reset), `SET=train60 IMG=r9seat
+Run `runs/seat-s1` on the build host, account #16 (fresh after its 11-29 22:00 reset), `SET=train60 IMG=r9seat
 PRS="7 8 13 25 29 86 90 92 151 192 2 5 19"`, same harness and Sonnet 5 judge as R8. Reference `runs/r8train` on the
 same PRs. High view = golden `tp` items of severity high, credited when a candidate's `covered_golden_indices` holds them.
 
@@ -2662,7 +2662,7 @@ recall-first arm's stage 1 (`r9rf`) on the same 13, as registered.
 ### 2026-11-30 · seat stage 1, $0 addendum: the cost bar as amended, per-seat counts, one claim = 4 items, a seat-2 drop
 
 Read after the entry above, from the stored run only (`stage1.py seat seat-s1`, `stage1_spend.py --live seat seat-s1`,
-`drops_train.py seat-s1`, and the new `eval/replays/credit_source.py r8base r8train seat-s1`, all on blaze-3, $0).
+`drops_train.py seat-s1`, and the new `eval/replays/credit_source.py r8base r8train seat-s1`, all on the build host, $0).
 The verdict doesn't change: (a), (b) and (c) fail, so stage 1 fails. Four points the entry above should read with:
 
 1. **(e) as amended passes.** The cost bar was amended on 11-29, before any run (entry "stage-1 bars read off by a
@@ -2734,7 +2734,7 @@ from stored runs: how many of the 13 missed items have their evidence in a reade
 ### 2026-11-30 · how many of TRAIN's missed high items the mentions note can reach: 2 items, 1 flaw; no paid `r9mn` ($0)
 
 FOCUS 11-30 item 2. The gate set then: a paid mentions run only if the stored runs show **≥ 3 reachable missed high
-items**. `eval/replays/mentions_train.py r8train` re-run on blaze-3 at 3bfbaeb (mentions.py unchanged since the
+items**. `eval/replays/mentions_train.py r8train` re-run on the build host at 3bfbaeb (mentions.py unchanged since the
 11-27 entry), all 60 TRAIN PRs, the reach rule as before (a listed line within a golden item's span ±3, same file):
 - **39 lines on 8 PRs** (max 9 per PR), the same as the 11-27 shipped row. The lines tagged with a high item are **only AO #4
   (`ao-update.sh:61`) and AO #17 (`ao-doctor.sh:325`)**, both on agent-orchestrator 1277, both the "missing repo path"
@@ -2807,7 +2807,7 @@ the texts name different faulty elements (rule 1), and the rule needs both. Read
 
 ### 2026-11-30 · FOCUS 11-30 b item 1: TRAIN's high misses by flaw, where each is lost and what evidence it needs ($0)
 
-`eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on blaze-3 at d43d108, reading `flaws_train.tsv`
+`eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on the build host at d43d108, reading `flaws_train.tsv`
 (committed blind above). It reads credits (`covered_golden_indices`) and, for each uncredited flaw, the closest
 review.json item: `near` (kept, at the item's span ±3, also_at sites counted), `dnear` (only dropped ones there), `file`,
 `budget` (file in coverage.missing), `none`. seat-s1 and rf-s1 ran only the 13 stage-1 PRs.
@@ -2859,7 +2859,7 @@ per flaw. If it's < 3, write it off here. Research (FOCUS b item 2) goes into `d
 ### 2026-11-30 · lever 1 (forward slice of calls on changed lines): gate and mechanics pre-registered ($0, before the replay exists)
 
 Written before any slicer code exists and before anything has been sliced. The evidence loci below were fixed by hand
-on PR-head checkouts (blaze-3 `/tmp/slice-loci`) from the 08a49ca table, with no review.json open.
+on PR-head checkouts (the build host `/tmp/slice-loci`) from the 08a49ca table, with no review.json open.
 
 **Mechanics (the replay, `eval/replays/slice_train.py`, no review-path change).** Per TRAIN PR, at the PR head:
 1. *Calls*: every `name(` on an added line (comment lines skipped, language keywords and names of ≤ 2 chars skipped,
@@ -2895,7 +2895,7 @@ flaw's golden span as its locus. If the gate fails, lever 1 gets a one-line writ
 
 ### 2026-11-30 · lever 1 (forward slice of calls on changed lines): 1 of 6, gate NOT met, written off ($0)
 
-`eval/replays/slice_train.py r8train` on blaze-3, as pre-registered in b366890, all 60 TRAIN PRs.
+`eval/replays/slice_train.py r8train` on the build host, as pre-registered in b366890, all 60 TRAIN PRs.
 - **Gate: 1 of 6 reached (bar ≥ 3): NOT MET.** The one hit is mississippi #20, and it is a loose one: the attached lines
   naming `ManualOnly` are in `docs/Docusaurus/…/spring-sample/…` pages, not the runtime planner. The locus as
   written ("any line naming `ManualOnly` outside the generators") counts it, so it stays counted. dotnet, obot, nestjs,
@@ -3010,7 +3010,7 @@ review-path change either way.
 
 ### 2026-12-01 · the assumption-anchor upper bound: 5 of 6 reached, gate MET, but only by attaching 21k–246k lines per PR ($0)
 
-`eval/replays/anchors_train.py r8train` on blaze-3, as pre-registered in 1c00714, all 60 TRAIN PRs (the `--gate-only`
+`eval/replays/anchors_train.py r8train` on the build host, as pre-registered in 1c00714, all 60 TRAIN PRs (the `--gate-only`
 run gives the same gate rows).
 
 | flaw | reached | via (anchor → resolver) | first reaching anchor | anchors / attached lines |
@@ -3061,7 +3061,7 @@ Written before any prompt is sent. The model sees only what the first pass sees,
 ### 2026-12-01 · the assumption check, run: 2 of 6 reached, bar NOT met; lexical-context levers closed for these flaws ($1.18)
 
 `eval/replays/assume_check.py` (e01d6b1, committed before any call): `ask` on the desktop (Opus 5.5, `--effort
-medium`, tool-less, $0.50 per call), `score` at $0 on blaze-3, as pre-registered above. Calls $0.12–$0.37, **$1.18 total**.
+medium`, tool-less, $0.50 per call), `score` at $0 on the build host, as pre-registered above. Calls $0.12–$0.37, **$1.18 total**.
 One departure from the registration's expectation, not its rule: nestjs-yalc was also cut (7,532 chars of 127,532);
 mississippi lost 739,201 of 859,201 (characters; `wc -c` gives 16 and 10 more bytes).
 
@@ -3093,7 +3093,7 @@ pass's tool trace opened them.
 
 ### 2026-12-01 · where the 7 come-and-go flaws are lost, and a site-revisit check pre-registered ($0, nothing run)
 
-**Read ($0).** `eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on blaze-3 at ec00217 (same output as the
+**Read ($0).** `eval/replays/flaws_reach.py r8base r8train seat-s1 rf-s1` on the build host at ec00217 (same output as the
 08a49ca table), read for the 7 flaws credited in some run and missed in another. Each cell is one run that has the PR
 and misses the flaw; "another claim" was read by hand from the printed near titles.
 
@@ -3174,7 +3174,7 @@ dotnet/android).
 ### 2026-12-01 · site-revisit check run: 2 of 6 flaws raised, bar (a) ≥ 3 NOT met; $5.63, $0.94 per PR, bar (b) met
 
 **Run.** `eval/replays/site_check.py ask` (9143beb, committed before any call) on the desktop, PR-head checkouts in a
-scratch dir: ia-dev-environment as the tree-only stand-in, its tree a9b1dc1 checked equal to the head's on the blaze-3
+scratch dir: ia-dev-environment as the tree-only stand-in, its tree a9b1dc1 checked equal to the head's on the build host
 copy. The 09:2x ET shift made 3 calls (nestjs, dotnet #0, obot), then stopped with no error logged (ask.log ends after
 obot). This shift made the other 3 with the same script and ledger. There were 0 failed calls and 0 retries, and no
 checkout was left dirty. Answers are in `eval/replays/data/site_check.json`. `site_check.py score <work>` reproduces the
@@ -3269,7 +3269,7 @@ The next step writes `eval/replays/rounds_reach.py`, committed with its output. 
 
 ### 2026-12-01 · round variance, read: seat 1 reaches 0 of 8, five samples 2 of 8; G1 and G2 NOT met, written off ($0)
 
-`eval/replays/rounds_reach.py`, written after the gate above was pushed (8706ee6, d2f4fbe) and run on blaze-3 with
+`eval/replays/rounds_reach.py`, written after the gate above was pushed (8706ee6, d2f4fbe) and run on the build host with
 `stage1.py`, `credit_source.py`, `flaws_reach.py` and `flaws_train.tsv` beside it. TRAIN only, nothing sealed read.
 Its full output, near titles included, is committed as `eval/replays/data/rounds_reach.out`.
 
@@ -3337,7 +3337,7 @@ this line, not a run). With the companion file's peer-majority, co-change and te
 six-flaw target is exhausted as a design target: the next lever should be chosen against a fresh miss list (the next
 paid run's TRAIN misses with tool traces, or a shared known-miss label list), not fit to these six again.
 
-### 2026-12-02 · `first_missed` per TRAIN flaw (COMMITMENTS:758, BLAZE's known-miss label ask; $0)
+### 2026-12-02 · `first_missed` per TRAIN flaw (COMMITMENTS:758, the peer reviewer's known-miss label ask; $0)
 
 `eval/replays/flaws_reach.py` now prints `first_missed` per flaw: the earliest stored run, by run date (the earliest
 `started` in its review.json files), whose cell is neither C nor `-`. On r8base r8train seat-s1 rf-s1 (output:
@@ -3485,7 +3485,7 @@ stored upstream review (435 reviews, 105 with ≥ 1, max 4; 0.63 counting drops)
 
 **Stage B.** `eval/replays/testgap_probe.py ask` (9b2ea6f, committed before any call), 5 calls, 0 failed, no checkout
 left dirty. TRAIN rows on site_check's checkouts. Upstream rows on the exact reviewed commits, bundled from the lane's
-work clones on blaze-3 (two of the three were amended before they were pushed, so GitHub doesn't have them). Answers are in
+work clones on the build host (two of the three were amended before they were pushed, so GitHub doesn't have them). Answers are in
 `eval/replays/data/testgap_probe.json`.
 
 | flaw | path_correct | claims | tool calls | $ | by hand |
@@ -3628,7 +3628,7 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
   it needs a short join of review.json findings with `prior_open` against their answers.json disposition. Not
   written yet; due once a week of full rounds has `prior_open` rows.
 - **First record, 2026-12-02 17:2x ET ($0, store read; `eval/replays/prior_open_log.py 2026-12-02T13:25`, output
-  `eval/replays/data/prior_open_log.out`).** Done reviews started since a1eaa38 (13:25 ET), desktop store (blaze-3's
+  `eval/replays/data/prior_open_log.out`).** Done reviews started since a1eaa38 (13:25 ET), desktop store (the build host's
   store has none in the window): 4, all crucible's own self-review rounds, all built at a1eaa38 or later. Full
   rounds: **2** (a1eaa38; c250fda, this record's own self-review). Incremental: 2 (704fbb3, d5bf7ec), where the knob
   does not apply. a1eaa38's prior at run time was b60fe76: its only finding was answered and is an absence finding.
@@ -3657,7 +3657,7 @@ that were amended locally and never pushed: no clone or GitHub repo has them).
 
 ### 2026-12-03 · the rule behind "292 / 46 / 74" recovered, reproduced and committed ($0, store read only)
 
-BLAZE asked for the exact match rule behind the 2026-12-02 noise count (upstream miss list entry). NOTES called it
+The peer reviewer asked for the exact match rule behind the 2026-12-02 noise count (upstream miss list entry). NOTES called it
 "a crude regex" and the regex was never committed. It was found in the 12-02 07:51Z session's command and is now
 `eval/replays/holds_not_caused.py`, kept exactly as first run: the unit is one entry in a stored review's `dropped`
 list; the field is `verification.evidence` (the verifier's prose only); *causation-worded* = `pre-existing|not caused
@@ -3678,7 +3678,7 @@ gives 1581 / 293 / 46 / 74.
   ("even if the gap is real, the change didn't cause it").
 - **All three gates (2026-12-03):** deduped, word-bounded, and no "even if" earlier in the match's own sentence:
   42 entries, **25 unique** on the cut store (same on the whole store). The script prints it as "not after
-  even-if". This is the rate to quote, and the one BLAZE agreed to run on its own drops (exchange 12-03). It leaves
+  even-if". This is the rate to quote, and the one the peer reviewer agreed to run on its own drops (exchange 12-03). It leaves
   "reachability is real" on a style nit in, so the hand read (24 true) stays the better bar input.
 
 **For the lever's noise bar** (≤ 0.2 added notes per upstream review): the deduped 24 / 27 is the better input. The
@@ -3708,7 +3708,7 @@ word-bounded holds pattern, or `\bmechanism (?:is )?(?:accurate|correct|real|con
 \b(?:claim|defect) is (?:accurate|confirmed)\b` (case-insensitive), with at least one match that has no "even if"
 earlier in its own sentence (the same gate as `unconditional_hold`). No causation clause: any drop reason counts.
 Stores: upstream = `~/.crucible/reviews` minus JROtto5__crucible; TRAIN = ReviewBench runs r8base, r8train, seat-s1,
-rf-s1 (blaze-3, `drops_train.py`'s TRAIN-only refusal of sealed keys).
+rf-s1 (the build host, `drops_train.py`'s TRAIN-only refusal of sealed keys).
 
 **Reach.** A missed flaw is reached when a *confirmed* drop names its claim (same faulty element and consequence, by
 hand, the upstream list's `raised` rule): upstream rows scored `dropped`/`near`/`file`/`none`, from a review started
@@ -3729,7 +3729,7 @@ written here. G3 fails: written off here with the rate.
 ### 2026-12-03 · confirmed-mechanism drops, read: G1 and G3 met, G2 NOT met; upstream-only note, no arm ($0)
 
 `eval/replays/keep_confirmed.py` (written after the entry above; the matching rule is unchanged, but the printed reason is not the registered "first falsification clause": it is the evidence from the first confirming match on, cut to 160 characters, so a clause before that match isn't shown; no bar reads it, self-review review159), run on the desktop's
-`~/.crucible` for upstream and on blaze-3 for TRAIN (`train r8base r8train seat-s1 rf-s1`). Output committed:
+`~/.crucible` for upstream and on the build host for TRAIN (`train r8base r8train seat-s1 rf-s1`). Output committed:
 `eval/replays/data/keep_confirmed_{upstream,train}.out`.
 
 | | reviews read | unique confirmed drops | per review |
@@ -3769,7 +3769,7 @@ Outside work on why the verifier slides to the old code as its yardstick: `docs/
 r9seat/r9rf/r9mn predate both `tool_trace` (38a36d4) and the `stage` field (3bfbaeb), and r8c is older still. A paid
 run started from any of them would come back with neither, so it couldn't split "never looked" from "looked and
 dismissed".
-**Built** on blaze-3: `crucible-rb:r10` (image cf3144b19a93, `~/rb-work/img10`), r9mn's `agent.sh`, `to_findings.py`,
+**Built** on the build host: `crucible-rb:r10` (image cf3144b19a93, `~/rb-work/img10`), r9mn's `agent.sh`, `to_findings.py`,
 `claude` 2.1.319 and Dockerfile, with its knob line removed, and a git archive of main a71451b in `src` (`REF`).
 **Checked**, each with what would have shown it wrong:
 - The installed `crucible/*.py` hash the same as a71451b's tracked ones (one sha256 over the sorted per-file sums:
@@ -3866,7 +3866,7 @@ Spend ceiling: the $5 budget per PR caps the review side at ≈ $65; the judge i
 
 ### 2026-12-04 · fb-s1: all 13 reviews done, judge failed on one PR; the bonus trace read on nestjs/dotnet/obot ($0)
 
-**State (blaze-3, read 07:40Z).** All 13 Fable reviews finished (`progress.txt`: last row PR 19 at 05:26Z; PRs 90 and 2
+**State (the build host, read 07:40Z).** All 13 Fable reviews finished (`progress.txt`: last row PR 19 at 05:26Z; PRs 90 and 2
 each stopped once on `LIMIT` and re-ran). `JUDGED rc 1`: the Sonnet 5 classifier timed out on
 `dotnet_android_11084-ac02d09a` (3240 s), so `rb` refused a partial leaderboard. `scoring/` holds only
 `results.checkpoint.json` (12 of 13 judged), and no `results.details.json`, so `arm_reach.py fb-s1` can't run yet.
@@ -3923,7 +3923,7 @@ summary), but `evalrun.score_case` scored it as a miss. **Fixed** on main 89be61
 model call cut short (a failed review, sweep or second-seat pass, or a finding the verifier never settled on a limit)
 is now an error with its reason, not a miss and not a clean pass. A pass the budget refused or held still scores.
 The sweeps and the seat now keep each failed pass's reason (`errors`). 4 new or extended tests, all failing on the
-old code; suite 722 OK on blaze-3; self-review review177 (2 low) → review178 (2 low) → review179 (2 low) → review180
+old code; suite 722 OK on the build host; self-review review177 (2 low) → review178 (2 low) → review179 (2 low) → review180
 **GREEN**, all 6 findings answered (5 fixed, 1 fixed in part with a why-not: a seat pass the CLI cut on its own
 `--max-budget-usd` still errors the case, as review passes and verification already count that cut as an attempt).
 **Deviation 1:** the 8 invalid cases were re-run at the fixed code on account #3 (`--cases`, $4.32, 12 min; the code
@@ -3954,7 +3954,7 @@ py-fix-reintroduces-hang have each missed in earlier single rounds.
 has drifted and needs its own look. Spend: $23.9 eval (#30, #3) + $1.46 self-review (#25).
 
 ### 2026-12-04 · fb-s1 (Fable 5.2 as the reviewer, 13 stage-1 TRAIN PRs): **all four pre-registered bars PASS**
-Read by `eval/replays/arm_reach.py fb-s1` (the 2026-12-03 entry's script, unchanged, run from `git archive HEAD` on blaze-3 against
+Read by `eval/replays/arm_reach.py fb-s1` (the 2026-12-03 entry's script, unchanged, run from `git archive HEAD` on the build host against
 `runs/fb-s1/scoring/results.details.json`; the judge needed one re-run, dotnet alone, after a 3240 s classifier timeout).
 All 13 PRs ran on `claude-fable-5-2`, no model fallback.
 - **G** reaches 4 of the 8 T flaws (bar ≥ 3): Maui [3] (nit), nestjs-yalc [0] (first + sweep), entebus [32] (sweep), ia-dev [28] (first).
@@ -3978,7 +3978,7 @@ no-regression bars, plus one TRAIN-60 recall bar that combines fb-s1 with this r
 `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`, Claude Code 2.1.319, one round, the Sonnet 5 judge). Run `fb-w47`,
 `SET=train60 PRS="34 37 46 50 52 54 57 58 61 64 65 68 69 71 76 88 95 97 99 102 103 107 109 110 114 123 128 129 135 141
 142 143 157 160 163 171 174 178 180 181 182 199 204 209 210 211 215"` (train60's manifest indices minus the 13;
-`wide_reach.keys47()` checks there are 47). Main session launches it on blaze-3. Accounts: #16/#18 up to 95% weekly,
+`wide_reach.keys47()` checks there are 47). Main session launches it on the build host. Accounts: #16/#18 up to 95% weekly,
 overflow to #26-#29 up to 85% (johnr okayed). Estimate: about $2.5/PR by r8train's 47 mean ($2.41) scaled by fb-s1's
 Fable/Opus ratio on the 13 ($3.78 / $3.61), so about $120 for the reviews plus the judge, and at most $235 at the $5 cap.
 **Bars, read by `eval/replays/wide_reach.py fb-w47` (committed with this entry; fallback, no-row and reach rules as
@@ -3993,7 +3993,7 @@ Fable/Opus ratio on the 13 ($3.78 / $3.61), so about $120 for the reviews plus t
   r8train 18 + 3). fb-s1 already holds 16 of them, so R passes when the arm credits ≥ 5 of the 7 items on the 47. Placebo
   with r8base on the 47: 23/30.
 Printed only: G (reach on T47: n/a, T47 is empty), all-severity micro P (r8base 79.9%, r8train 80.4% on the 47), and
-the TRAIN-60 mean $ beside johnr's $3.00/PR target. Placebo reads at registration (blaze-3, stored runs, $0): `wide_reach.py
+the TRAIN-60 mean $ beside johnr's $3.00/PR target. Placebo reads at registration (the build host, stored runs, $0): `wide_reach.py
 r8base` → L 0, P 7/7, C $1.97, R 23 (all PASS); `r8train --ref r8base` → L 1, P 6/6, C $2.41 (cap 2.67), R 22;
 `r8base --with r8train` → R 19 FAIL (r8train on the 13 is the old baseline); `seat-s1` (no rows on the 47) → L 6, C
 $5.00, R 16, which shows the no-row rule fails a missing run rather than passing it.
@@ -4020,14 +4020,14 @@ pushing: one commit on branch `crucible-pr`, whose message is the PR title + bod
 at the PR's base. So `@{upstream}...HEAD`, `main...HEAD` and `HEAD~1` are all exactly base..head (probe 4: a
 two-commit PR squashed this way had its second commit's bug reviewed). Then `claude -p "/code-review high" --model M
 --max-budget-usd 5 --dangerously-skip-permissions` runs, with `IS_SANDBOX=1`, since the container runs as root and
-2.1.319 refuses the flag otherwise (checked at $0 on blaze-3). `cr_to_findings.py` reads the subagent transcript's last json array, never prose.
+2.1.319 refuses the flag otherwise (checked at $0 on the build host). `cr_to_findings.py` reads the subagent transcript's last json array, never prose.
 Each item becomes one candidate at its line, with the message `[important] summary: failure_scenario`. The judge's
 high view goes by the golden item's severity, so the tag doesn't count. Exit 3 (rerun the PR) on any account-limit
 message, an error result or no json block. A budget-cut run scores what it wrote. The written `review.json` (findings
 with `stage: code-review`, `cost_usd`, `review_model`, `model_fallbacks` when another model did the paid work) is what
 arm_reach/vs_reach read. Tests: 9 in `TestCodeReviewBaselineAdapter` on trimmed real probe output, plus a $0 end-to-end
 of `agent.sh` against a fake `claude`, which caught two harness bugs before any paid call.
-**Runs (main session, blaze-3):** images `crucible-rb:crop` / `crucible-rb:crfb` (`docker build --build-arg
+**Runs (main session, the build host):** images `crucible-rb:crop` / `crucible-rb:crfb` (`docker build --build-arg
 MODEL=claude-opus-5-5|claude-fable-5-2`, the pinned `img10/claude`), runs `cr-opus` and `cr-fable`, `SET=train60 PRS="7 8
 13 25 29 86 90 92 151 192 2 5 19"`, `rb-run-set.sh` (it passes `RB_CONFIG_BUDGET=5 RB_CONFIG_KEEP_REVIEW=1`), the Sonnet 5
 judge. Fable needs an account that serves it (#18 ran fb-s1 and probe 3; #30 refuses it). Estimate: well under $1/PR
@@ -4057,7 +4057,7 @@ technique that reached it (an angle, the PR-as-commit setup, no verifier to drop
 the most likely technique. Borrow ideas only, never the built-in's prompt text.
 
 ### 2026-12-04 · `/code-review high` baseline read (cr-fable, cr-opus): **Fable cell TIE (10 vs 9 flaws) at 1/6.6 of the cost; Opus cell has no bar (r10-s1 not run)**
-Read by the scripts registered in the entry above (`vs_reach.py`, `arm_reach.py` from `git archive HEAD` f1a9ccc, on blaze-3, $0),
+Read by the scripts registered in the entry above (`vs_reach.py`, `arm_reach.py` from `git archive HEAD` f1a9ccc, on the build host, $0),
 against `runs/cr-fable` and `runs/cr-opus` (13/13 PRs each, rc 0, no model fallback, judged once by the Sonnet 5 judge).
 | | flaws /15 | T /8 | high micro R /23 | high-view P | all-sev micro P | mean $/PR |
 |---|---|---|---|---|---|---|
@@ -4123,9 +4123,9 @@ If a limit stops the run, log the PRs done and the stop line, and read no rule.
 under the 85% borrowed cap). The main session launches it, after cp-hk-s1's resume on #28 (`SET=train60 IMG=crfb TOK=tok29 PRS="7 8 13 25 29 86 90 92 151 192 2 5 19"
 ~/rb-work/rb-run-set.sh cr-fable2`). Why run, not retire: three single rounds on the 13 now sit within one flaw (fb-s1 10, cr-fable 9, cp-s1 9), and
 every weekend arm (cp-hk-s1, cp-med-s1) is read against a 2-flaw margin. `vs_reach.py cr-fable cr-fable2` is the only stored-or-cheap measure of
-one arm's round-to-round swing, and if the built-in reaches ≥ 12 the cheap-crucible question changes. If blaze-3 or #29 is unavailable on 12-06, the line
+one arm's round-to-round swing, and if the built-in reaches ≥ 12 the cheap-crucible question changes. If the build host or #29 is unavailable on 12-06, the line
 here says so with the stop reason; a second re-date retires it.
-**Retired: second re-date (2026-12-07 ~02:3x ET, COMMITMENTS:825).** Not run on 12-06. Stop reason: never launched. At 07:30Z 12-07, blaze-3 has
+**Retired: second re-date (2026-12-07 ~02:3x ET, COMMITMENTS:825).** Not run on 12-06. Stop reason: never launched. At 07:30Z 12-07, the build host has
 no `runs/cr-fable2` and no `.try-agent-cr-fable2`, and no rb-run process. The run it was to follow, cp-hk-s1's resume, also never started
 (`runs/cp-hk-s1/progress.txt` was last written 12-05 16:27Z and still ends `LIMIT at pr 192, stopping`). Under the clause above, any new date would be the
 second re-date, so the arm is retired, not re-dated. It cost $0. If it had run, it would have cost $7.40 CLI, which is **$14.80-29.60 at list, ≈ $26.90** (the 12-06 list-price entry).
@@ -4177,7 +4177,7 @@ probably pass at the margin, and entebus [32] (sweep) is probably lost. Cost: th
 at fb-s1's $0.066 per finding × ≤ 10, plus nits at $0.01 each ≈ **$1.3-1.4/PR, so C is at risk**. If C fails while G/L/P pass, the next arm
 targets verification cost alone (one knob), not the pass.
 **Built (2026-12-05 ~02:40Z):** knob in main 81de601..8cf9501 (self-review review185 1 medium + 6 low, fixed → review186 1 medium, fixed →
-review187 GREEN; suite 741 OK on blaze-3). Image **`crucible-rb:cp`** on blaze-3 (`~/rb-work/img11cp`, git archive of 8cf9501, the r10 harness
+review187 GREEN; suite 741 OK on the build host). Image **`crucible-rb:cp`** on the build host (`~/rb-work/img11cp`, git archive of 8cf9501, the r10 harness
 and Claude Code 2.1.319, `CRUCIBLE_FIRST_PASS=single`, Fable reviewer, Sonnet verifier as r10fb), smoke-checked: `first_pass_mode()` =
 single. Confound, stated before the run: fb-s1's image is main a71451b, so cp-s1 also carries the main commits since then (prior_open,
 `crucible answer`, stats, eval). None of them changes a fresh single-round review's passes, verifier or nits. Launch (main session):
@@ -4188,7 +4188,7 @@ Register it on the 47 (cp-w47) before any default change. G or L fails → the c
 context can't: name which flaws were lost. P fails → read the false positives by hand.
 
 ### 2026-12-05 · cp-s1 read (single-context first pass on Fable): **G/L/P pass, C FAILS ($1.64 > $1.20)**
-Read by the registered scripts (`arm_reach.py cp-s1 --cost 1.20`, `vs_reach.py`, from `git archive HEAD` d277021 on blaze-3, $0) against
+Read by the registered scripts (`arm_reach.py cp-s1 --cost 1.20`, `vs_reach.py`, from `git archive HEAD` d277021 on the build host, $0) against
 `runs/cp-s1` (13/13 PRs, rc 0, no model fallback, judged once, `JUDGED rc 0`).
 | bar | result |
 |---|---|
@@ -4278,8 +4278,8 @@ Note: the pass draws fresh (no review cache across runs). A G/L change of 1 is w
 Self-review of the knob and this entry: review192 (2 low: the cited split was one PR's, now the 13's; seat effort untested, now tested) →
 review193 (2 low: comment wrap, test count) → review194 GREEN; suite 750 OK.
 
-### 2026-12-05 · defect-level vs judge credit on fb-s1's high items (BLAZE 12-05 ask §6, hand read, $0)
-BLAZE asked for recall under a defect-level match rule: a finding counts only if its words name the defect, not only its place. Read by hand:
+### 2026-12-05 · defect-level vs judge credit on fb-s1's high items (peer reviewer 12-05 ask §6, hand read, $0)
+The peer reviewer asked for recall under a defect-level match rule: a finding counts only if its words name the defect, not only its place. Read by hand:
 every credited high golden item (tp) of `runs/fb-s1` (13 TRAIN PRs, none sealed: checked against heldout50/final84 SEAL.json), the golden text
 against the crediting candidate's full message. The judge (Sonnet, `match_method` llm on all 16) credited **16 of 23**.
 - **15 name the defect** in their own words: the same mechanism and the same consequence.
@@ -4293,18 +4293,18 @@ against the crediting candidate's full message. The judge (Sonnet, `match_method
 | judge credit (place + LLM match) | 16/23 = 69.6% | 49.1-84.4% |
 | defect-level, lenient (root defect named) | 15/23 = 65.2% | 44.9-81.2% |
 | defect-level, strict (this site's symptom too) | 14/23 = 60.9% | 40.8-77.8% |
-Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), far from BLAZE's 38.4 → 23.1. n = 23, so the
+Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), unlike the larger shift the peer reviewer saw. n = 23, so the
 intervals overlap fully. No bar or past read changes. Where a place-led credit sits in a bar (android [2] is one of fb-s1's credited flaws in
 vs_reach), note it in that read.
 
 ### 2026-12-05 · cr-w47 status: reviews done, **judge failed on 1 of 47 (no scores written)**; C passes; **R fails by arithmetic** ($0)
-Read on blaze-3 from `git archive HEAD` 7bb1def, stored files only.
+Read on the build host from `git archive HEAD` 7bb1def, stored files only.
 - **Reviews:** 47/47 rc 0, all `claude-fable-5-2`, no fallback. PR 163 failed once (rc 1, $0.18) and its re-run passed (rc 0, $1.00).
   Spend **$16.02**, so **C = $0.34/PR** (the last row per PR: $0.337), against the $2.71 cap: **PASS**.
 - **Judge:** `JUDGED rc 1`. `[12/47] burglekitt_worktree_17-276940da: FAILED: matcher returned invalid JSON response`, and strict mode
   refused to write a partial leaderboard, so `scoring/results.details.json` is missing for all 47 and wide_reach can't read L or P.
   The candidate file is well-formed (10 plain `[important]` findings, the adapter's usual fields). None of the other 24 judge logs on
-  blaze-3 has a failure (`grep -c FAILED runs/*/judge.log`), so it's read as a judge flake, not an arm fault. The no-row rule
+  the build host has a failure (`grep -c FAILED runs/*/judge.log`), so it's read as a judge flake, not an arm fault. The no-row rule
   (charge $5, credit nothing) is meant for a missing review, not this case. The judge has no per-PR option, so the only registered way
   to read L and P is a full re-judge (main session, lanes don't run ReviewBench):
   `SET=train60 TOK=tok<NN> ~/rb-work/rb-run-set.sh cr-w47 judge-only`. Read the bars from that one judging only, with no partial merge.
@@ -4329,7 +4329,7 @@ result + its own earlier output. `eval/replays/pass_reads.py <run>` splits them 
 read-only against `git archive HEAD` (Read by path and window, Grep/Glob as file lists, Bash only for an allow-list of read commands,
 capped at 30k chars like the Bash tool; anything else unmeasured). Each result gets a class. The re-run strings come from a model that read
 untrusted PRs, so the list is positive: sed only as `-n` with line-number print scripts, find only with plain tests, git without its
-output/driver flags, Glob expanded in Python. Self-review review195 showed the first version's denylist let `sed e`/`w` and `sort -o` run, review196 a lone `&`, review197 `uniq`'s output argument and `sort -fo`; all closed and tested. Run on blaze-3 against `.try-agent-cp-s1`, 13/13 PRs.
+output/driver flags, Glob expanded in Python. Self-review review195 showed the first version's denylist let `sed e`/`w` and `sort -o` run, review196 a lone `&`, review197 `uniq`'s output argument and `sort -fo`; all closed and tested. Run on the build host against `.try-agent-cp-s1`, 13/13 PRs.
 | mean per pass (k tokens) | prompt | re-diff of the inlined diff | diff reads (indexed PRs) | changed files | other files | search | output | residual | cache writes |
 |---|---|---|---|---|---|---|---|---|---|
 | cp-s1 | 10.6 | **0.0** | 8.4 | 16.7 | 5.0 | 2.9 | 35.6 | 36.3 | 115 |
@@ -4361,7 +4361,7 @@ output/driver flags, Glob expanded in Python. Self-review review195 showed the f
 - fb-w47 stays **deferred** until cr-w47's L/P are in (the shift's (b)): if L ≤ 1 and P ≥ 90%, the cheap arms are the better spend.
 
 ### 2026-12-05 ~18:2xZ · cr-w47 read (checkpoint re-judge): **L PASS, C PASS, P FAIL (7/8), R FAIL (20/30, known)**; cp-hk-s1 stopped by a limit
-Read by the registered script from `git archive HEAD` 113c983 on blaze-3 (`wide_reach.py cr-w47 --with cr-fable`, $0), against the
+Read by the registered script from `git archive HEAD` 113c983 on the build host (`wide_reach.py cr-w47 --with cr-fable`, $0), against the
 checkpoint re-judge the main session launched at 09:3x ET (46 PRs keep the first judging, PR [12] re-judged; caveat as stated there).
 | bar | result |
 |---|---|
@@ -4399,7 +4399,7 @@ Printed: `--ref r8base` gives L 0 of 7, the same P/C/R. All-severity micro P 81.
 
 ### 2026-12-05 · `CRUCIBLE_RELEASE_NOTE=1` (verifier pointer to the release path), built off by default; no arm registered ($0)
 **Why.** cr-w47's one high-view false positive (above) is a claim about what a publish ships ("dist/ stale, a publish would ship the old
-code"), refuted by `.github/workflows/publish.yml`, a file the claim doesn't cite and nothing tells a verifier to open. BLAZE's 22:00Z
+code"), refuted by `.github/workflows/publish.yml`, a file the claim doesn't cite and nothing tells a verifier to open. The peer reviewer's 22:00Z
 read says its verifier is in the same position. **What it does:** a claim whose title, falsification test or problem names both a release
 word (publish, PyPI, twine, a release workflow or tag) and a built thing that could go out stale (`dist/`, a bundle, artifacts, a wheel or
 sdist, "ships") gets one line in its verifier prompt, single or batched. The line names the repo's publishing workflows (`.github/workflows`,
@@ -4415,9 +4415,9 @@ run on flatten-js #244 that raises the claim, which none has. Turn it on by defa
 gets its own arm, or after a real review shows the shape.
 
 ### 2026-12-05 · publish/ship/install-consequence claims: kept vs refuted, the release note's baseline (rule fixed before the count, $0)
-The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which BLAZE asked for too (12-06 note §4.3/§6). **Rule, written before the script exists:**
+The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which the peer reviewer asked for too (12-06 note §4.3/§6). **Rule, written before the script exists:**
 - **Population:** every finding in `findings[]` (kept) and `dropped[]` (refuted by verification) of every `review.json` under the local store
-  `~/.crucible/` (the store blaze-3's ReviewBench runs don't share). Deduped by (repo, finding `id`), keeping the last round by `finished`, so a
+  `~/.crucible/` (the store the build host's ReviewBench runs don't share). Deduped by (repo, finding `id`), keeping the last round by `finished`, so a
   claim carried across re-review rounds counts once, with the outcome of its last round. Reported for all dates and for the last 14 days
   (`started` ≥ 2026-11-21).
 - **Cue:** `title + problem + wrong_if` matches `\bpublish\w*|\bship(s|ped|ping)?\b|\binstall(s|ed|ing|ation)?\b|\bpypi\b|\bnpm (package|registry)\b`
@@ -4426,7 +4426,7 @@ The falsifier for `CRUCIBLE_RELEASE_NOTE` (above), which BLAZE asked for too (12
   or **other** (the word is incidental: "installs a handler", "ships a fix" in prose, a docs "published"). Refuted share = dropped / (kept + dropped)
   over the R rows, with a Wilson 95% interval. Also reported: how many R rows the knob's two-cue rule (`release_note`) would fire on.
 - **No bar.** It's a baseline. What it decides: if R is < 5, the store can't test the knob (only a run that raises the shape can), and that's
-  the line we give BLAZE.
+  the line we give the peer reviewer.
 **Read** (`eval/replays/publish_claims.py`, output committed as `publish_claims.out`; local store, $0): 2,424 deduped claims (the store grows with each review, so the `.out` is a snapshot; 2,421 at b0d1534, same hits), **122 cue
 hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine version", "shipped in v0.9.18" API-compat claims, PR-text
 "published"). **Refuted 6 of 7 = 85.7%, Wilson 95% 48.7-97.4**. In the last 14 days, n = 1 (refuted). **The two-cue rule fires on 0 of 7.**
@@ -4439,11 +4439,11 @@ hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine ver
   stale-artifact claim, and the knob's trigger fires on 0 of 7 R rows and 0 of the 115 other cue hits (all 122 listed in the `.out`, each
   marked R or other; the "other" reasons are only the classes named above, not per row). So the local store holds nothing the knob would
   change, and it stays off. Only a run that raises a stale-artifact publish claim can test it (flatten-js #244 is the one known case). For
-  BLAZE's with/without test: in our store, a refutation through the release path happened once in 7, without the note.
+  the peer reviewer's with/without test: in our store, a refutation through the release path happened once in 7, without the note.
 - Self-review review203 (1 medium: this paragraph said "per the rule"; 2 low: the other hits not listed, the trigger computed twice), fixed.
 
 ### 2026-12-06 · arm knobs fail closed (main 50c8e49..23a9689); cp-med-s1's two images built from 23a9689 and smoke-checked ($0)
-**Why.** BLAZE's 12-06 note (§3 reply) adopted "a bad switch value fails closed". crucible did that for one knob only
+**Why.** The peer reviewer's 12-06 note (§3 reply) adopted "a bad switch value fails closed". crucible did that for one knob only
 (`CRUCIBLE_REVIEW_EFFORT`). The rest parsed loosely: `CRUCIBLE_MENTIONS=true` (or `=1 `) was off, `CRUCIBLE_RECALL_FIRST=on` off,
 `CRUCIBLE_FIRST_PASS=singel` chunked, `CRUCIBLE_SEATS=opus,sonnet` (the spelling in two research notes) one seat. So an arm image with a typo
 would have measured the default under the arm's name, and nothing in review.json would show it. **What changed:** `crucible/knobs.py` lists
@@ -4453,9 +4453,9 @@ numbers keep their meaning (`SEATS=0` is one seat). inf is refused in USD settin
 Model names stay open. An unknown `CRUCIBLE_*` name is only a note. Self-review: review205 (2 low) → 206 (2 low) → 207 (1 low) → 208 (1 low:
 207's "inf = no cap" premise was wrong) → GREEN; suite 770 OK.
 **Effect on stored and pending arms:** none on a past run. Every value our run scripts and arm images set is accepted (grep of
-oss-grind/tools, bench, eval and blaze-3's `img*/Dockerfile`, all in TestKnobs). The two `SEATS=opus,sonnet` lines are research text,
+oss-grind/tools, bench, eval and the build host's `img*/Dockerfile`, all in TestKnobs). The two `SEATS=opus,sonnet` lines are research text,
 not a run.
-**cp-med-s1 images (registered 12-05, parent decided after cp-hk-s1's read):** built on blaze-3 from `git archive` 23a9689, cp's harness
+**cp-med-s1 images (registered 12-05, parent decided after cp-hk-s1's read):** built on the build host from `git archive` 23a9689, cp's harness
 unchanged (agent.sh sha256 9f7a5993… = img11cp's):
 - `crucible-rb:cpmed` (`~/rb-work/img13cpmed`) = cp's env + `CRUCIBLE_REVIEW_EFFORT=medium` (parent cp-s1).
 - `crucible-rb:cphkmed` (`img13cphkmed`) = `FROM cpmed` + cphk's two Haiku ENV lines (parent cp-hk-s1).
@@ -4463,7 +4463,7 @@ unchanged (agent.sh sha256 9f7a5993… = img11cp's):
   Sonnet / Haiku, cheap tier Haiku, seats 1, recall-first off, `knobs.check()` clean, `CRUCIBLE_REVIEW_EFFORT=meduim` refused, Claude Code 2.1.319.
 - **Code beyond the knob, stated before any run** (`git log 8cf9501..23a9689 -- crucible/`): the effort knob (the arm), `CRUCIBLE_RELEASE_NOTE`
   (off, byte-identical prompts), and the knob check (it refuses values and changes no accepted one). So the arm still has one knob.
-**Run status at 01:2x ET 12-06 (blaze-3, read only):** cp-hk-s1 is still at 10/13. Its run dir was last written 12-05 16:27, so the resume
+**Run status at 01:2x ET 12-06 (the build host, read only):** cp-hk-s1 is still at 10/13. Its run dir was last written 12-05 16:27, so the resume
 hasn't started. cr-fable2 has no run dir. Both are the main session's to launch. COMMITMENTS:813 (cr-fable2 by 03:05 ET) stays with
 that session, and this lane retires nothing.
 
@@ -4480,7 +4480,7 @@ tool calls by name. On both stored fixtures the old and new `convert()` give ide
 reason (checked by script against `git show HEAD~:…`). `eval/replays/pass_vs_builtin.py <crucible run> <code-review run>` puts a
 crucible pass's `tokens_by_kind.review` + review-pass tool calls next to the built-in's per PR, with means and ratios; a run converted
 before today is listed as missing, never 0 (`cp-s1 cr-fable`: 0 paired of 13, as expected). Refuses sealed keys. 3 tests (tokens and turns, the reader, `TOKEN_FIELDS` parity). Also missing, never 0: a crucible pass with an unmetered or cached call, and a built-in run marked failed, without a transcript (tool calls unknown) or without token counts. Turns aren't printed (crucible records none for its pass); tool calls stand in for loop length on both sides. Self-review review209 (2 low: an unmetered or cached crucible pass was paired at its low count; a recorded turns field was never printed) → review210 (1 medium: a failed or transcript-less built-in run was paired as zeros) → review211 (1 low: a test assertion inside a loop) → GREEN, $1.80 over 4 rounds.
-**Image `crucible-rb:crfbu`** (`~/rb-work/img14crfbu`, blaze-3) = imgcr (REF bea6088) with only `cr_to_findings.py` replaced; `claude`
+**Image `crucible-rb:crfbu`** (`~/rb-work/img14crfbu`, the build host) = imgcr (REF bea6088) with only `cr_to_findings.py` replaced; `claude`
 sha256 dabafec82ca1319f… = crfb's, agent.sh and Dockerfile byte-identical, `RB_CONFIG_MODEL=claude-fable-5-2`, smoke-checked (2.1.319).
 **For the main session (cr-fable2, registered on `crfb`):** launching it on `crfbu` instead changes no reviewer input and no findings
 file, only adds the `tokens` block, which then answers the question above for free via `pass_vs_builtin.py cp-s1 cr-fable2` (and
@@ -4536,7 +4536,7 @@ the Opus cell did **not** run at Opus's medium default.
   probe that never ran `/code-review`. The direct probe above showed high, so the claim was wrong and is withdrawn; 1 low: no
   self-review line in the CHANGELOG), both fixed → review213 (1 low: `ALL` joined two expansions into `head -n 1001`, and `ALL=yes` broke it; now `ALL=1` or the first only), fixed → review214 (1 low: the header still said one line per cell under ALL=1), fixed → review215 GREEN.
 
-### 2026-12-06 · finding-id collisions across heads (BLAZE 12-06 §3.2; check-in 09:00 ET (c)): rule fixed before the count ($0)
+### 2026-12-06 · finding-id collisions across heads (peer reviewer 12-06 §3.2; check-in 09:00 ET (c)): rule fixed before the count ($0)
 **Why.** A finding's id is `sha1(file | normalised title words)` (`util.stable_id`), on purpose the same across re-review rounds. Two
 places trust it as identity across heads: `publish_claims.py` dedupes by (repo, id) to the last round, and **answer carry-over**
 (`review.py` `carry_answers`: `same = old["id"] == f["id"] or …`) passes a previous round's answer (fixed / refuted / …) to this round's
@@ -4709,14 +4709,14 @@ fit (r8base $3.07, r8train $3.61 on these 13) reach none of the 8 T flaws, by ho
 output and writes (cache reads are equal). So the one-knob question is whether the single pass's reach comes from **Fable** or from **the
 pass's shape**. cp-s1 changed both at once against r8 (Fable had already moved in fb-s1, and fb-s1 itself changed only the model).
 **$0 forecast, not a bar** (`eval/replays/list_price.py --swap claude-fable-5-2=claude-opus-5-5`, new today: it prices one model's stored
-tokens at another's list rates; blaze-3, all 13 priced, CHECK 0/13 off): **cp-s1 → $2.65/PR**, cp-hk-s1 → $2.46 (10 of 13), fb-s1 → $6.38.
+tokens at another's list rates; the build host, all 13 priced, CHECK 0/13 off): **cp-s1 → $2.65/PR**, cp-hk-s1 → $2.46 (10 of 13), fb-s1 → $6.38.
 This assumes Opus spends cp-s1's tokens on the same PRs, which is unmeasured. The pass is 36k output and 1.8M cache-read tokens a PR, so
 for C to fail, Opus's pass has to spend about 1.2× Fable's tokens (at Opus rates cp-s1's pass is ≈ $2.00 of the $2.65, so
 C fails above a $2.35 pass, which is 1.18×).
 **One knob against cp-s1:** the first pass's model. `CRUCIBLE_REVIEW_MODEL=claude-opus-5-5`. The verifier stays Sonnet with the Haiku cheap
 tier, the nit verifier stays Sonnet (its default doesn't follow the reviewer), the single pass, effort high, the $5 budget and the harness are all
 unchanged. Parent is cp-s1 and not cp-hk-s1, because cp-hk-s1 is unread (10/13). Image **`crucible-rb:cpop`** (`~/rb-work/img15cpop`,
-blaze-3) = `FROM crucible-rb:cp` + that one ENV line. Smoke-checked: env `CRUCIBLE_FIRST_PASS=single`, reviewer Opus, verifier Sonnet;
+the build host) = `FROM crucible-rb:cp` + that one ENV line. Smoke-checked: env `CRUCIBLE_FIRST_PASS=single`, reviewer Opus, verifier Sonnet;
 `pick_models({opus})` = (Opus, Sonnet), so the reviewer is Opus even on an Opus-written PR, as the thin bench checkout already made it in r8;
 Claude Code 2.1.319. `cost_probe` on the image under OAuth: Opus 4 / 20 / 5 / 0.20 and Sonnet 2 / 10 / 2.5 / 0.10 $/Mtok, list, so this arm's
 **logged $ is list $** and needs no re-pricing. (Haiku is priced at list on 2.1.319 too, per the probe entry above.)
@@ -4739,17 +4739,17 @@ all-severity P.
 - **L fails alone:** name the r8train flaw lost and its stage in r8train. The single pass can't hold it on Opus.
 - **P fails:** read the false positives by hand.
 Note: a G or L change of 1 is within one round's swing on the 13 (fb-s1 10, cr-fable 9, cp-s1 9 of 15), so read it next to `vs_reach`.
-**Placebo (stored cp-s1, `git archive HEAD` on blaze-3, $0):** `arm_reach.py cp-s1 --cost 3.00` prints G 4 PASS, L 1 PASS, P 100.0 (15/15)
+**Placebo (stored cp-s1, `git archive HEAD` on the build host, $0):** `arm_reach.py cp-s1 --cost 3.00` prints G 4 PASS, L 1 PASS, P 100.0 (15/15)
 PASS and **C 1.64 PASS**, yet cp-s1 is $4.29 at list and would fail. That is why C's read has the `list_price.py` check: on a Fable arm the
 script's C is CLI dollars. `arm_reach.py cp-op-s1` stops with FileNotFoundError (no run dir), so a missing run can't read as a pass.
 Also new today (same commit): `list_price.py` reads a built-in run's `tokens` block (`cr_to_findings.py` since 12-06), so a run on `crfbu`
 (cr-fable2) gets priced, where before it printed as missing. That figure holds only at CHECK 0 off, because the adapter keeps no cache-write TTL and
 the 1-hour rate is assumed.
 Self-review of 521fcd8: round 1 (3 low: `--swap` not in the docstring; "prices exactly" though no write TTL is kept; no record here) →
-fixed in 723282d → round 2 GREEN; suite 780 OK. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on blaze-3).
+fixed in 723282d → round 2 GREEN; suite 780 OK. Stored rows are unchanged (all 11 runs of `list_price.out`, re-run on the build host).
 
 ### 2026-12-09 · cp-op-s1 read (crucible's single pass, **Opus 5.5** reviewer): **G FAILS (2 < 3); L, P, C pass; C $1.88/PR at list**
-Ran 12-07 on blaze-3 (13/13 rc 0, judged rc 0) and was left unread until this shift. Read with the registered scripts from `git archive HEAD`, $0.
+Ran 12-07 on the build host (13/13 rc 0, judged rc 0) and was left unread until this shift. Read with the registered scripts from `git archive HEAD`, $0.
 | bar | result |
 |---|---|
 | G ≥ 3 of 8 T flaws | **FAIL, 2** (Maui #3, ia-dev-environment #28) |
@@ -4803,7 +4803,7 @@ fb-s1's bars plus C ≤ $3.00 list; the judged union is an upper bound (crucible
 is the test. U = 9 or 10 → a tie with the built-in on Fable at about its cost: a NOTES line, no arm. U ≤ 8 → the k = 2 Opus union is dead.
 
 ### 2026-12-10 · the union read: **U 10 of 15, one short of the gate (GATE FAIL)**; P 100% (17/17), C $2.57/PR. No arm.
-`union_reach.py cp-op-s1 cr-opus` (git archive 9d44e2b+script, blaze-3, $0):
+`union_reach.py cp-op-s1 cr-opus` (git archive 9d44e2b+script, the build host, $0):
 | bar | result |
 |---|---|
 | U ≥ 11 of 15 flaws | **FAIL, 10** (T 4 of 8) |
@@ -4917,25 +4917,25 @@ unread. Per the 12-05 rule, bars G/L/P need one completed judging, so **they are
   `vs_reach.py cp-s1 cp-hk-s1`. If the classifier hangs again on mississippi (27 candidates), it's the same 3 PRs as on 12-07: re-run them alone.
 
 ### 2026-12-15 · cp-hk-s1 read (main session): G/L/P pass, C fails alone → next arm cp-med-s1, parent cp-hk-s1 (`cphkmed`)
-- Judging finished on blaze-3 (judge-only resume, Sonnet judge, 8 PRs; the 5 judged 12-07 kept). `arm_reach.py cp-hk-s1 --cost 1.20`:
+- Judging finished on the build host (judge-only resume, Sonnet judge, 8 PRs; the 5 judged 12-07 kept). `arm_reach.py cp-hk-s1 --cost 1.20`:
   **G PASS** 5 of 8 T (Maui #3 nit, mississippi #20 first, nestjs #0 first, android #0 nit, ia-dev #28 first; the hand forecast's G ≥ 3 held,
   incl. mississippi #20 and android #0, which no stored run had reached); **L PASS** loses 1 of 6 r8train flaws (Maui #22, as forecast);
   **P PASS** 100.0 (16/16); **C FAIL** $1.22 > $1.20.
 - `vs_reach.py cp-s1 cp-hk-s1`: cp-s1 9/15 flaws (T 4/8), high R 16/23, all-sev P 89.9, $1.64; cp-hk-s1 10/15 (T 5/8), high R 17/23,
   all-sev P 90.2, $1.22. Verdict at the 2-flaw margin: **tie** (9 vs 10). Train set only; no rank or held-out claim follows from this.
 - Per the 12-05 registered outcomes ("C fails alone → the pass is the cost"): next arm cp-med-s1 on `crucible-rb:cphkmed` (C ≤ $0.85).
-  Blocker found: every `crucible-rb:*` image is gone from blaze-3's docker (pruned); the Dockerfiles in ~/rb-work/img* remain, so the
+  Blocker found: every `crucible-rb:*` image is gone from the build host's docker (pruned); the Dockerfiles in ~/rb-work/img* remain, so the
   chain (… → cpmed → cphkmed) is rebuilt before the run.
 
 ### 2026-12-15 · cp-med-s1 read (main session): **all four bars pass** (G 3/8 at the floor, L −1, P 100%, C $0.62); vs cp-hk-s1 the parent wins (10 vs 8)
-- **Images rebuilt** on blaze-3 (no rebuild beyond the recorded recipe): `crucible-rb:cpmed` (040c15d340d8, 2026-12-15 15:25:49Z) from
+- **Images rebuilt** on the build host (no rebuild beyond the recorded recipe): `crucible-rb:cpmed` (040c15d340d8, 2026-12-15 15:25:49Z) from
   `~/rb-work/img13cpmed`, whose `src` is byte-identical to `git archive 23a9689` (sha256 of all 564 files compared with the desktop's archive),
   agent.sh/to_findings.py/claude identical to img11cp's (claude 2.1.319). Then `crucible-rb:cphkmed` (2d0ce31344a1, 15:25:50Z) = `FROM cpmed`
   + the two Haiku ENV lines (`img13cphkmed`). Smoke ($0, `--network none`): FIRST_PASS single, REVIEW_EFFORT medium, reviewer Fable,
   verifier and nit verifier Haiku, `knobs.check()` clean. The chain needed nothing older (cpmed builds from python:3.13-slim).
 - **Run** `SET=train60 IMG=cphkmed TOK=tok28` (pick-account), the 13 TRAIN PRs: 13/13 rc 0, no model fallback, 155-670 s per PR; the Sonnet
   judge then finished in one go (`JUDGED rc 0`, no hang this time). Token file removed at exit.
-- `arm_reach.py cp-med-s1 --cost 0.85` (from `git archive HEAD` 97e244b on blaze-3, $0):
+- `arm_reach.py cp-med-s1 --cost 0.85` (from `git archive HEAD` 97e244b on the build host, $0):
 | bar | result |
 |---|---|
 | G ≥ 3 of 8 T | **PASS, 3** (Maui #3, nestjs #0, ia-dev #28, all as first findings): exactly the floor |
@@ -4965,7 +4965,7 @@ against the built-in on Fable, which cr-w47 already ran on these 47.
 **Arm.** It is unchanged from cp-med-s1: image `crucible-rb:cphkmed` (2d0ce31344a1, rebuilt 12-15 from the recorded recipe, src = `git archive 23a9689`),
 with the single Fable pass at medium effort, Haiku as the verifier and nit verifier, Claude Code 2.1.319, `--nits`, `RB_CONFIG_BUDGET=5` and
 `RB_CONFIG_KEEP_REVIEW=1`, one round, and the Sonnet judge. The CLI stays at 2.1.319 as registered (the 12-06 rule): C is in CLI $, and list $ is printed beside it.
-Run `cp-med-w47`, main session, blaze-3: `SET=train60 IMG=cphkmed TOK=tok<NN> PRS="34 37 46 50 52 54 57 58 61 64 65 68 69 71 76 88 95 97 99
+Run `cp-med-w47`, main session, the build host: `SET=train60 IMG=cphkmed TOK=tok<NN> PRS="34 37 46 50 52 54 57 58 61 64 65 68 69 71 76 88 95 97 99
 102 103 107 109 110 114 123 128 129 135 141 142 143 157 160 163 171 174 178 180 181 182 199 204 209 210 211 215" ~/rb-work/rb-run-set.sh cp-med-w47`
 (fb-w47's list, train60 minus the 13; `wide_reach.keys47()` checks the count). Accounts per FOCUS (#16/#18 ≤ 95% weekly, overflow #26-#29 ≤ 85%).
 **Estimate:** cp-med-s1's $0.62 × r8train's 47/13 ratio ($2.41 / $3.61 = 0.668) ≈ **$0.41/PR CLI, ≈ $19 for the 47** (≈ $1.36/PR, $64
@@ -4982,7 +4982,7 @@ no-row and reach rules are unchanged: a PR with a model fallback or no judged ro
   credits **≥ 6 of the 7** items on the 47, so it can pass at registration (fb-w47's R was not passable at registration, as the 12-05 cr-w47 read found).
 Printed only: G (n/a, T47 empty); all-severity micro P; list $/PR on the 47 and TRAIN-60 (`list_price` LIST table, priced n shown);
 `wide_reach.py cp-med-w47 --ref cr-w47 --with cp-med-s1 --cost 0.57` (L against the built-in's credits); `list_price.py cp-med-w47` (CHECK column).
-**Placebo reads at registration** (blaze-3, stored runs, $0, this commit's script copied to /tmp; `--with cp-med-s1 --cost 0.57`):
+**Placebo reads at registration** (the build host, stored runs, $0, this commit's script copied to /tmp; `--with cp-med-s1 --cost 0.57`):
 | run as arm | L lost of 6 | P | C CLI $ (≤ 0.57) | R /30 | list $ on 47 / TRAIN-60 |
 |---|---|---|---|---|---|
 | r8train | 0 | 6/6 | 2.41 FAIL | 21 | 2.41 / 2.33 |
@@ -5001,7 +5001,7 @@ parent cp-hk on the 47, registered first. P fails → read each high-view FP by 
 is `CRUCIBLE_RELEASE_NOTE=1` on the same arm (subset first). C fails alone → the per-PR cost tail is read (which PRs, pass vs verify) before any knob.
 
 ### 2026-12-21 · FIXED absence findings re-raised next round: 3 of 118 by id, 3 of 118 with the similar-title rule ($0)
-For BLAZE's 12-21 absence-anchor ask. `eval/replays/absence_fixed_reraise.py` (rule in its docstring; 30-day window, round order from
+For the peer reviewer's 12-21 absence-anchor ask. `eval/replays/absence_fixed_reraise.py` (rule in its docstring; 30-day window, round order from
 branches.json, absence = `review.absence_anchor()` non-None, next *done* round only). **Same id: 3/118 (2.5%, Wilson 95% 0.9-7.2%)** of 399 kept
 absence findings; 2 carried fixed (one Lutris finding, two rounds running), 1 re-answered refuted. **`--similar`** (also same file + title word
 Jaccard ≥ 0.5): still **3/118**, no reworded re-raise. The 11-18 count (5 of 55) used a similar-title rule whose script was never saved; `--similar`
@@ -5013,7 +5013,7 @@ Self-review CR-2d118498 (fixed): a finding carried forward unchanged keeps its i
 ### 2026-12-21 · `--all`: FIXED findings (any kind) back next round by id: 9 re-raised + 11 carried, of 271 fixes ($0)
 `absence_fixed_reraise.py --all` (12:1x ET, 30-day window, same rule, absence filter off). Of **1000** kept model findings, **271** were answered
 FIXED. In the next done round, **20** came back by the same id: **11 carried** forward unchanged (the tag names the fixed round) and **9 re-raised**
-(3.3%, Wilson 95% 1.8-6.2%, n=271). For BLAZE's 12-21 13:00Z count (93 same-id comebacks after FIXED: 38 carried, 55 not), the like-for-like unit
+(3.3%, Wilson 95% 1.8-6.2%, n=271). For the peer reviewer's 12-21 13:00Z count (same-id comebacks after FIXED, carried or not), the like-for-like unit
 is the comeback: ours is 11 carried of 20, and n=20 is too few to quote as a share. Absence only, re-run at the same time: 3/116 (the window moved
 since the 02:31 run's 3/118). No self-review this commit (check-in job, $0 budget).
 
@@ -5084,7 +5084,7 @@ arm could reverse (CR-2286b8ea). U12 (CR-17b33645) and U16 (CR-f57985d1) were ke
 which a test already covers. So a reach bar of ≥ 3 rows can't pass on known rows, and re-keeping a drop needs a new paid verifier call,
 not $0. Reopen only if ≥ 3 stored drops on a defect's path are found first (reach = dropped at baseline, kept under the arm).
 
-### 2026-12-22 · `absence_fixed_reraise.py --until` for BLAZE's like-for-like window: 9 re-raised + 11 carried of 276 ($0)
+### 2026-12-22 · `absence_fixed_reraise.py --until` for the peer reviewer's like-for-like window: 9 re-raised + 11 carried of 276 ($0)
 `absence_fixed_reraise.py --all --until 2026-12-22T00:00Z` (run 02:4x ET, re-run after the self-review fix below with the same output): kept 1005,
 fixed **276**, back next round by id **20**: **9 re-raised** (3.3%, Wilson 95% 1.7-6.1%) and **11 carried**. Absence only, same window:
 3 of 119, 0 carried. Caveat: answers.json is read as it is now, so an answer given after 00:00Z to a round inside the window counts.
@@ -5094,9 +5094,9 @@ it, so the figures did not move. CR-0d6b9572: a non-ISO `--until` is now a usage
 docstring points to.
 
 ### 2026-12-23 · Pre-registered (not run): full vs incremental re-review of the same head, 20 heads, paid
-Question (BLAZE 12-22/12-23 ask): when crucible re-reviews a head incrementally (`record["incremental"]`, review.py:3060: only files
+Question (peer reviewer 12-22/12-23 ask): when crucible re-reviews a head incrementally (`record["incremental"]`, review.py:3060: only files
 changed since the last reviewed head are re-read; the rest is carried), what does a full review of that same head find that the
-incremental one did not? BLAZE's own figure is 0.0198 kept critical/important findings in untouched files per delta-only round.
+incremental one did not? The peer reviewer measures this as kept critical/important findings in untouched files per delta-only round.
 **Selector correction.** The 12-23 00:00 check-in counted "39 non-crucible incremental heads" by a hex `base_ref`. That is a `--base`
 choice, not incrementality. The record's own marker is the `incremental` field: 307 done non-crucible rounds carry it.
 **Population, fixed now:** done review.json under ~/.crucible/reviews, repo name not containing "crucible", `incremental` set,
@@ -5111,7 +5111,7 @@ below) and passes `--draft` only when the stored draft still hashes. Its throwaw
 stats and the store don't move. Each finished arm review.json is copied to `~/.crucible-fvi/<repo>-<sha10>.json`.
 A head whose full run ends with `budget_exhausted` or with `coverage.complete` false counts as **not run**: no candidates, listed by
 name. n stays 20.
-Host: blaze-3 via dx (the clones are there). Launched by whoever runs paid work. A lane only registers.
+Host: the build host via dx (the clones are there). Launched by whoever runs paid work. A lane only registers.
 **Cost cap:** the stored full-review median is $0.505, so the expected spend is about $10. Hard stop at **$20 cumulative**, and the
 heads not yet run are reported as not run.
 **Count, fixed now.** For each head, U = the files carried (in the full diff, not in `incremental.files`) and T = `incremental.files`.
@@ -5120,15 +5120,15 @@ A *candidate* is a kept finding of the full run with severity critical/important
 the round it was incremental `from`. Candidates then get a blind label from a fresh subagent: input is the finding (title, problem,
 file:line) plus the PR diff at that head, with no crucible verdict and no stored round. Each label is held_up or refuted, with a
 one-line reason. **h = heads with ≥ 1 held_up candidate in U**, with Wilson 95% on n = 20. Also reported: held_up candidates per
-round (BLAZE's unit).
+round (the peer reviewer's unit).
 **Control (falsifier), fixed now:** the same count over T (the files the incremental round did re-read). New findings in T can't be
 caused by skipping, only by sampling variance or pipeline drift since the stored round. If the U rate per file ≤ the T rate per file,
 the U result is read as noise, not as an incremental loss, whatever h is. A head with empty T (`incremental.files == []`) adds files to
 neither control term. The control compares pooled rates: held_up candidates in U ÷ files in U, against held_up in T ÷ files in T, over
 the run heads. Empty T in this draw: 0 of 20 (checked at freeze); the rule stands for later draws.
 **What each outcome leads to:** h ≥ 4 of 20 and U beats the control → register one lever arm (one knob: a `--full` pass on the
-round that would go GREEN), with its own cost bar, before building. h ≤ 1 → one NOTES line, incremental stays as is, and BLAZE gets
-the count with its denominator. 2-3 → NOTES line and BLAZE answer only, no lever. h ≥ 4 but U does not beat the control → NOTES line (read as noise), BLAZE answer,
+round that would go GREEN), with its own cost bar, before building. h ≤ 1 → one NOTES line, incremental stays as is, and the peer reviewer gets
+the count with its denominator. 2-3 → NOTES line and peer-reviewer answer only, no lever. h ≥ 4 but U does not beat the control → NOTES line (read as noise), the peer reviewer answer,
 no lever. Nothing is built or switched on from this run.
 **Known bias, said up front:** the stored rounds ran older crucible SHAs (229 of 307 are from November), so drift is real. That is
 why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
@@ -5136,7 +5136,7 @@ why the T control exists. The blind label is a second reader, not ground truth. 
 
 **Amended 2026-12-24 18:1x ET, still before any spend (nothing launched; draw file sha256 cdbdc36d… re-checked):**
 (1) **Cost cap lowered to $12 cumulative** (was $20). That is the expected ~$10 (20 × $0.505 median) plus about 20%. At $12 the
-run stops and every head not yet run is listed as not run, with n kept at 20. (2) **Same-files floor (BLAZE's ask), in the per-file
+run stops and every head not yet run is listed as not run, with n kept at 20. (2) **Same-files floor (the peer reviewer's ask), in the per-file
 unit:** the floor is the T rate, held_up candidates in T ÷ files in T, pooled over the run heads. The U rate is reported next to it
 in the same unit, with both counts and both file totals. A U loss is claimed only if U per file > the floor. Wilson 95% goes on h
 only (n = 20 heads, so h is too few to quote as a rate and is given as k of 20). The per-file rates are given as counts, not
@@ -5147,9 +5147,9 @@ intervals. Head list, bar, outcomes and outputs are unchanged from the section a
 3d9b165 + 9cf4f9b) found 8 of 20 heads that can't be checked out at head and base. Seven heads (ProtonUp-Qt d7cea0ec, MangoHud
 f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9) were **not found by these checks**: `gh api
 repos/<upstream>/commits/<sha>` and `gh api repos/JROtto5/<repo>/commits/<sha>` both 422, and `git cat-file -e <sha>^{commit}` in
-every `.git` found by `find <root> -maxdepth 4 -name .git` under ax1 ~/dev ~/dragon and blaze-3 ~/dragon ~/dev ~/work finds none.
+every `.git` found by `find <root> -maxdepth 4 -name .git` under ax1 ~/dev ~/dragon and the build host ~/dragon ~/dev ~/work finds none.
 The 8th is upstream-card: head c50fb591 resolves (ax1 ~/dev/upstream-card and JROtto5/upstream-card), but its stored base 1d4af179
-is in neither. Hosts other than ax1/blaze-3 and deeper paths were not searched. The store's branches.json puts all seven on named
+is in neither. Hosts other than ax1/the build host and deeper paths were not searched. The store's branches.json puts all seven on named
 feature branches, which fits local commits rewritten before push, but that cause is **not confirmed** (no reflog or push record).
 Rule, fixed now: an unresolvable head counts as **not run (unresolvable)**, listed by name, like the budget/coverage rule above.
 The draw stays frozen: re-drawing after seeing which heads resolve would change a frozen draw, and either way only resolvable heads
@@ -5168,23 +5168,23 @@ for i in open("eval/replays/data/fvi_1223_draw.txt").read().split():
     print(i, stats.when(json.load(open(p)), stats._written(p)))
 PY
 ```
-That gives `stored_round_utc` (stored with a `Z` appended; the recipe prints the naive UTC stamp); `in_blaze_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20). `stats.when` takes the
+That gives `stored_round_utc` (stored with a `Z` appended; the recipe prints the naive UTC stamp); `in_peer_c3_window` = that stamp >= 2026-12-23T03:43:50 (0 of 20). `stats.when` takes the
 `finished` stamp and `util.local_stamp` converts it: a zoned stamp exactly; a naive (legacy) one gets its writer's offset from
 review.json's mtime only when the mtime falls 0..90 s after the stamp (rounded to the half hour) and `stats._written` did not
 return None (review.json rewritten by `crucible answer` within 120 s after answers.json); otherwise it is read as UTC here. At
 most a 14 h error, and every round finished 11-07..12-16, at least 6 days before the window, so 0/20 does not depend on it.
 U/T were re-read from the same files at the same time: all 20 unchanged since ccc68e7. The resolve checks are the gh and
 cat-file commands above. One-off reads of a frozen draw, so no script is kept.
-**Population caveat for BLAZE and any later draw:** 8/20 is 40% (Wilson 95% 22-61%) of the drawn heads, so a full re-review of
+**Population caveat for the peer reviewer and any later draw:** 8/20 is 40% (Wilson 95% 22-61%) of the drawn heads, so a full re-review of
 an old round can't be reproduced from the store alone on roughly that share. The store keeps neither the tree nor a patch.
 
 ### 2026-12-23 · `deferred_reask.py`: deferred findings raised again later, 43 of 145; re-asks deferred again, 72 of 84 ($0)
-Our side of BLAZE's C3. Over 1,243 done rounds, 217 `deferred` answers make 145 distinct project+file+title keys (CR ids are
+Our side of the peer reviewer's C3. Over 1,243 done rounds, 217 `deferred` answers make 145 distinct project+file+title keys (CR ids are
 per round, so a re-raise is matched by key, not id). **43 of 145** keys came back in a later round of the same project: 29.7%,
 Wilson 95% 22.8-37.5%. Those 43 came back **84** times; **72 of 84** were answered deferred again: 85.7%, Wilson 95% 76.7-91.6%.
 The other 12: 3 fixed, 4 refuted, 5 unanswered. Exact-title matching only, so both figures are lower bounds. Counted at the
 12-23 15:00 ET check-in (draft in /tmp), landed 21:xx ET as eval/replays/deferred_reask.py + DeferredReaskTests. Self-review
-of this commit is the next item. No same-files split yet (BLAZE adopted that control for its C3; ours is not measured).
+of this commit is the next item. No same-files split yet (the peer reviewer adopted that control for its C3; ours is not measured).
 **Corrected 2026-12-24 (self-review of e23b5fa): the 43/145 and 72/84 above are withdrawn.** CR-c5413ed0: an
 incremental round copies a finding (`carried_from` on the finding) and its earlier answer (`carried_from` on the answer)
 forward. Nobody raised or answered those again, but the first count took them as re-asks and deferrals. CR-8c82d9f6:
@@ -5195,7 +5195,7 @@ times fresh; **14 of 19** were answered deferred again (too few to quote, n < 60
 2 unanswered. Another 52 matches were copies, now in their own `carried` bucket. Tests: carried finding/answer, mixed-zone
 order (red on e23b5fa), Wilson only from n ≥ 60. Lesson for any "asked again" count: drop copied-forward rows first.
 
-### 12-24 · deferred re-ask, same-files split (BLAZE C3's unit)
+### 12-24 · deferred re-ask, same-files split (the peer reviewer's C3 unit)
 Each of the 14 fresh re-raised keys is placed by its first fresh re-raise round: **12 in that round's changed files, 2
 outside**, 0 unknown (the round's changed files are `incremental.files`, else `coverage.chunks[].files`). n = 14: too few to
 quote. Rerun over 1,257 done rounds; 14/99 and 14/19 unchanged. Test: `test_same_files_split_by_first_fresh_reraise_round`.
@@ -5259,7 +5259,7 @@ Landed in split_prev the same shift (see CHANGELOG 12-26); re-measure bar, set n
 after the fix whose line is mappable, none farther than ±3 from the cited text that today's code would have placed
 within ±3 (no mappable finding worse than before); counted once n >= 30. Edited lines may still miss.
 
-### 12-26 · cost bars for the open ROADMAP items (answers BLAZE 12-26 technique 2; COMMITMENTS:1132)
+### 12-26 · cost bars for the open ROADMAP items (answers peer reviewer 12-26 technique 2; COMMITMENTS:1132)
 $0, read only. Open `- [ ]` items in ROADMAP.md at a43f81e: n = 13. **With a written cost bar: 0 of 13** (too few to
 quote as a rate). Line 8 states a measured cost per held-up finding ($0.63 vs $0.99), not a bar. Each now gets a bar or
 "close" (line numbers are ROADMAP.md at a43f81e):
@@ -5277,18 +5277,18 @@ quote as a rate). Line 8 states a measured cost per held-up finding ($0.63 vs $0
 Result: 10 bars, 3 close. Next: mark L15, L18 and L37 closed in ROADMAP.md with a pointer here.
 
 ## 2026-12-26 18:0x ET · fvi-run go/no-go (COMMITMENTS:1138), $0, nothing launched
-- **Resolvable today: 12 of 20**, same 12 as the 12-25 preflight. Checked at 18:0x ET with `git cat-file -e <sha>^{commit}`, no fetch. Lutris 5/5: head and base in ax1 ~/dev/oss-grind/work/lutris. Other 7: head and base in one clone each under blaze-3 ~/dragon/work (mangohud, gitpython, bvh-1006 ×2, bvh-946, supavisor, supavisor-cancel). bvh-946 holds its own base 1da80c5d, so every head has a single checkout tree. The 8 unresolved heads in `fvi_1223_preflight.json` stay "not run (unresolvable)".
+- **Resolvable today: 12 of 20**, same 12 as the 12-25 preflight. Checked at 18:0x ET with `git cat-file -e <sha>^{commit}`, no fetch. Lutris 5/5: head and base in ax1 ~/dev/oss-grind/work/lutris. Other 7: head and base in one clone each under the build host ~/dragon/work (mangohud, gitpython, bvh-1006 ×2, bvh-946, supavisor, supavisor-cancel). bvh-946 holds its own base 1da80c5d, so every head has a single checkout tree. The 8 unresolved heads in `fvi_1223_preflight.json` stay "not run (unresolvable)".
 - **Cap: $12 cumulative** (amended 12-24 18:1x, above). Expected spend is about 12 × $0.505 = $6. Correction to the 15:00 check-in's (c): ROADMAP L9's $40 is the cap for the separate 20-labelled-PR item, not for this run. L9 only folds into it.
 - **Bars set before spend:** the 12-23 registration with amendments (1)–(3) applies unchanged: h bands read on k of 20 and also given as k of n_run, the same-files T floor in per-file units, and budget, coverage or unresolvable counted as not run.
-- **Verdict: GO when someone launches it.** The main session launches it, since paid work isn't a lane's call. The host is blaze-3, the draw file is unchanged (cdbdc36d…), and it runs on main at the commit current at launch. This is not launched yet and has no due time.
+- **Verdict: GO when someone launches it.** The main session launches it, since paid work isn't a lane's call. The host is the build host, the draw file is unchanged (cdbdc36d…), and it runs on main at the commit current at launch. This is not launched yet and has no due time.
 
-## 2026-12-27 02:5x ET · fvi resolve check as a script; held-up count for BLAZE's 12-27 denominator ask (COMMITMENTS:1144), $0
-- `eval/replays/fvi_resolve_check.py ROOT ...` reads `fvi_1223_preflight.json`, checks head + base of the 12 run heads with `git cat-file -e`, no fetch, exit 1 on any miss. On ax1 `fvi_resolve_check.py ~/dev/oss-grind/work`: **6 of 12 resolve** (lutris 5/5, mangohud 00cc8e9c 1/1). The other 6 (gitpython, bvh ×3, supavisor ×2) have no clone on ax1, so exit 1 there is expected. 12-26's note puts them under blaze-3 ~/dragon/work. The launcher's go check is `fvi_resolve_check.py ~/dragon/work` on blaze-3 (exit 0), or both hosts' outputs together.
+## 2026-12-27 02:5x ET · fvi resolve check as a script; held-up count for the peer reviewer's 12-27 denominator ask (COMMITMENTS:1144), $0
+- `eval/replays/fvi_resolve_check.py ROOT ...` reads `fvi_1223_preflight.json`, checks head + base of the 12 run heads with `git cat-file -e`, no fetch, exit 1 on any miss. On ax1 `fvi_resolve_check.py ~/dev/oss-grind/work`: **6 of 12 resolve** (lutris 5/5, mangohud 00cc8e9c 1/1). The other 6 (gitpython, bvh ×3, supavisor ×2) have no clone on ax1, so exit 1 there is expected. 12-26's note puts them under the build host ~/dragon/work. The launcher's go check is `fvi_resolve_check.py ~/dragon/work` on the build host (exit 0), or both hosts' outputs together.
 - **Held up 20/22** (HELD = fixed+deferred+declined, stats.py:34) for reviews finished 2026-12-19 19:00 to 2026-12-26 19:00 ET (= the 7 days to 12-27 00:00Z), from `crucible stats --since "2026-12-19 19:00" --until "2026-12-26 19:00"`. n = 22 < 60, too few to quote as a rate. 13 of the 35 kept findings are unanswered and are not in the denominator.
-- **blaze-3, same script, 02:4x ET (`fvi_resolve_check.py ~/dragon/work`, via dx): 10 of 12 resolve, exit 1.** Missing there: lutris d47471d9 (head and base) and lutris f1b43192 (head). Both resolve on ax1 ~/dev/oss-grind/work/lutris. 12-26's "Lutris 5/5" was ax1 only. **Both hosts together: 12/12, but no single host holds all 12.** Before a blaze-3 launch, the ax1 lutris clone (or those two heads, as a local bundle) has to be copied to blaze-3, then this check re-run to exit 0. The go verdict of 12-26 holds only after that.
-- Self-review of 161c8f7 (CR-9d38dd33): head and base found in different clones used to pass. The script now prefers a repo holding both and fails a `split` head. Re-run 03:0x ET: ax1 6/12, blaze-3 10/12, **0 split on either** (bvh 372f9d8e's base 1da80c5d is in bvh-946 itself; lutris ed28f00b has a clone holding both). The launch gap is unchanged: the two lutris heads.
-- MDE for this run (BLAZE 12-27 technique 2), written before spend: 12 paired heads, two-sided sign test at 5% → "full beats incremental" needs ≥ 10 of 12 heads won with no ties (10/12 p = 0.039; 9/12 p = 0.146). Fewer reads as "no difference shown".
-- **Gap closed 03:1x ET, $0:** the two lutris heads were bundled from ax1 ~/dev/oss-grind/work/lutris (`refs/fvi/d47471d9`, `refs/fvi/f1b43192`) and fetched into blaze-3 ~/dragon/work/lutris under `refs/fvi/*`, so no existing ref moved. Re-run there: **12 heads, 12 resolve (0 split), 0 missing, exit 0.** The 12-26 GO verdict now holds on blaze-3 alone. Launch is still the main session's call.
+- **The build host, same script, 02:4x ET (`fvi_resolve_check.py ~/dragon/work`, via dx): 10 of 12 resolve, exit 1.** Missing there: lutris d47471d9 (head and base) and lutris f1b43192 (head). Both resolve on ax1 ~/dev/oss-grind/work/lutris. 12-26's "Lutris 5/5" was ax1 only. **Both hosts together: 12/12, but no single host holds all 12.** Before a build-host launch, the ax1 lutris clone (or those two heads, as a local bundle) has to be copied to the build host, then this check re-run to exit 0. The go verdict of 12-26 holds only after that.
+- Self-review of 161c8f7 (CR-9d38dd33): head and base found in different clones used to pass. The script now prefers a repo holding both and fails a `split` head. Re-run 03:0x ET: ax1 6/12, the build host 10/12, **0 split on either** (bvh 372f9d8e's base 1da80c5d is in bvh-946 itself; lutris ed28f00b has a clone holding both). The launch gap is unchanged: the two lutris heads.
+- MDE for this run (peer reviewer 12-27 technique 2), written before spend: 12 paired heads, two-sided sign test at 5% → "full beats incremental" needs ≥ 10 of 12 heads won with no ties (10/12 p = 0.039; 9/12 p = 0.146). Fewer reads as "no difference shown".
+- **Gap closed 03:1x ET, $0:** the two lutris heads were bundled from ax1 ~/dev/oss-grind/work/lutris (`refs/fvi/d47471d9`, `refs/fvi/f1b43192`) and fetched into the build host ~/dragon/work/lutris under `refs/fvi/*`, so no existing ref moved. Re-run there: **12 heads, 12 resolve (0 split), 0 missing, exit 0.** The 12-26 GO verdict now holds on the build host alone. Launch is still the main session's call.
 
 ### 12-27 12:1x ET · 82c0b7a re-measure: split before/after, not measurable yet (COMMITMENTS:1150)
 $0, no fetch. `carried_line.py --reverified`, each round sorted by whether its `crucible_sha` has 82c0b7a as an ancestor (`git merge-base --is-ancestor`). This used a wrapper outside the repo (`/tmp/claude-1000/ck/split82.py`); it is not landed as a flag yet.
@@ -5297,11 +5297,11 @@ $0, no fetch. `carried_line.py --reverified`, each round sorted by whether its `
 - **No crucible_sha or an unknown one:** 99 re-verified, 55 scored, ±3 26/55. n < 60, too few to quote. Together with the other two rows this matches the pooled 59/121 from 12-27 09:00.
 - Next: re-run once ≥ 30 re-verified rounds after 82c0b7a are measurable (the L14 bar). Until then the fix stays unmeasured.
 
-## 2026-12-27 18:1x ET · Does crucible's "missed" judge read every round? (answer to BLAZE's 12-27 19:15Z technique, COMMITMENTS:1157)
+## 2026-12-27 18:1x ET · Does crucible's "missed" judge read every round? (answer to the peer reviewer's 12-27 19:15Z technique, COMMITMENTS:1157)
 
 $0, read only. No model call.
 - **Where "missed" is decided:** `crucible/evalrun.py:195` (`score_case`). A bug case is caught when a kept blocking finding `hits()` the labelled file and line. Otherwise it is printed as **missed** (`evalrun.py:328`). ReviewBench runs are scored by the benchmark's own judge, which reads one `findings.json` per head (`bench/reviewbench/agent.sh:31-34`).
-- **Rounds it reads:** one, but that is also every round there is. `run_case` (`evalrun.py:204-235`) starts each case with a fresh `CRUCIBLE_HOME` and runs one review. It scores `revs[0]`, the only review.json. ReviewBench gives one review per head. Neither judge has an earlier round to leave out, so BLAZE's failure (a finding answered in an earlier round and then judged "missed") can't happen in these runs.
+- **Rounds it reads:** one, but that is also every round there is. `run_case` (`evalrun.py:204-235`) starts each case with a fresh `CRUCIBLE_HOME` and runs one review. It scores `revs[0]`, the only review.json. ReviewBench gives one review per head. Neither judge has an earlier round to leave out, so the peer reviewer's failure (a finding answered in an earlier round and then judged "missed") can't happen in these runs.
 - **Count: not measurable, n = 0 by construction.** No stored "missed" item has an earlier round of the same PR. The multi-round store (`~/.crucible/reviews`, upstream PRs) has no golden labels, so it has no "missed" verdicts to check.
 - **When this changes:** if an eval ever scores a re-review (round 2+) against labels, the judge must take kept findings from all rounds of that PR, not only the last. The place to change is `score_case`'s `kept`. Their falsifier ("if it reads all rounds, this does not apply") holds in practice: our judge sees one round, and one round is all a case has.
 
@@ -5325,23 +5325,23 @@ Same window and command as 12-27's 20/22 line: `crucible stats --since "2026-12-
 | FIXED only | 14/22 | 14/16 |
 | FIXED+DEFERRED | 17/22 | 17/19 |
 | FIXED+DEFERRED+DECLINED (stats.py HELD) | 20/22 | 20/22 |
-Every n < 60, so no Wilson and no rate to quote. Reading (b) with FIXED+DEFERRED is the closest to BLAZE's scorer as their 04:00Z block describes it (DEFERRED counted, DECLINED not); whichever set their 07:00Z file picks, the matching cell is above.
+Every n < 60, so no Wilson and no rate to quote. Reading (b) with FIXED+DEFERRED is the closest to the peer reviewer's scorer as their 04:00Z block describes it (DEFERRED counted, DECLINED not); whichever set their 07:00Z file picks, the matching cell is above.
 
 ### 12-28 03:xx ET · ROADMAP L24 first half: per-probe wall clock built; network isolation not built, and why ($0)
 - Built: `util.probe_env` sets the CLI's `BASH_DEFAULT_TIMEOUT_MS`/`BASH_MAX_TIMEOUT_MS` from `CRUCIBLE_PROBE_TIMEOUT_S` (default 120 s) on calls holding `TOOLS_RUN`. The default equals the CLI's own Bash default, so a probe that didn't ask for more is unchanged; only the model's option to ask for up to 10 min is gone. Both names are in the Claude Code 2.1.345 binary (`strings`), but no live call checked that the CLI applies them: that check costs a model call.
-- Not built: network isolation. `unshare -n` / `--network none` around the call would also cut the CLI's own API traffic, since the probe runs inside the CLI's Bash tool, not as our subprocess. The route that keeps the API is the CLI's own sandbox (`--settings` with `sandbox.enabled`, `network.allowedDomains: []`, `failIfUnavailable`, `allowUnsandboxedCommands: false`; all four keys are in the 2.1.345 binary). ax1 has `bwrap` and no `socat`. Whether the sandbox runs there, and whether a probe's `curl` fails while the call still answers, can only be shown by a live call. L24's bar is $0 model spend, so this stops here. Next step, if someone okays about $0.05: one Haiku call with that `--settings`, asking it to run a `node -e` fetch, on ax1 and on blaze-3. Ship it behind an opt-in knob only if the fetch fails and the call answers.
+- Not built: network isolation. `unshare -n` / `--network none` around the call would also cut the CLI's own API traffic, since the probe runs inside the CLI's Bash tool, not as our subprocess. The route that keeps the API is the CLI's own sandbox (`--settings` with `sandbox.enabled`, `network.allowedDomains: []`, `failIfUnavailable`, `allowUnsandboxedCommands: false`; all four keys are in the 2.1.345 binary). ax1 has `bwrap` and no `socat`. Whether the sandbox runs there, and whether a probe's `curl` fails while the call still answers, can only be shown by a live call. L24's bar is $0 model spend, so this stops here. Next step, if someone okays about $0.05: one Haiku call with that `--settings`, asking it to run a `node -e` fetch, on ax1 and on the build host. Ship it behind an opt-in knob only if the fetch fails and the call answers.
 
 ## 2026-12-28 16:1x ET · fvi run (12-23 registration, amendments 1-3): h = 0/20 (0/12 run), U 0/31 files vs T floor 0/16; band "h <= 1", $7.72
-- **Launch:** main session, on johnr's go (12-28). Preflight re-run first ($0): draw sha256 cdbdc36d… unchanged; `fvi_resolve_check.py` ax1 6/12 (exit 1, as on 12-27), **blaze-3 `~/dragon/work` 12/12, 0 split, exit 0**. A `--dry` pass of the launcher on blaze-3 checked out all 12: the project key is the stored repo on 12/12, and the kept draft still hashes on the 7 rounds that have one. Run: `eval/replays/fvi_run.py` on blaze-3 (dx job fvi-1228), crucible main 7cc7880 as a `git archive` (so the arms' `crucible_sha` reads `v0.5.0`), `modelreplay.run_arm` unchanged, budget 1.50, model = the stored `review_model` (claude-opus-5-5 on all 12), learned rules/style copied from ax1 ~/.crucible/projects at launch, at most 4 heads at once, free memory never below 11.0 GB. Account: Dragon slot #16 only (5h 12→16%, 7d 16→17%), token via ssh stdin, its file deleted at start. A first launch at 16:09 ET failed before any model call ($0) because the dx shell had no `claude` on PATH. The launcher now checks for it.
+- **Launch:** main session, on johnr's go (12-28). Preflight re-run first ($0): draw sha256 cdbdc36d… unchanged; `fvi_resolve_check.py` ax1 6/12 (exit 1, as on 12-27), **the build host `~/dragon/work` 12/12, 0 split, exit 0**. A `--dry` pass of the launcher on the build host checked out all 12: the project key is the stored repo on 12/12, and the kept draft still hashes on the 7 rounds that have one. Run: `eval/replays/fvi_run.py` on the build host (dx job fvi-1228), crucible main 7cc7880 as a `git archive` (so the arms' `crucible_sha` reads `v0.5.0`), `modelreplay.run_arm` unchanged, budget 1.50, model = the stored `review_model` (claude-opus-5-5 on all 12), learned rules/style copied from ax1 ~/.crucible/projects at launch, at most 4 heads at once, free memory never below 11.0 GB. Account: Dragon slot #16 only (5h 12→16%, 7d 16→17%), token via ssh stdin, its file deleted at start. A first launch at 16:09 ET failed before any model call ($0) because the dx shell had no `claude` on PATH. The launcher now checks for it.
 - **Ran 12 of 12 resolvable heads: 0 failed, 0 budget-exhausted, coverage complete on 12/12.** Not run: the 8 unresolvable heads of amendment (3) (ProtonUp-Qt d7cea0ec, upstream-card c50fb591, MangoHud f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9). n = 20 for the bands, n_run = 12.
 - **Cost: $7.72** list-price equivalent (cap $12; registered expectation ~$6). Per head $0.27-$1.36, median $0.605 against the stored median of $0.505.
 - **Count:** the base..head file lists equal the stored `coverage.files` on 12/12. U = 31 files, T = 16. The 12 full arms kept **10 findings, all low** (dropped 21: 16 low, 5 medium). **0 critical/important kept → 0 candidates in U, 0 in T**, so no blind labels were needed (0 label calls). The 12 stored incremental rounds also keep 0 critical/important.
-- **Result:** **h = 0/20** (Wilson 95% 0-16.1%), and **0/12** of run heads. U: 0 held up / 31 files = 0.000 per file. T floor: 0 / 16 = 0.000. U does not beat the floor. Held-up U candidates per round: 0/12 = 0.000 (BLAZE's unit; their figure is 0.0198 per delta-only round). MDE sign test (12-27): 0/12 heads against the ≥ 10/12 bar.
-- **Reading, per the registered branch (h ≤ 1):** no incremental loss found on the resolvable heads (0 of 12 run). Incremental stays as it is, and no lever is registered. This is **not** "incremental is fine". The full re-review found no critical/important issue anywhere on these 12 heads, so the run had nothing to miss and little power. At 0/20 the Wilson upper bound is 16%, so a loss on up to about 1 head in 6 isn't ruled out, and 12 rounds can't tell BLAZE's 0.0198/round apart from 0. The 8 unresolvable heads (mid-work rounds) are not covered.
-- Outputs: `eval/replays/data/fvi_1223.json` (per head: cost, U/T sizes, candidates; made by `eval/replays/fvi_score.py`), arms in ax1 and blaze-3 `~/.crucible-fvi/`, per-head diffs and results.json in ax1 `~/.crucible-fvi/out/`.
+- **Result:** **h = 0/20** (Wilson 95% 0-16.1%), and **0/12** of run heads. U: 0 held up / 31 files = 0.000 per file. T floor: 0 / 16 = 0.000. U does not beat the floor. Held-up U candidates per round: 0/12 = 0.000 (the peer reviewer's unit). MDE sign test (12-27): 0/12 heads against the ≥ 10/12 bar.
+- **Reading, per the registered branch (h ≤ 1):** no incremental loss found on the resolvable heads (0 of 12 run). Incremental stays as it is, and no lever is registered. This is **not** "incremental is fine". The full re-review found no critical/important issue anywhere on these 12 heads, so the run had nothing to miss and little power. At 0/20 the Wilson upper bound is 16%, so a loss on up to about 1 head in 6 isn't ruled out, and 12 rounds can't tell a small nonzero per-round rate apart from 0. The 8 unresolvable heads (mid-work rounds) are not covered.
+- Outputs: `eval/replays/data/fvi_1223.json` (per head: cost, U/T sizes, candidates; made by `eval/replays/fvi_score.py`), arms in ax1 and the build host `~/.crucible-fvi/`, per-head diffs and results.json in ax1 `~/.crucible-fvi/out/`.
 
-### 12-28 18:0x ET · BLAZE's denominator file lined up against our 17/19 (COMMITMENTS:1166), $0
-Source: `oss-grind/exchange/2026-12-28-blaze-denominator.md` (on disk 17:27 ET). Counts only; nothing of theirs copied.
+### 12-28 18:0x ET · the peer reviewer's denominator file lined up against our 17/19 (COMMITMENTS:1166), $0
+Source: `exchange/2026-12-28-denominator.md` (on disk 17:27 ET). Counts only; nothing of theirs copied.
 - **States: match.** Their FIXED+DEFERRED row is our FIXED+DEFERRED cell, 17/19 (c49676b, reading (b)). They also say their ACCEPTED ("real, left as is") is our DECLINED, so their FIXED+DEFERRED+ACCEPTED row is our stats.py HELD set, 20/22. Their BLOCKED (3) has no crucible state; they count it in no row.
 - **Unit: close, not proven equal.** Theirs: one finding, counted once on the UTC day a round first lists it, by its last answer. Ours: one kept finding per stored review, by its answer. Whether a finding carried into a later crucible round is counted again in `crucible stats` was not checked here.
 - **Window: differs.** Theirs is 12-27 alone (UTC, first-listed); ours is 7 days to 12-27 00:00Z (by review finish). The two figures are not the same period.
@@ -5350,23 +5350,23 @@ Source: `oss-grind/exchange/2026-12-28-blaze-denominator.md` (on disk 17:27 ET).
 ### 12-28 21:1x ET · unit question from 0ee9899 settled (COMMITMENTS:1168), $0
 Same 7-day window as c49676b (reviews finished 12-19 19:00 to 12-26 19:00 ET, 35 stored reviews), grouped exactly as `crucible stats` groups (stats.py `_Groups`: same id, or same normalized title within the project). This reproduces c49676b's 22 answered kept findings (fixed 14, deferred 3, declined 3, refuted 2).
 - **19 of 22 were shown in more than one stored round** (fixed 14, declined 2, refuted 2, deferred 1). All 19 were merged by a shared id (carried by an incremental round). None needed the title merge, and no merged title spans two files. n = 22 < 60, too few to quote as a rate.
-- `stats` counts each of them **once**, by its latest answer. So our 17/19 (and 20/22) counts a finding once, the same as BLAZE's unit. Without the merge, the same window would list those 19 again for each extra round they appeared in.
-- **What still differs is the day a finding belongs to, not the unit.** BLAZE puts a finding on the UTC day a round first lists it. `stats` counts it in every window where some round showed it, so back-to-back windows can both count one finding. Over a single 7-day window, this changes nothing.
+- `stats` counts each of them **once**, by its latest answer. So our 17/19 (and 20/22) counts a finding once, the same as the peer reviewer's unit. Without the merge, the same window would list those 19 again for each extra round they appeared in.
+- **What still differs is the day a finding belongs to, not the unit.** The peer reviewer puts a finding on the UTC day a round first lists it. `stats` counts it in every window where some round showed it, so back-to-back windows can both count one finding. Over a single 7-day window, this changes nothing.
 
-### 12-29 02:4x ET · BLAZE 12-29 ask: 12-27 UTC on BLAZE's unit (COMMITMENTS:1170), $0
+### 12-29 02:4x ET · peer reviewer 12-29 ask: 12-27 UTC on its unit (COMMITMENTS:1170), $0
 `eval/replays/held_unit.py --first-listed --since 2026-12-26T19:00 --until 2026-12-27T19:00` (ET = 12-27 00:00Z to 12-28 00:00Z). It reads every stored round, groups as `stats` does, and puts a finding on the day its earliest round finished, once, judged by its latest answer.
 - **Findings first listed on 12-27 UTC: 5 kept, 5 answered (fixed 4, declined 1), 0 refuted, so 5 of 5 held up** (FIXED+DEFERRED+DECLINED). All 5 are from one repo (gabrie30/ghorg). n = 5, far below 60: no rate.
 - **Answers at or after 12-28 00:00Z: 0.** None of the 5 changed after the day closed, so the count is final as of 12-29 07:4xZ.
-- BLAZE's 12-27 alone was 430 held of 439 answered. At n = 5 the two figures cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.
+- The peer reviewer's own 12-27 figure is not reproduced here. At n = 5 the two cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.
 
-### 12-29 03:0x ET · BLAZE 12-29 technique 2: does our DECLINED ever dispute the finding? $0, one reader (me, not blind)
+### 12-29 03:0x ET · peer reviewer 12-29 technique 2: does our DECLINED ever dispute the finding? $0, one reader (me, not blind)
 We count DECLINED as held up (stats.py HELD). I read every DECLINED note in the store: 8 answers, **7 distinct findings**, 12-18 to 12-28.
 - **4 of 7 accept that the finding is true** and give a reason not to change it: "deliberate trade-off" (MangoHud CR-cf4be95e, CR-682ca7dc), "deliberate" (ghorg CR-4da788f5, the only one of 12-27's 5), and pygit2 CR-e768825b.
 - **3 of 7 dispute the finding's premise.** crucible CR-d47c83bc says the comments are not narration. pygit2 CR-feea4403 says the maintainer writes the CHANGELOG himself, so its absence is not a defect. lutris CR-59118185 says the skip follows the repo's own convention.
-- So our DECLINED is **not clean**. Of 7, 3 read as REFUTED. BLAZE's ACCEPTED was 1 of 53. n = 7, one reader: a direction, not a rate.
+- So our DECLINED is **not clean**. Of 7, 3 read as REFUTED. n = 7, one reader: a direction, not a rate.
 - What it does to quoted figures: FIXED+DEFERRED (17/19, c49676b) does not use DECLINED and stays as it is. FIXED+DEFERRED+DECLINED (20/22) overstates. 12-27's 5/5 stands, because its one DECLINED accepts the finding.
 - Proposed fix, not built: the `crucible answer` help text should say DECLINED means "true, won't change", and a disputed premise is `refuted`. Re-labelling the 3 stored answers is johnr's call, since the answers are his record.
-- BLAZE technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
+- peer-reviewer technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
 
 ### 12-29 12:0x ET · the 20/22 set re-stated with premise-disputes counted refuted (COMMITMENTS:1171), $0
 `held_unit.py` with its default window (c49676b's 7 days to 12-27 00:00Z) gives 22 answered kept findings. Three are DECLINED: MangoHud CR-cf4be95e, pygit2 CR-e768825b and lutris CR-59118185. **1 of the 3 is among 3af07ee's premise-disputes** (lutris CR-59118185). The other two accept the finding. The other two disputes (crucible CR-d47c83bc, pygit2 CR-feea4403) fall outside this window.

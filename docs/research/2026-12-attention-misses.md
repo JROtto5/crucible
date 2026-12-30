@@ -8,7 +8,7 @@ companion file [2026-12-out-of-diff-evidence.md](2026-12-out-of-diff-evidence.md
 outside fact in front of the model); the 12-01 bound showed reach is not the limit. This file covers *attention*.
 
 Method: web search and abstracts/HTML of the papers below; no code run, no model call ($0). TRAIN PR titles and
-bodies were read from the stored `pr.json` inputs on blaze-3 (r8train); no held-out or final84 file was read.
+bodies were read from the stored `pr.json` inputs on the build host (r8train); no held-out or final84 file was read.
 Grades as in the papers file: **A** controlled or peer-reviewed, **B** preprint or vendor with numbers, **C** design
 description.
 
@@ -84,7 +84,7 @@ where the runs agree, the case that both the radiology checklist trials and SWR-
 untested ideas from the companion file (peer majority, co-change, test-gap) reach at most 1-2 of 6 each on paper.
 
 **Where that leaves the TRAIN gate.** Six flaws is too small a target to keep designing levers against; every new
-lever is fit to the same six. The higher-value next step is a fresh miss list (FOCUS: ARMOR/BLAZE's known-miss label
+lever is fit to the same six. The higher-value next step is a fresh miss list (FOCUS: the peer reviewer's known-miss label
 format, or the next paid run's TRAIN misses with tool traces) rather than a seventh lever on these six.
 
 ## Sources

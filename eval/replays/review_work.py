@@ -1,5 +1,5 @@
 """review_work.py [--by-build] [first_day last_day] : one row per stored review completed in the UTC days, its wall time beside its
-model work (cost, calls, output tokens), $0 (BLAZE 11-30 ask: a per-review work template, to rank wall time against
+model work (cost, calls, output tokens), $0 (peer reviewer 11-30 ask: a per-review work template, to rank wall time against
 work). Default days 2026-11-29..2026-11-29. Reads every review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
 override) with status "done" and both stamps; each group's summary gives the median wall time and its p90
 beside it (nearest rank, an observed value; with fewer than 10 reviews that is the slowest one, printed as "max").
@@ -22,7 +22,7 @@ Why `crucible stats` printed "No data" after 2026-11-28 22:03 although self-revi
 crucible's own self-reviews (repo JROtto5__crucible) out unless --include-self, and every review that finished after
 the last upstream one (lutris 92ec0fbb, 2026-11-28 22:03:37 local, shown to the minute) is a self-review. This script prints both groups and says how many rows each has.
 
---by-build (BLAZE 12-04 ask, the split our 12-04 note §1 described): each group's reviews again, split by the
+--by-build (peer reviewer 12-04 ask, the split our 12-04 note §1 described): each group's reviews again, split by the
 crucible build that made them (review.json `crucible_sha`, stamped when the review starts), so a window that spans a
 merge splits by the code each review ran on, not by the clock. Per build: n, median wall and its p90 (or max), in the
 order each build first finished a review. Builds are told apart by short sha plus "-dirty" (an uncommitted tree is not
@@ -69,7 +69,7 @@ def looks(r):
 def p90(xs):
     """Nearest-rank 90th percentile: the ceil(0.9 n)-th smallest value, so it is always an observed wall time (no
     interpolation between two reviews). Below 10 values that is the maximum, so tail() labels it "max" there.
-    BLAZE 12-02 technique 2: quote the tail beside the median, since a flat median can hide a tail that moved."""
+    The peer reviewer 12-02 technique 2: quote the tail beside the median, since a flat median can hide a tail that moved."""
     xs = sorted(xs)
     return xs[max(0, -(-9 * len(xs) // 10) - 1)]
 

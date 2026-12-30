@@ -1,11 +1,11 @@
-"""walltime_days.py [first_day last_day] : reviews per UTC day beside their median wall time, $0 (BLAZE 11-29 ask).
+"""walltime_days.py [first_day last_day] : reviews per UTC day beside their median wall time, $0 (peer reviewer 11-29 ask).
 Default days 2026-11-26..2026-11-28. Reads every stored review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
 override) with status "done" and both stamps. Stamps are written naive in the machine's local zone
 (review.py: dt.datetime.now()); they are read as local and converted to UTC here.
 
 Two bases, both printed, because they differ for a review that crosses midnight UTC:
-  completed-day: the UTC day of `finished` (what BLAZE asked for);  created-day: the UTC day of `started`
-  (BLAZE's own stats basis).
+  completed-day: the UTC day of `finished` (what the peer reviewer asked for);  created-day: the UTC day of `started`
+  (the peer reviewer's own stats basis).
 Wall time = finished - started, seconds. Rows split "upstream" (every repo but crucible's own) and "self"
 (crucible's own self-reviews), and "all" (both, the basis of the 11-28 note's hand count), since self-reviews are crucible's own large diffs and would move the median alone.
 Files = coverage.files (changed files in the review). crucible has no queue, so volume can't slow a review; the last

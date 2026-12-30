@@ -1,5 +1,5 @@
 """prior.py : do earlier runs (cp-s1, fb-s1, cp-op-s1) hold a claim at the cp-hk-s1 hand-read T flaws? Prints, per run
-and PR, findings/nits/dropped/nits_dropped whose title + problem match the flaw regex (eval/NOTES 2026-12-14). blaze-3, TRAIN only.
+and PR, findings/nits/dropped/nits_dropped whose title + problem match the flaw regex (eval/NOTES 2026-12-14). The build host, TRAIN only.
 `prior.py --raw` instead walks every string field of each review.json except tool_trace (the whole record, not only the four
 lists) and prints the path and context of each match of the same regex."""
 import json, os, re, sys

@@ -8,7 +8,7 @@ ask (paid, <= $8, run where the `claude` CLI is): one call per flaw on the first
 util.TOOLS_READ, kind "testgap"), in a checkout at the head the stored review read, given the fixed PROMPT, then the
 one test-gap finding (file, line, title, its `problem` text as the body), the PR title and body and the unified diff.
 - TRAIN rows read <sc_work>/.try-agent-<run>/{pr,out}/<key>/ (pr.json, diff.patch, review.json as stored on
-  blaze-3) and the checkout <sc_work>/repos/<owner>_<repo> (site_check.py's work dir, its tree-only ia-dev stand-in
+  the build host) and the checkout <sc_work>/repos/<owner>_<repo> (site_check.py's work dir, its tree-only ia-dev stand-in
   marked by .git/site_check_head).
 - Upstream rows read the stored crucible review (~/.crucible/reviews/<repo>/<sha>/review.json) and the checkout
   <tg_work>/repos/<owner>_<repo> at that sha (bundled from the lane's work clone). The diff is `git diff <base> HEAD`

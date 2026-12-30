@@ -1,4 +1,4 @@
-"""flaw_claims.py T|L : hand-read helper for the cp-hk-s1 partial read (eval/NOTES 2026-12-14). Run on blaze-3.
+"""flaw_claims.py T|L : hand-read helper for the cp-hk-s1 partial read (eval/NOTES 2026-12-14). Run on the build host.
 Prints every kept finding, nit and dropped finding in cp-hk-s1's stored review.json whose JSON matches a keyword regex
 for one flaw of eval/replays/data/flaws_train.tsv, so each hit can be read by hand against the flaw (the judge decides;
 this is not a bar). T = the six T flaws on the 8 PRs the judge did not reach; L = r8train-credited flaws.

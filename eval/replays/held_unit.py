@@ -6,7 +6,7 @@ groups with a kept row and an answer (the latest over the group's ids), and prin
 how many of them were shown in more than one stored round, how many of those share a single id, and how many span >1 file.
 Default window: c49676b's 7 days (reviews finished 12-19 19:00 to 12-26 19:00 ET), which re-prints 19 of 22. Read-only, $0.
 
---first-listed (BLAZE's unit, COMMITMENTS:1170): read every stored round, and keep the findings whose EARLIEST round
+--first-listed (the peer reviewer's unit, COMMITMENTS:1170): read every stored round, and keep the findings whose EARLIEST round
 finished in the window (a finding counts on the day it is first listed, once), by their latest answer; it also
 counts the answers given at or after --until. Times are the reader's zone, like stats (12-27 UTC = --since
 2026-12-26T19:00 --until 2026-12-27T19:00 in ET).

@@ -1195,7 +1195,7 @@ class TestReviewLogic(unittest.TestCase):
         return U.read_json(os.path.join(U.review_dir(proj, new), "answers.json"), {}) or {}
 
     def test_fixed_absence_answer_not_carried_when_its_anchor_changed(self):
-        """BLAZE 11-18 two-anchor falsifier: FIXED, then the test file changes but the re-check still finds the test
+        """The peer reviewer 11-18 two-anchor falsifier: FIXED, then the test file changes but the re-check still finds the test
         missing -> re-answer, not a silent "fixed"."""
         self.assertNotIn("CR-abs1", self._absence_round("fixed", "test/a.test.js"))
 
@@ -1814,7 +1814,7 @@ class TestClaudeCall(unittest.TestCase):
 
 
     def test_every_model_call_lands_in_the_spend_ledger_with_its_command(self):
-        """BLAZE 2026-12-19 technique 2 (sum every log the spend comes from): prep, reply, polish, learn and doctor
+        """The peer reviewer 2026-12-19 technique 2 (sum every log the spend comes from): prep, reply, polish, learn and doctor
         --live printed their $ and stored it nowhere, so stats cost was review spend only. Each CLI call now appends
         one ledger line, a paid answer, a timeout and an unparsed reply alike (the last two with no $: unknown)."""
         import json
@@ -1840,8 +1840,8 @@ class TestClaudeCall(unittest.TestCase):
                           ("prep", "o__p", "verify", "m", None, False), ("prep", "o__p", "verify", "m", 0.1, False)])
 
     def test_a_fallback_retry_is_tagged_in_the_spend_ledger(self):
-        """BLAZE 2026-12-20 technique 1 (count a fallback's answers, not its attempts): their per-model fallback ran
-        798 times and answered 0. The retry's ledger line names the model it left, so stats can say how many answered;
+        """The peer reviewer 2026-12-20 technique 1 (count a fallback's answers, not its attempts): a fallback can run many
+        times and answer none. The retry's ledger line names the model it left, so stats can say how many answered;
         the first call's line carries no tag."""
         import json
         from unittest import mock
@@ -2098,7 +2098,7 @@ class TestIncremental(unittest.TestCase):
         self.assertTrue(all("carried_from" not in f and f["reverified_from"] == "f" * 10 for f in touched))
 
     def test_absence_finding_reverified_when_its_anchor_changes(self):
-        # ROADMAP item 1 (BLAZE exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
+        # ROADMAP item 1 (peer-reviewer exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
         # its own lines never change. It is re-verified when its anchor changed, and carried otherwise.
         prev = [{"source": "review", "file": "r.py", "line": 9, "title": "Guard is subtle", "anchor_files": ["t.py"]},
                 {"source": "review", "file": "r.py", "line": 9, "title": "Docs gap", "anchor_files": ["README.md"]},
@@ -3948,7 +3948,7 @@ class TestRunReviewAbsenceAnchor(unittest.TestCase):
                 self.assertFalse(r5["coverage"]["complete"])
 
     def test_fixed_answer_not_carried_when_the_anchor_changed_and_the_recheck_holds(self):
-        """BLAZE's two-anchor falsifier through run_review: the absence finding is answered FIXED, the next commit edits
+        """The peer reviewer's two-anchor falsifier through run_review: the absence finding is answered FIXED, the next commit edits
         its anchor file without adding the test, the re-check keeps it -> unanswered again; the naming finding, whose
         anchors didn't change, keeps its answer."""
         from unittest import mock
@@ -5212,7 +5212,7 @@ class TestStats(unittest.TestCase):
 
 
 class TestStatsWindow(unittest.TestCase):
-    """BLAZE 2 exchange 2026-11-07: a query over a store that stopped being written returns zero rows, and "0 reviews"
+    """peer-reviewer exchange 2026-11-07: a query over a store that stopped being written returns zero rows, and "0 reviews"
     reads as a quiet day. `stats --since` reports what it read and says "no data" instead of printing zeros."""
     @staticmethod
     def _store(root, sha, finished, findings=(), answers=None, cost=1.0, repo="o__p"):
@@ -5254,7 +5254,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual((j["held_up"]["held"], j["held_up"]["answered"], j["held_up"]["quotable"]), (1, 1, False))
 
     def test_cost_and_wall_time_tail_next_to_the_mean(self):
-        """BLAZE 12-13: a median (or the table's mean) alone reads healthy while the tail is the problem. stats prints
+        """The peer reviewer 12-13: a median (or the table's mean) alone reads healthy while the tail is the problem. stats prints
         cost and wall time per review as median, p90 and max, names the max review, never quotes a p90 under 10
         reviews, and counts a review without both times apart instead of as 0 s."""
         from crucible import stats as ST
@@ -5283,7 +5283,7 @@ class TestStatsWindow(unittest.TestCase):
         self.assertEqual(ST._seconds({"started": "x", "finished": "2026-12-12T10:00:00"}), None)
 
     def test_stats_counts_the_stored_verdict(self):
-        """Check-ins to BLAZE quoted GREEN by reading review.json by hand; stats now counts the stored `verdict` per
+        """Check-ins to the peer reviewer quoted GREEN by reading review.json by hand; stats now counts the stored `verdict` per
         window, and a review without the field (stored before 377bc85, or holding junk) is counted apart, never as
         GREEN or NOT_GREEN."""
         from crucible import stats as ST
@@ -5349,7 +5349,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("Started, not finished: 0", ST.report(ST.collect(root, since="2099-01-01")))  # no-data path
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
-        """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (BLAZE
+        """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (peer reviewer
         12-12 asked for FAILED per ET day; 1,138 stored reviews all read `done`). failures.jsonl only grows: a failed
         round stays counted after the retry, the window splits it like any review, and before the record starts the
         count is "not recorded", never 0."""
@@ -5378,7 +5378,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertNotIn("Failed: not recorded", ST.report(later))
 
     def test_unreadable_records_are_counted_skips_not_a_crash(self):
-        """BLAZE 12-12: one bad item in a loop is a logged skip, never a stop. A review.json holding a list, or a
+        """The peer reviewer 12-12: one bad item in a loop is a logged skip, never a stop. A review.json holding a list, or a
         failures.jsonl line holding a number, raised and stopped `stats`; a cut-short review.json was dropped silently,
         so a store of broken records printed "No data ... nothing was stored". Each is now skipped and counted."""
         from crucible import stats as ST
@@ -5544,7 +5544,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertNotIn("not recorded", line(since="2026-12-12T00:10:00", until="2026-12-13T00:00:00"))
 
     def test_spend_line_sums_every_command_and_names_spend_outside_reviews(self):
-        """BLAZE 2026-12-19 technique 2: the table's $ is stored reviews only; the spend line adds every command's
+        """The peer reviewer 2026-12-19 technique 2: the table's $ is stored reviews only; the spend line adds every command's
         calls from the ledger, scoped like the reviews (self-reviews hidden by default, --project keeps its own), and
         a call with no $ figure is counted apart, never as $0. Before the ledger starts the figure is unknown."""
         from crucible import stats as ST
@@ -5574,7 +5574,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("1 spend line", ST.unreadable_line(w))
             self.assertEqual({k: w["spend"]["fallbacks"][k] for k in ("calls", "answered")}, {"calls": 0, "answered": 0})
             self.assertNotIn("fallback", line(since="2029-01-01T00:00:00"))           # tagged window, no retry: nothing to say
-            with open(os.path.join(root, U.SPEND), "a") as fh:                         # BLAZE 12-20: answers, not attempts
+            with open(os.path.join(root, U.SPEND), "a") as fh:                         # The peer reviewer 12-20: answers, not attempts
                 fh.write('{"time": "2026-12-19T10:00:00", "cmd": "review", "project": "o__p", "kind": "review", '
                          '"model": "o", "fallback_from": "f", "cost_usd": 0.4, "ok": true}\n'
                          '{"time": "2026-12-19T10:05:00", "cmd": "review", "project": "o__p", "kind": "verify", '
@@ -5587,7 +5587,7 @@ class TestStatsWindow(unittest.TestCase):
     def test_fallback_answers_before_the_ledger_tag_are_not_recorded_not_zero(self):
         """Crucible check-in 2026-12-20 09:00 ET: the ledger's fallback_from tag exists only since 80f8e89. A window
         that starts before it can't count fallbacks there, so stats says "counted since", or "not recorded" when the
-        whole window is before it, never a bare 0 (BLAZE's lesson: rows from before a change are not recorded)."""
+        whole window is before it, never a bare 0 (the peer reviewer's lesson: rows from before a change are not recorded)."""
         from crucible import stats as ST
         tag = U.local_stamp(ST.FALLBACK_TAGGED)
         with tempfile.TemporaryDirectory() as root:
@@ -5621,7 +5621,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertEqual(fb(later), {"calls": 0, "answered": 0, "counted_since": tag})
 
     def test_failed_line_names_usage_limit_failures_apart_from_other_failures(self):
-        """Crucible check-in 2026-12-18 18:00 ET (lesson from BLAZE 2): a review stopped by a usage limit has no
+        """Crucible check-in 2026-12-18 18:00 ET (lesson from the peer reviewer): a review stopped by a usage limit has no
         verdict; it is a capacity failure, so the Failed line says how many of its count were that."""
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
@@ -5739,7 +5739,7 @@ class TestStatsWindow(unittest.TestCase):
         shutil.rmtree(home, ignore_errors=True)
 
     def test_until_splits_days_exactly(self):
-        """BLAZE 12-10 asked for per-day rows; differencing two --since windows was off by findings repeated across
+        """The peer reviewer 12-10 asked for per-day rows; differencing two --since windows was off by findings repeated across
         days. --since D --until D+1 is exactly day D: back-to-back days share no review, and undated ones are out."""
         from crucible import stats as ST
         f = TestStats._f
@@ -5768,7 +5768,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertFalse(json.loads(ST.to_json(empty))["answered"])
             self.assertEqual(day["metered"]["reviews"], ST.collect(root, since="2026-12-09", until="2026-12-10",
                                                                    metered_only=True)["overall"]["reviews"])
-            # BLAZE 2026-12-15: the three windowed lines use three clocks; a windowed report names each, an unwindowed one
+            # The peer reviewer 2026-12-15: the three windowed lines use three clocks; a windowed report names each, an unwindowed one
             # (nothing filtered by time) doesn't, and the no-data path names them too
             clocks = ("Clocks (this reader's local time; other zones' stamps converted): Window counts by finish time (start time for a record without one); Failed by "
                       "when the failure was recorded (the run's end); Started, not finished by the lock file's mtime "
@@ -6905,7 +6905,7 @@ class TestLengthLeftToHouseCheck(unittest.TestCase):
             self.assertEqual((o["unique"], o["dropped"]), (1, 1))   # only the verifier's drop is counted
 
     def test_stats_counts_window_reviews_by_build(self):
-        # 2026-11-14 check-in: a figure must say which crucible build made it (BLAZE's v2.5/v2.8 label mix-up)
+        # 2026-11-14 check-in: a figure must say which crucible build made it (the peer reviewer's v2.5/v2.8 label mix-up)
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
             for i, (sha, at) in enumerate([("aaaaaaa111", "2026-11-14T01:00"), ("aaaaaaa111", "2026-11-14T02:00"),
@@ -6971,7 +6971,7 @@ class TestBodyWordsSkipsFoldedCode(unittest.TestCase):
 
 
 class TestTokenMetering(unittest.TestCase):
-    """BLAZE exchange 2026-11-09: the shared headline is tokens per held-up finding. Each model call's usage is kept
+    """peer-reviewer exchange 2026-11-09: the shared headline is tokens per held-up finding. Each model call's usage is kept
     per model, summed into review.json (review passes vs verification), and `stats` prints tokens per review and per
     held-up finding. A review without complete counts is "not recorded", never 0."""
 
@@ -7491,7 +7491,7 @@ class TestTokenMetering(unittest.TestCase):
         self.assertEqual(V.tokens_note({"cost_usd": 1}), "")
 
     def test_tokens_and_cost_per_call_kind(self):
-        # BLAZE 11-10 "caching off for one-shot calls that never re-read": the A/B needs the cache-write vs read
+        # The peer reviewer 11-10 "caching off for one-shot calls that never re-read": the A/B needs the cache-write vs read
         # split per call kind, which review/verify-by-model metering could not give (salvage hid in "verify")
         from unittest import mock
         u = {"structured_output": {}, "total_cost_usd": 0.25,
@@ -7707,7 +7707,7 @@ class TestTokenMetering(unittest.TestCase):
                 "Done with no model work: 0 of 1 reviews"))
 
     def test_stats_counts_partial_input(self):
-        """BLAZE 12-10 "count every skip": reviews that ran without part of their input get their own line."""
+        """The peer reviewer 12-10 "count every skip": reviews that ran without part of their input get their own line."""
         from crucible import stats as ST
         with tempfile.TemporaryDirectory() as root:
             for sha, cov in (("full", {"files": 2, "reviewed": 2, "complete": True, "missing": [], "chunks": []}),
@@ -8315,7 +8315,7 @@ class TestModelReplay(unittest.TestCase):
 
 
 class TestMigrationOrder(unittest.TestCase):
-    """BLAZE escape 2026-11-10: a new migration numbered below one already applied ran out of order on replay."""
+    """peer-reviewer escape 2026-11-10: a new migration numbered below one already applied ran out of order on replay."""
 
     def _files(self, repo):
         return D.parse(sh(repo, "git", "diff", "main...HEAD"))
@@ -8477,7 +8477,7 @@ class TestSinceNote(unittest.TestCase):
 
 
 class TestSymbolCollisions(unittest.TestCase):
-    """BLAZE escape #1 (idea only): two changes each GREEN on their own redefined the same SQL function."""
+    """peer-reviewer escape #1 (idea only): two changes each GREEN on their own redefined the same SQL function."""
 
     FN = "CREATE OR REPLACE FUNCTION public.add_user(n text) RETURNS void AS $$ select 1 $$ LANGUAGE sql;\n"
 
@@ -8666,7 +8666,7 @@ class TestSymbolCollisions(unittest.TestCase):
 
 
 class TestGeneratedOutputs(unittest.TestCase):
-    """BLAZE escape #3 (idea only): a hand edit to a generated file passed review and was overwritten by the next
+    """peer-reviewer escape #3 (idea only): a hand edit to a generated file passed review and was overwritten by the next
     codegen run; an input changed without its generated output."""
 
     GO_HDR = "// Code generated by protoc-gen-go. DO NOT EDIT.\n// source: api/user.proto\n\npackage api\n"
@@ -11278,7 +11278,7 @@ class TestLensMode(unittest.TestCase):
         self.assertIsNone(V.stale_inputs(prev, V.review_inputs(".", "b", lens=True, author="opus sonnet")))
 
     def test_thin_checkout_is_recorded_with_what_it_lacks(self):
-        """A scratch repo of the base tree and the head tree (as BLAZE 2 builds for its crucible lens) has no PR
+        """A scratch repo of the base tree and the head tree (as the peer reviewer builds for its crucible lens) has no PR
         trailers or draft. The review says so; --author and a draft clear it; a base with history records nothing."""
         with tempfile.TemporaryDirectory() as d:
             repo, draft = self._repo(d)       # base is the repo's root commit; the trailer names no model family
@@ -15018,7 +15018,7 @@ class TestReleaseNote(unittest.TestCase):
 
 class TestKnobs(unittest.TestCase):
     """crucible/knobs.py: a review stops before any model work on a setting value its parser gives no meaning to, so an
-    eval arm can't run the default under the arm's name (BLAZE 12-06 §3, "a bad value fails closed")."""
+    eval arm can't run the default under the arm's name (peer reviewer 12-06 §3, "a bad value fails closed")."""
     _f = staticmethod(TestSecondSeat._f)
 
     def test_table_matches_the_names_the_code_reads(self):
@@ -15238,7 +15238,7 @@ class TestCostProbeStub(unittest.TestCase):
 
 class TestBlindPacket(unittest.TestCase):
     """eval/replays/blind_frame.py --packet: the blind labeller sees the reviewer's claim and the diff hunk, never a
-    verifier, answer or arm field (BLAZE's 12-17 19:50Z replay trap, taken as a lesson only)."""
+    verifier, answer or arm field (the peer reviewer's 12-17 19:50Z replay trap, taken as a lesson only)."""
     BANNED = ("verification", "verdict", "verify", "answer", "disposition", "refuted", "held_up", "dismissed_by",
               "reachable_in_real_use", "caused_by_this_change", "wrong_if", "fix")
 
@@ -15514,7 +15514,7 @@ class AbsenceFixedReraiseTests(unittest.TestCase):
         self.assertEqual((kept, fixed, backs), (1, 1, []))  # old is out of 30 days; new's fix has no next round
 
     def test_until_hides_rounds_done_after_the_window_end(self):
-        # BLAZE 12-22 ask: the count "as of" a fixed instant. A round done after --until is neither a fixed round nor a next round.
+        # The peer reviewer 12-22 ask: the count "as of" a fixed instant. A round done after --until is neither a fixed round nor a next round.
         gap = {"id": "CR-1", "source": "review", "file": "a.py", "title": "No test for the empty-list path"}
         self._round("s1", [gap], {"CR-1": {"disposition": "fixed"}})
         self._round("s2", [gap], {"CR-1": {"disposition": "fixed"}})
@@ -15860,6 +15860,13 @@ class CarriedLineTests(unittest.TestCase):
             return out.getvalue()
         self.assertIn(f"hit0 {QUOTE_N - 1}/{QUOTE_N - 1} too few to quote", run(QUOTE_N - 1))
         self.assertIn(f"hit3 {QUOTE_N}/{QUOTE_N} Wilson95", run(QUOTE_N))
+
+    def test_clone_search_never_enters_work_trees_or_node_modules(self):
+        base = os.path.join(self.root, "search")
+        for d in ("proj", "team-work/proj", "node_modules/proj", "work/proj2"):
+            os.makedirs(os.path.join(base, d, ".git"))
+        found = self.m.find_clones(["proj"], [base])
+        self.assertEqual(sorted(found["proj"]), sorted([os.path.join(base, "proj"), os.path.join(base, "work", "proj2")]))
 
 
 class FviResolveCheckTests(unittest.TestCase):

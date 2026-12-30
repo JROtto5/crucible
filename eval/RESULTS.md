@@ -77,7 +77,7 @@ Settings: `{"review": "default", "verify": "default", "cheap": "default", "budge
 
 - **2026-11-09, held-out pair 2: a test that cleans its input before asserting.** `py-test-sanitizes-input` (Lutris #7006 round 1 shape, written from scratch in Python): the change fixes one French string, adds a link to another with an unclosed `href` quote, and adds a test that strips `<a>` tags with a regex before parsing, so its 9 tests pass while `to_label()` renders the linked string empty. The clean twin `clean-py-markup-test` closes the quote and parses each string as shipped. First run (`--cases`, not written): caught, 0 false blocking on the twin, 0 true dropped, $0.38 for the pair. Four held-out cases are still too few for a rate.
 
-- **2026-11-09, three-arm model comparison (asked by BLAZE 2 for Fable 5.2's release; not written to history).** All 20 cases (14 bug, 6 clean), 2 runs per arm pooled, `--jobs 3`, Claude Code 2.1.321 (needed for `claude-fable-5-2`). $ is the CLI's `total_cost_usd`.
+- **2026-11-09, three-arm model comparison (asked by the peer reviewer for Fable 5.2's release; not written to history).** All 20 cases (14 bug, 6 clean), 2 runs per arm pooled, `--jobs 3`, Claude Code 2.1.321 (needed for `claude-fable-5-2`). $ is the CLI's `total_cost_usd`.
 
 | arm | blocking recall (pooled) | false blocking on clean | true findings dropped | $ per set | $ per caught bug | wall per set |
 |---|---|---|---|---|---|---|
@@ -249,7 +249,7 @@ for the rest. Labels: 4 held up, 2 refuted, all raised by Opus in the stored rou
   first try. The stopped try's Lutris arm and its unfinished supavisor arm are not metered (killed before review.json
   was read), at most $1.60 at the $0.80 cap. Total ≤ $7.40, within the ≤$8 commitment.
 
-## 2026-11-10 · the 5 reviewer-replay pairs by change shape (ARMOR routing ask, $0)
+## 2026-11-10 · the 5 reviewer-replay pairs by change shape (partner routing ask, $0)
 
 The 5 pairs above, re-bucketed with `model-replay`'s new by-shape breakdown (`modelreplay.shape`: kind by production
 files, i.e. outside tests and docs; size by production lines added + deleted, merge-base..head). Computed from the
@@ -302,7 +302,7 @@ the newest labelled full round of each project. Read-only verification (--no-exe
   when ≥20 paired rounds exist; the eval arm (0d50436) also couldn't tell them apart at n=28.
 - Spend: $5.78 for the 10 arms.
 
-## 2026-11-10 · prompt caching off for tool-less calls (BLAZE 11-10 technique), A/B
+## 2026-11-10 · prompt caching off for tool-less calls (peer reviewer 11-10 technique), A/B
 
 Every model call site (code read): tool loops, which re-read their prompt on every turn and keep caching: the review
 pass (review.py `run_review`), verification (both tiers, `TOOLS_RUN`), `polish`, `prep` and `reply` (`TOOLS_READ`).
@@ -351,7 +351,7 @@ So shares are approximate; the per-kind $ in `tokens_by_kind` is the CLI's own f
 
 Read: cache writes are the largest line in every kind (34-61% of $), but every kind here is a tool loop that re-reads
 its writes (the upstream review pass read 8x the tokens it wrote), so turning caching off there would price those
-reads at full input. The BLAZE technique only fits one-turn calls with no tools: in a review that is salvage alone
+reads at full input. The peer-reviewer technique only fits one-turn calls with no tools: in a review that is salvage alone
 (learn/style/polish run outside reviews). Next (commitment due 11-11 07:00): read salvage's own write/read split from
 `tokens_by_kind` once metered reviews have it, and A/B `DISABLE_PROMPT_CACHING=1` on the no-tools calls only.
 
@@ -377,13 +377,13 @@ Verdict: not shipped to the review path. The ship rule (no fixed/deferred findin
 | (11-09) Opus 5.5 review + verify | 27/28 [82%, 99%] | 0/12 | 6 | $8.29 | $0.61 | 13.4 min |
 
   Sonnet missed js-refcount once (r2), the same known medium-severity case the Opus pick missed on 11-09; every bug was found at some severity in both runs. All recall intervals overlap: at n=28 the eval can't tell Sonnet and Opus reviewers apart, and cost per caught bug is within 15%. Decision: no reviewer change from the eval. What the eval can't test is the reason for the different-model rule (Opus reviewing Opus-written code), because the cases aren't Opus-written; that part still needs the paired upstream replay (11-11 item).
-- **2026-11-10, Fable 5.2 as reviewer (BLAZE exchange: their #223 found Fable 5.2 raised more of BrianC's misses at 2.3x cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
+- **2026-11-10, Fable 5.2 as reviewer (peer-reviewer exchange: their own run found Fable 5.2 raised more misses at a higher cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
 
 | reviewer | recall (blocking sev) | false blocking | true dropped | $/set | $/caught bug | wall/set |
 |---|---|---|---|---|---|---|
 | Fable 5.2 review | 27/28 [82%, 99%] | 0/12 [0%, 24%] | 4 | $5.29 | $0.39 | 28.0 min |
 
-  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike BLAZE's 2.3x, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
+  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike the peer reviewer's run, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
 
 ## 2026-11-11 · ReviewBench test set, private offline run (johnr: "as good as OhMyBug but effective")
 
@@ -392,7 +392,7 @@ against a human-validated golden set with an LLM judge (Claude Sonnet 5, the lea
 **private and offline**: its own README says offline results "cannot be published on the leaderboard". Nothing was
 submitted.
 
-Setup: adapter in `bench/reviewbench/` (1fc53ec). crucible at main in a container on blaze-3, normal configuration
+Setup: adapter in `bench/reviewbench/` (1fc53ec). crucible at main in a container on the build host, normal configuration
 (Opus review, tiered verification) plus the two changes the container forces: `--offline` (no GitHub API) and
 `--skip-checks` (dependencies not installed). Per-PR budget $8, timeout 55 min. Test set: their 25 PRs, 352 golden TPs.
 One round (the leaderboard averages 3). Judge: `npm run judge --provider anthropic --model claude-sonnet-5`.
@@ -434,7 +434,7 @@ Honest read:
 - Two adapter limits cost recall: findings are capped at 60 per PR (PR 1 kept 122), and `--skip-checks` removes the
   executed project checks crucible normally uses.
 - Not run: a "deep" setting (`--no-tiers`, Opus verifying everything). Our pool accounts hit monthly spend limits
-  mid-run (#15, #16, #18; the reruns used #12, lent by ARMOR), so the cost/recall curve is still open.
+  mid-run (#15, #16, #18; the reruns used #12, lent by a partner team), so the cost/recall curve is still open.
 - Verdict: not ready to submit. Next: raise the cap, try a recall-oriented pass (more low/medium findings kept when
   verified), add api-architecture and security guidance, then the deep setting, then re-run.
 - Spend: $49.22 for the 25 reviews, plus about $7 on attempts cut short by account limits, plus judge calls (not
@@ -513,7 +513,7 @@ fired during PR 24 (66% → 85% over 24 PRs). PR 24 and the judge did not run. M
 | wall per PR mean / median / max | 540 / 285 / 2,297 s | 455 / 286 / 1,466 s |
 | nit verification | – | $2.72 total; 133 kept (73 high, 60 medium confidence), 49 dropped, 28 unverified (cap) |
 
-The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. ARMOR then allowed #12 up to 92%
+The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. A partner team then allowed #12 up to 92%
 for PR 24 and one judge pass (results below; the account ended at 86%).
 
 **ReviewBench run 2, judged** (25 PRs, `npm run judge --provider anthropic --model claude-sonnet-5`, 1 round, same
@@ -639,7 +639,7 @@ result of these changes is the run-3 section below.
 
 Same 25 test PRs, same adapter (`--nits`, `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`), image `crucible-rb:r3`
 built at 10df5ca (nit reserve held over the passes, 20 nits per pass, house-style and security nits). Account #18
-(ARMOR loan), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
+(a borrowed account), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
 
 **Two PRs are damaged, not measured.** crucible routes the biggest diffs to `claude-fable-5-2`, and on #18 that model
 answered "You've hit your monthly spend limit" (Opus and Sonnet worked). PR 13 (nebula) failed every pass: 0 comments,
@@ -674,7 +674,7 @@ recall from 20 to 45.5. It covers a copied block (naming both sites), dead code 
 or commented-out code, a re-implemented existing helper (naming its file and line), one thing named two ways, and a
 repeated magic value. The nit verifier must search for uses or read both sites. It is limited to checkable kinds because
 run 2's false maintainability findings were taste (70 of 72 from the house-style comment checks). The run 3 golden
-misses themselves were not read: the judge output was not on this desktop or on blaze-3.
+misses themselves were not read: the judge output was not on this desktop or on the build host.
 
 New eval kind `nit`: `issues` lists planted non-blocking problems, scored by how many a kept nit or finding (any
 severity) hits; a blocking finding there counts as false blocking. These cases run only with `--nits` and stay out of
@@ -697,7 +697,7 @@ small diff, so these cases can catch a regression but can't show a gain. There i
 the claim waits for ReviewBench run 4's maintainability category (run 3: 30.1 on 44 golden). Spend this shift: $5.08
 local eval + about $0.9 over two self-review rounds.
 
-### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (BLAZE verifier-comparison ask), $0 from stored artifacts
+### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (peer reviewer verifier-comparison ask), $0 from stored artifacts
 
 Rule (code-read): a kept item holds up if the Sonnet 5 judge (ReviewBench @ f223ce3) matched it to a golden issue as
 true or read the code at the PR head and judged it true. Same 25 PRs, R3, 1 round as run (PR 1 and 13 partly lost to
@@ -871,7 +871,7 @@ category below 45).
 
 ### 2026-11-15 · security golden issues R3 found and R4 missed (no re-run, $0)
 
-From the stored judge output on blaze-3: ReviewBench @ f223ce3, `runs/r3` (crucible 10df5ca) and `runs/r4` (6dce5d4),
+From the stored judge output on the build host: ReviewBench @ f223ce3, `runs/r3` (crucible 10df5ca) and `runs/r4` (6dce5d4),
 `scoring/results.details.json` sha256 e58bf907a3e1… (r3) and 784ab0cf9d42… (r4); a golden issue counts as found when
 any candidate lists it in `covered_golden_indices`. Same 25 PRs in both runs, 27 golden security TPs.
 
@@ -933,7 +933,7 @@ Baseline for b06cb2a..9451ca3 (prose results count as testing evidence). Populat
 
 ### 2026-11-16 · api-architecture (focus item 1): new optional parameters no real call passes, local A/B
 
-Read first ($0, stored judge output on blaze-3, the same r3/r4 `results.details.json` hashes as above): the 12 golden
+Read first ($0, stored judge output on the build host, the same r3/r4 `results.details.json` hashes as above): the 12 golden
 api-architecture TPs on the 25 PRs, found in r3 / r4 when any candidate lists the index in `covered_golden_indices`.
 R4 found 4 (AY2526S2 #7, PROTRIDER #20, fastimage #6, wirechat #5) and missed 8:
 
@@ -990,7 +990,7 @@ Spend this shift: $2.83 local eval + $3.12 self-review rounds 1-3.
 
 ### 2026-11-16 · one flaw at several sites (`also_at`), from the api-architecture and reliability misses, local A/B + full eval
 
-Read first ($0, the stored judge output on blaze-3, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…, joined
+Read first ($0, the stored judge output on the build host, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…, joined
 to `golden/<pr>.json` by index): the api-architecture misses left after the plumbing-gap change (above) are one-offs
 (return shape, validation contract, a removed feature); none is "a second pattern beside the repo's", which the nits
 paragraph already names. So this shift went to the reliability misses (36 of 58), where one shape repeats:
@@ -1059,7 +1059,7 @@ Counted every stored "Debug statement left in" finding:
 - `~/.crucible/reviews` (525 reviews, 19 repos): 4 fires, all one line, the planted `print("DEBUG ...")` in
   eval case nit-py-maintainability (shop/report.py:21, which expected.json lists). 0 wrong. 0 fires on any real
   upstream review.
-- ReviewBench runs on blaze-3 (r3, r4, nits1, normal, r4-noauth-void; 25 PRs each): 15 fires, all on one PR
+- ReviewBench runs on the build host (r3, r4, nits1, normal, r4-noauth-void; 25 PRs each): 15 fires, all on one PR
   (simnaut_emdash_2), the same 3 lines every run: `console.log("No tracked files found.")` in i18n/build.ts and two
   `console.log("[...] Setup complete: created admin user ...")` lines in OAuth callbacks. The judge scored all 12 judged
   fires (r4-noauth-void has no scoring) `novel_fp`. They are intended logging (a build script's message, server log
@@ -1077,7 +1077,7 @@ no leftover. Whether ReviewBench's novel_fp drops waits for the next run.
 
 ### 2026-11-17 · reliability (focus item: largest category under 45), a nits paragraph, local A/B
 
-Read first ($0, the stored judge output on blaze-3, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…,
+Read first ($0, the stored judge output on the build host, `runs/r4/scoring/results.details.json` sha256 784ab0cf9d42…,
 joined to `golden/<pr>.json` by index; found = any candidate lists the index in `covered_golden_indices`): R4 found 22
 of 58 golden reliability TPs; 36 missed. By hand, by shape:
 
@@ -1134,7 +1134,7 @@ The same two cases were missed in both runs (js-refcount, rated medium; py-race)
 
 **PKCE pair, re-run 2026-11-17 18:08 ET (72212c6, `--cases pkce --no-write`, outputs read in eval/last-run.json):** `py-pkce-unchecked` caught: critical at authsrv/server.py:31, "token() accepts code_verifier but never verifies it", which is the planted line (token() at 31–37 never reads `code_verifier`); plus an important at :21 (required positional PKCE args break the API) and a low at :23 (challenge format unchecked); 1 true finding dropped by the verifier. `clean-py-pkce-enforced`: 0 blocking; a medium at :28 (PKCE required for all clients) and a low at :13 (bad input raises instead of invalid_grant), both fair and non-blocking. $0.919 for the pair. n=1 each, too few to quote; the 15:05 caught/clean result now has a read output behind it.
 
-## 2026-11-18: absence findings answered FIXED, then re-raised (BLAZE two-anchor ask, read-only, $0)
+## 2026-11-18: absence findings answered FIXED, then re-raised (peer reviewer two-anchor ask, read-only, $0)
 Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each project's branches.json for round order). An absence finding is one `absence_anchor()` returns non-None for (model `anchor_files` or an `ABSENCE_RX` title).
 
 | | count |
@@ -1146,11 +1146,11 @@ Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each projec
 | kept findings re-checked because their anchor changed (`anchor_changed`) | 40 |
 | of those 40, answer carried | 12: 7 deferred, 5 refuted, 0 fixed |
 
-So the silent FIXED carry BLAZE describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%) vs BLAZE's 3 of 94; different units (BLAZE counts followed findings, this counts FIXED answers), so no ranking.
+So the silent FIXED carry the peer reviewer describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%); the peer reviewer's own count uses a different unit (followed findings, not FIXED answers), so no comparison or ranking.
 
-### 2026-11-18 · BLAZE's three never-found classes as eval cases: crucible already finds them at fixture size ($2.80)
+### 2026-11-18 · the peer reviewer's three never-found classes as eval cases: crucible already finds them at fixture size ($2.80)
 
-ARMOR's 11-18 draw named three classes behind 4 of 5 serious misses (BLAZE's own engine): (a) code in one file
+A partner team's 11-18 draw named three classes behind most serious misses of the peer reviewer's own engine: (a) code in one file
 relying on what another file says it returns, broken without a signature change; (b) a denylist an odd spelling gets
 past; (c) a missing value treated like an empty one, or the reverse. The cases were written from the class names
 alone. Each fixture's own tests pass and each bug was reproduced by hand before any review ran (a login order 900, 2

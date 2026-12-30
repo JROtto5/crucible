@@ -107,9 +107,9 @@ def main(argv=None):
             "candidates_T": sum(c["side"] == "T" for r in rows for c in r["candidates"]),
             "band": band,
             "outcome": ("register one lever arm" if band == "lever" and u_rate > t_rate else
-                        "noise (U not above floor): NOTES line + BLAZE answer, no lever" if band == "lever" else
-                        "NOTES line + BLAZE answer only, no lever" if band == "answer-only" else
-                        "no incremental loss found on the resolvable heads; NOTES line + BLAZE count"),
+                        "noise (U not above floor): NOTES line + peer-reviewer answer, no lever" if band == "lever" else
+                        "NOTES line + peer-reviewer answer only, no lever" if band == "answer-only" else
+                        "no incremental loss found on the resolvable heads; NOTES line + peer-reviewer count"),
             "mde_sign_test": f"{k}/{len(rows)} heads with a held-up U finding vs the 10/12 bar"}
     text = json.dumps(out, indent=1)
     if a.out:

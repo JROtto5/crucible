@@ -166,7 +166,7 @@
   "candidates_U": 0,
   "candidates_T": 0,
   "band": "none",
-  "outcome": "no incremental loss found on the resolvable heads; NOTES line + BLAZE count",
+  "outcome": "no incremental loss found on the resolvable heads; NOTES line + peer-reviewer count",
   "mde_sign_test": "0/12 heads with a held-up U finding vs the 10/12 bar"
  }
 }

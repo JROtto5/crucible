@@ -21,7 +21,7 @@ Flaws of the rule as first run, reported beside it, not fixed in it:
   - a conditional "even if the gap is real, ..." matches as if it said the claim holds; `holds_gated` is holds_wb
     with at least one match that has no "even if" earlier in its own sentence (sentence = text after the last
     . ; ! or ? followed by a space or the end, before the match). Its `unique` figure (deduped, word-bounded, not
-    conditional) is the rate to quote and the one BLAZE agreed to run (exchange 2026-12-03)."""
+    conditional) is the rate to quote and the one the peer reviewer agreed to run (exchange 2026-12-03)."""
 import glob, json, os, re, sys
 from collections import Counter
 

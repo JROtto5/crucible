@@ -6,8 +6,8 @@ ask (paid, <= $9, run where the `claude` CLI is): for each of the 6 PRs, one cal
 effort high, util.TOOLS_READ, kind "site") in <repos>/<owner>_<repo> checked out at the PR head, given the fixed
 PROMPT, then the PR's title, body and unified diff (whole, no cut: the registration fixes none) and the stored run's
 kept findings and nits as settled sites. Inputs come from <work>/.try-agent-<run>/{pr,out}/<key>/ (pr.json,
-diff.patch, review.json as stored on blaze-3). Writes eval/replays/data/site_check.json after each call. A repo no
-longer on GitHub (ia-dev-environment) is checked out as one commit of `git archive <head>` from the blaze-3 copy, its
+diff.patch, review.json as stored on the build host). Writes eval/replays/data/site_check.json after each call. A repo no
+longer on GitHub (ia-dev-environment) is checked out as one commit of `git archive <head>` from the build host copy, its
 tree hash checked equal to the head's, with the head SHA in .git/site_check_head; such a record is marked
 `tree_only_checkout` (no history for git log/blame).
 
