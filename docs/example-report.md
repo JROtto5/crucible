@@ -130,7 +130,8 @@ This round followed a one-line doc comment edit and a reworded PR body. The issu
 ```
 
 That came from `crucible waive "issue linked" "self-found; ghorg needs no issue before a PR (CONTRIBUTING), same as merged #730" --repo ~/src/ghorg`.
-A waiver needs a reason of at least 20 characters, and the report prints it, so a reader can disagree with it. It
+A waiver belongs to the branch it was made on (on a detached checkout, to that one commit, so a new commit needs its
+own). It needs a reason of at least 20 characters, and the report prints it, so a reader can disagree with it. It
 doesn't make the ❌ disappear silently.
 
 One new low finding was kept, `CR-4dd616e2` at `scm/gitea.go:186`: the PR body said `" , "` is now treated like an unset
