@@ -2018,8 +2018,8 @@ EXEC_NOTE_END = "under a fresh temp dir."
 # CRUCIBLE_KEEP_PRE (default on; eval/NOTES 2026-12-30): a finding that conceded caused_by_this_change=false is already a
 # capped non-blocking note (apply_honesty), so the causation gate only dropped true defects (7 of 9 in a week, 028c14e).
 # Picked before interpolation: a regex over the finished prompt could rewrite a quoted copy in the code region instead.
+# The 8 spaces match the template's indent, so dedent leaves the off prompt byte-identical to before the knob.
 KEEP_RULE = "Keep the claim only if it survives AND is caused by this change\n        AND is reachable in real use."
-KEEP_RULE_RX = re.compile(r"Keep the claim only if it survives AND is caused by this change\s+AND is reachable in real use\.")
 KEEP_PRE_RULE = ("Keep the claim if it survives AND is reachable in real use. The reviewer already marked it as NOT "
                  "caused by this change: it is listed as a non-blocking, pre-existing note at low severity and can't "
                  "block the change, so do not drop it for predating the change.")
