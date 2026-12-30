@@ -5409,7 +5409,7 @@ The only review since 21:00 (pygit2 @ 5caefa4, $0.23, GREEN) raised 1 finding an
 **Outcomes.** N, K1, K2, K3 all met: the knob defaults on (`CRUCIBLE_KEEP_PRE=0` turns it off), with tests, CHANGELOG and self-review GREEN. N fails: written off here with the rate, no paid step. K1 or K2 fails: written off with the counts, knob stays off. K3 fails: no effect attributable to the knob, written off.
 
 ## 2026-12-30 03:3x ET · CRUCIBLE_KEEP_PRE: all four bars met; default on
-Registered at 90984dd before any count or call. Read with `eval/replays/pre_drops.py --noise` ($0) and `eval/replays/keep_pre_replay.py` (paid, **$0.29** of the $3 cap; output `eval/replays/data/keep_pre_replay_1230.json`).
+Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any count or call. Read with `eval/replays/pre_drops.py --noise` ($0) and `eval/replays/keep_pre_replay.py` (paid, **$0.29** of the $3 cap; output `eval/replays/data/keep_pre_replay_1230.json`).
 - **N: met.** 90 unique (repo, id) conceded drops over 595 upstream reviews = **0.151** per review (bar ≤ 0.2), spread over 20 repos (MangoHud 10, colyseus/schema 9, three-mesh-bvh 9, lutris 9, pygit2 9, ...). An upper bound: it assumes every one would now be kept.
 - **K1: met, 7 of 7** "survived" ids kept with the knob on (bar ≥ 5). All on the Haiku tier at high confidence, each evidence naming the code that shows the defect (e.g. CR-0f0e3319: payload allocated at src/filter.c:427, not freed on the Passthrough path).
 - **K2: met, 0 of 2** refuted ids kept (CR-288d7e23, CR-e01704a1), both still refuted on the facts at the cited line.
