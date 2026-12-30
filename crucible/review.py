@@ -2015,6 +2015,23 @@ NO_EXEC_NOTE = ("Do the falsification test by reading only: this review runs wit
                 "tracked files.")
 EXEC_NOTE_START = "Do the falsification test for real:"
 EXEC_NOTE_END = "under a fresh temp dir."
+# CRUCIBLE_KEEP_PRE (eval/NOTES 2026-12-30): a finding that already set caused_by_this_change=false is listed as a capped,
+# non-blocking note (apply_honesty), so the verifier's causation gate only removed true defects: in 12-22..12-29, 7 of
+# 9 such drops were true at HEAD and dropped for predating the change (028c14e; MangoHud, ghorg, pygit2). With the knob
+# on, the verifier is asked whether it survives and is reachable, not who caused it. On by default since its registered
+# bars passed (12-30 replay: 7 of 7 true ones kept, 0 of 2 refuted ones, 7 of 7 still dropped with it off).
+# CRUCIBLE_KEEP_PRE=0: the prompt is byte-identical to the one before the knob.
+# a regex: the prompt's indent after dedent depends on the code region (a column-0 line leaves the rest indented)
+KEEP_RULE_RX = re.compile(r"Keep the claim only if it survives AND is caused by this change\s+AND is reachable in real use\.")
+KEEP_PRE_RULE = ("Keep the claim if it survives AND is reachable in real use. The reviewer already marked it as NOT "
+                 "caused by this change: it is listed as a non-blocking, pre-existing note at low severity and can't "
+                 "block the change, so do not drop it for predating the change.")
+
+
+def keep_pre_on():
+    """CRUCIBLE_KEEP_PRE (default on; 0/false/no/off turns it off): the verifier doesn't judge causation for a finding
+    that conceded it. Unset or empty is the default."""
+    return os.environ.get("CRUCIBLE_KEEP_PRE", "").strip().lower() not in ("0", "false", "no", "off")
 
 
 def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=False, scope="", measured="", release=""):
@@ -2046,6 +2063,8 @@ def verify_prompt(f, code, since="", draft_label=None, argument=False, no_exec=F
         a = prompt.index(EXEC_NOTE_START)
         b = prompt.index(EXEC_NOTE_END) + len(EXEC_NOTE_END)
         prompt = prompt[:a] + NO_EXEC_NOTE + prompt[b:]
+    if f.get("caused_by_this_change") is False and keep_pre_on():
+        prompt = KEEP_RULE_RX.sub(lambda m: KEEP_PRE_RULE, prompt, count=1)
     if measured:        # after dedent: the quoted draft lines start at column 0
         prompt = prompt.replace("Code around the cited line at HEAD:", measured + "Code around the cited line at HEAD:", 1)
     if not argument:    # byte-identical to the prompt before the flag existed, so cached verdicts still match
@@ -2710,6 +2729,7 @@ def review_inputs(repo, base, draft=None, no_exec=False, nits=False, lens=False,
     two |= {"first_pass": "single"} if first_pass_mode() == "single" else {}
     two |= {"review_effort": review_effort()} if review_effort() != "high" else {}
     two |= {"probe_net": "off"} if not no_exec and probe_net_off() else {}
+    two |= {"keep_pre": True} if keep_pre_on() else {}      # absent on every review stored before the knob: it was off
     if lens:                                           # a lens never reads the draft, so it can't depend on it
         return {"base": base, "draft": None, "draft_sha": None, "lens": True,
                 **({"no_exec": True} if no_exec else {}), **({"nits": True} if nits else {}), **au, **two}
@@ -2806,6 +2826,9 @@ def stale_inputs(prev, inputs):
     if bool(inputs.get("verify_batch")) != bool(old.get("verify_batch")):   # either way: another keep rule
         return ("it was verified " + ("one finding per call" if inputs.get("verify_batch") else "in batches, kept unless disproved")
                 + " (CRUCIBLE_VERIFY_BATCH=" + ("1" if inputs.get("verify_batch") else "0") + " now)")
+    if bool(inputs.get("keep_pre")) != bool(old.get("keep_pre")):       # either way: another keep rule
+        return ("it was verified " + ("with" if old.get("keep_pre") else "without") + " the pre-existing keep rule"
+                + " (CRUCIBLE_KEEP_PRE=" + ("1" if inputs.get("keep_pre") else "0") + " now)")
     if inputs.get("first_pass") != old.get("first_pass"):     # either way: another first pass, not a superset
         return ("its first pass was " + ("chunked" if inputs.get("first_pass") else "one single-context call")
                 + " (CRUCIBLE_FIRST_PASS=" + (inputs.get("first_pass") or "chunked") + " now)")
