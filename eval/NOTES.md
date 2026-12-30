@@ -5479,3 +5479,23 @@ totals only. No held-out figure was read before this entry, apart from R8's stor
 - **Held-out:** the pick needs a fresh run on the 50 (≈ 50 × its $/PR + the judge; cp-med's config ≈ $100+). **That is over this
   study's $25 cap, so Part R reports no held-out number today.** The run is registered for johnr's go with its price, and no default
   changes on TRAIN numbers.
+
+## 2026-12-30 16:3x ET · mc-1230 Part V read (held-out, totals only, $0): **all four bars pass → the default verifier is Haiku 5.5 alone**
+`model_compare.py --heldout --haiku-verify r8h50` (registration b74a1b79, pushed 21:14Z, before this read). Totals only. No key,
+title or per-PR line was printed or read. This is the held-out 50's 5th use, and the count goes with the number.
+| held-out 50 (R8's stored verdicts) | high P / R / F1 | high micro R | high micro P | FP (worst case) | list $/PR |
+|---|---|---|---|---|---|
+| current: Haiku tier, then Sonnet | 94.4 / 39.4 / 55.6 | 22/60 [25.6, 49.3] | 19/20 | 8.8% | 2.65 |
+| **Arm V: Haiku alone** | 94.4 / 39.4 / 55.6 | 22/60 | 19/20 | 8.8% (**9.6%**: 9 blind-spot findings charged as FP) | **2.29 (−13.6%)** |
+Bars: V1 22 ≥ 22 PASS; V2 19/20 ≥ 19/20 PASS; V3 9.6 ≤ 9.8 PASS; V4 2.29 ≤ 2.385 PASS. Haiku's verdict drops 5 judge candidates, none of them a
+credited high item. (The list $ is 2.65, not the 2.46 logged 11-25, because the stored tokens include some Fable at list.)
+**What this is and isn't.** It is a non-inferiority result plus a cost cut, not a quality gain. The quality numbers are equal by
+construction wherever Haiku and Sonnet agreed. Noise rule (the peer reviewer's 12-30 precision method, adopted here: size the test
+before claiming one version beats another): on these 60 paired high items, a gain needs ≥ 6 one-way discordant items (sign test,
+p < 0.05), and an unpaired comparison of two runs detects only ≈ 25 points (≈ 15 items) at 80% power. Arm V has 0 discordant items, so
+it neither wins nor loses on quality. Its cost cut is not a model draw: it is the Sonnet strong-verify spend, which the arm doesn't make.
+The risk the replay can't see is the 9 blind-spot findings (Sonnet dropped them, Haiku alone keeps them, never judged), and V3 charges
+them all. A finding that blocks the verdict now rests on Haiku alone, with the same tools and effort. It used to always escalate.
+**Shipped as registered** (this PR): `review.VERIFY_DEFAULT = claude-haiku-5-5`; Sonnet when Haiku reviews or wrote the change; the nit
+verifier stays Sonnet; `CRUCIBLE_VERIFY_MODEL=sonnet` restores the tiers. Watch (registered): a hand read of the first 10 kept
+findings in upstream reviews after the merge, k/10 written here; under 8 that hold up turns the default back.

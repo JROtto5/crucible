@@ -4,7 +4,7 @@ The eval set's planted bugs can't say how a reviewer does on the changes we actu
 stored full review rounds (not incremental ones) whose code findings the author has since answered, once per
 reviewer model, at the commit and base they were reviewed at. Answers are the labels: fixed, deferred or
 declined = held up, refuted = a false alarm. Each arm runs the whole pipeline as `review` would pick it for that reviewer (the verifier is
-the next model in the preference list), so an arm is a configuration crucible would really run.
+Haiku 5.5 alone unless Haiku reviews the change, `review.pick_models`), so an arm is a configuration crucible would really run.
 
 Findings get their ids from their titles, so a finding another model words differently has a different id. A replayed
 finding matches a labelled one when it is on the same file and close to the same line, with some wording in common
