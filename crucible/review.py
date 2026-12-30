@@ -2645,7 +2645,7 @@ def later_touched(dropped, ranges, files_changed=()):
     later"); one never touched is probably a right drop. Touched is not fixed: an unrelated edit nearby counts too, so
     this is an upper bound on verifier misses, never a count of them. Dropped by rule (never judged) and scanner or
     style items are left out. Before this, a touched drop vanished from the record (split_prev only keeps the carried
-    ones), so the two could not be told apart (the peer reviewer 11-23 ask 2: 950 of 1,958 drops were unaccounted for)."""
+    ones), so the two could not be told apart (peer reviewer 11-23 ask 2: 950 of 1,958 drops were unaccounted for)."""
     out, files_changed = [], set(files_changed)
     for f in dropped:
         vf = f.get("verification") or {}

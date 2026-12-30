@@ -242,7 +242,7 @@ def _failures(path, include_self, project, since, until):
 
 
 # When the spend ledger started tagging a fallback retry's line with fallback_from (80f8e89). Before it, a fallback
-# left no mark in the ledger, so its count there is not recorded, not 0 (the peer reviewer lesson, 2026-12-20).
+# left no mark in the ledger, so its count there is not recorded, not 0 (peer-reviewer lesson, 2026-12-20).
 FALLBACK_TAGGED = "2026-12-20T02:34:40-05:00"
 
 
@@ -464,7 +464,7 @@ def _tail(vals):
 
 
 def spread(reviews):
-    """Cost and wall time per review as median, p90 and max (the peer reviewer 12-13: a median, or the table's mean, alone reads
+    """Cost and wall time per review as median, p90 and max (peer reviewer 12-13: a median, or the table's mean, alone reads
     healthy while the tail is the problem). Same reviews as the $/rev mean. Wall time needs both `started` and
     `finished`; a review missing one, or finishing before it started, is counted apart, never as 0 s."""
     label = lambda repo, rev: f"{repo.replace('__', '/', 1)} @ {str(rev.get('sha') or '?')[:7]}"
@@ -523,7 +523,7 @@ CLOCKS = {"window": "finish time (start time for a record without one)",
 
 def clocks_line(w):
     """Window, Failed, Started-not-finished and Model spend each filter by a different event time; on a windowed read, say which
-    (the peer reviewer 2026-12-15: key every count to one event time, or name the clock). All are in the reader's zone: a stamp
+    (peer reviewer 2026-12-15: key every count to one event time, or name the clock). All are in the reader's zone: a stamp
     written in another zone is converted (`local_stamp`), a lock's mtime is an instant."""
     if not windowed(w):
         return None
@@ -630,7 +630,7 @@ def no_work_line(w):
 
 
 def partial_line(w):
-    """Reviews that ran without part of their input (the peer reviewer 12-10: count every skip in the output). Their findings
+    """Reviews that ran without part of their input (peer reviewer 12-10: count every skip in the output). Their findings
     stay in the held figure; this line says how many there were. Reviews with no model work have their own line and
     are left out of both counts here."""
     part, worked = w.get("partial") or [], w["in_window"] - len(w.get("no_work") or [])
@@ -642,7 +642,7 @@ def partial_line(w):
 
 
 def unreadable_line(w):
-    """Stored records stats could not read (the peer reviewer 12-12: one bad item is a logged skip, never a stop). A review.json
+    """Stored records stats could not read (peer reviewer 12-12: one bad item is a logged skip, never a stop). A review.json
     that is cut short, not JSON, or not an object is left out of every figure above, at any date, since its date
     can't be read either; so are an unreadable answers.json's answers and failures.jsonl / spend.jsonl lines that are not objects.
     Files are scoped by their project folder like any review; a failure or spend line that isn't an object names no

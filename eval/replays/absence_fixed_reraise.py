@@ -11,7 +11,7 @@ or answer has `carried_from` naming the fixed round) is reported apart as `carri
   reconstruction of the 11-18 count's "similar title in the same file" rule; that script was never saved, so the
   threshold is ours, not the original's.
 --all: every kept model finding, not only absence findings (like-for-like with the peer reviewer's all-findings 12-21 13:00Z count).
---until ISO: end the window there instead of now (the peer reviewer 12-22 ask: 30 days to 2026-12-22 00:00Z). A round done after it
+--until ISO: end the window there instead of now (peer reviewer 12-22 ask: 30 days to 2026-12-22 00:00Z). A round done after it
 is invisible, as a fixed round and as a next round, so the rounds are the store's as of then. A round is dated by its own
 `finished` stamp (stats.when, which reads a legacy naive stamp with stats._written), not review.json's mtime: `crucible
 answer` rewrites review.json when an answer flips the verdict, hours after the round finished (self-review CR-6ce7e1c9).

@@ -133,7 +133,7 @@ def partial(g):
 
 def find_clones(names, bases):
     """Full local clones whose directory name contains a project name (case-insensitive); partial clones skipped.
-    node_modules and *-work (another team's tree on the shared host) are pruned, never entered."""
+    node_modules and any `*-work` directory (other teams' working trees on a shared host) are pruned, never entered."""
     out = collections.defaultdict(list)
     for base in bases:
         r = subprocess.run(["find", base, "-maxdepth", "5", "(", "-name", "node_modules", "-o", "-name", "*-work", ")",
