@@ -5422,3 +5422,7 @@ Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any coun
 ## 2026-12-30 14:4x ET · CRUCIBLE_KEEP_PRE progress (COMMITMENTS:1180/1187)
 - `eval/replays/pre_drops.py --kept` (default since 119f719, 03:05 ET): **0 kept pre-existing notes**, so the k/10 hand read has n = 0 of 10 and stays open (due 2027-01-06).
 - Newest stored review at 14:4x ET: libgit2/pygit2 @ 6c16849, finished **06:17 ET** (12:17+01:00). Upstream reviews since the knob went on: 3 (pygit2 362389f, b077953, 6c16849), all with `keep_pre` in their inputs, 2 findings in all, **none with `caused_by_this_change: false`**. So the knob has not been tested yet: there was no conceded finding for it to keep or drop. `pre_drops.py --since 2026-12-30T03:05` prints 0 conceded drops as well.
+
+## 2026-12-30 18:0x ET · CRUCIBLE_KEEP_PRE: first kept pre-existing note (COMMITMENTS:1188/1180)
+- The review gap is over: upstream reviews finished again from 15:xx ET (`crucible stats --since 2026-12-30T15:00`: 7 reviews, newest 17:15 ET), so no lane-log cause is needed.
+- `eval/replays/pre_drops.py --kept` at 18:0x ET: **1** kept pre-existing note since the knob went on (03:05 ET): HeroicGamesLauncher @ 625bab4, CR-f1526458, `src/frontend/screens/Library/index.tsx:699`, low, verification verified, review finished 15:25 ET (built by d04ce8d). The k/10 hand read (1180) is at n = 1 of 10, not yet read; no rate.
