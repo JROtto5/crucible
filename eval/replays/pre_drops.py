@@ -8,7 +8,11 @@ Default window: 028c14e's (reviews finished 12-22 18:00 to 12-29 18:00 ET), whic
 Times are the reader's zone, like stats. Read-only, $0.
 
 --noise: bar N of the CRUCIBLE_KEEP_PRE registration (eval/NOTES 2026-12-30 02:5x ET): over the whole store (no window), unique
-(repo, id) conceded drops per finished upstream review (JROtto5__crucible excluded). An upper bound on the notes the knob adds."""
+(repo, id) conceded drops per finished upstream review (JROtto5__crucible excluded). An upper bound on the notes the knob adds.
+
+--kept: COMMITMENTS:1180/1186. Distinct kept findings (by id) with `caused_by_this_change: false` and verification status
+`verified`, in reviews finished in the window; the default --since is 119f719 (CRUCIBLE_KEEP_PRE on, 2026-12-30 03:05 ET) and
+the default --until is now. These are the notes the k/10 hand read scores."""
 import argparse, glob, json, os, sys
 from datetime import datetime
 
@@ -44,6 +48,27 @@ def conceded(store, lo, hi, hand=HAND):
     return list(seen.values())
 
 
+def kept(store, lo, hi):
+    seen = {}
+    for p in sorted(glob.glob(os.path.join(store, "*", "*", "review.json"))):
+        try:
+            r = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        t = S.when(r)
+        if t is None or not (lo <= _t(t) < hi):
+            continue
+        repo = p.split(os.sep)[-3]
+        for f in r.get("findings") or []:
+            if f.get("source") != "review" or not f.get("id") or f.get("caused_by_this_change") is not False:
+                continue
+            if (f.get("verification") or {}).get("status") != "verified":
+                continue
+            seen.setdefault(f["id"], {"id": f["id"], "repo": repo, "file": f.get("file"), "line": f.get("line"),
+                                      "severity": f.get("severity")})
+    return list(seen.values())
+
+
 def noise(store):
     revs, seen = 0, set()
     for p in sorted(glob.glob(os.path.join(store, "*", "*", "review.json"))):
@@ -65,10 +90,21 @@ def noise(store):
 def main(argv=None):
     a = argparse.ArgumentParser()
     a.add_argument("store", nargs="?", default=os.path.expanduser("~/.crucible/reviews"))
-    a.add_argument("--since", default="2026-12-22T18:00")
-    a.add_argument("--until", default="2026-12-29T18:00")
+    a.add_argument("--since", default=None)
+    a.add_argument("--until", default=None)
     a.add_argument("--noise", action="store_true")
+    a.add_argument("--kept", action="store_true")
     o = a.parse_args(argv)
+    if o.kept:
+        lo = _t(o.since or "2026-12-30T03:05:49")
+        hi = _t(o.until) if o.until else datetime.now().astimezone()
+        rows = kept(o.store, lo, hi)
+        for r in rows:
+            print(f'{r["id"]}  {r["repo"]}  {r["file"]}:{r["line"]}  severity={r["severity"]}')
+        print(f"{len(rows)} kept pre-existing notes (verified, caused_by_this_change false) since {lo:%Y-%m-%d %H:%M}")
+        return {"n": len(rows), "rows": rows}
+    o.since = o.since or "2026-12-22T18:00"
+    o.until = o.until or "2026-12-29T18:00"
     if o.noise:
         n = noise(o.store)
         print(f'{n["unique"]} unique conceded drops over {n["reviews"]} upstream reviews = {n["per_review"]} per review (bar N: <= 0.2)')
