@@ -1840,8 +1840,8 @@ class TestClaudeCall(unittest.TestCase):
                           ("prep", "o__p", "verify", "m", None, False), ("prep", "o__p", "verify", "m", 0.1, False)])
 
     def test_a_fallback_retry_is_tagged_in_the_spend_ledger(self):
-        """The peer reviewer 2026-12-20 technique 1 (count a fallback's answers, not its attempts): their per-model fallback ran
-        798 times and answered 0. The retry's ledger line names the model it left, so stats can say how many answered;
+        """The peer reviewer 2026-12-20 technique 1 (count a fallback's answers, not its attempts): a fallback can run many
+        times and answer none. The retry's ledger line names the model it left, so stats can say how many answered;
         the first call's line carries no tag."""
         import json
         from unittest import mock
@@ -2098,7 +2098,7 @@ class TestIncremental(unittest.TestCase):
         self.assertTrue(all("carried_from" not in f and f["reverified_from"] == "f" * 10 for f in touched))
 
     def test_absence_finding_reverified_when_its_anchor_changes(self):
-        # ROADMAP item 1 (the peer reviewer exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
+        # ROADMAP item 1 (peer-reviewer exchange 2026-11-05): "no test for X" cites X, but the fix lands in a test file, so
         # its own lines never change. It is re-verified when its anchor changed, and carried otherwise.
         prev = [{"source": "review", "file": "r.py", "line": 9, "title": "Guard is subtle", "anchor_files": ["t.py"]},
                 {"source": "review", "file": "r.py", "line": 9, "title": "Docs gap", "anchor_files": ["README.md"]},
@@ -5212,7 +5212,7 @@ class TestStats(unittest.TestCase):
 
 
 class TestStatsWindow(unittest.TestCase):
-    """The peer reviewer exchange 2026-11-07: a query over a store that stopped being written returns zero rows, and "0 reviews"
+    """peer-reviewer exchange 2026-11-07: a query over a store that stopped being written returns zero rows, and "0 reviews"
     reads as a quiet day. `stats --since` reports what it read and says "no data" instead of printing zeros."""
     @staticmethod
     def _store(root, sha, finished, findings=(), answers=None, cost=1.0, repo="o__p"):
@@ -5349,7 +5349,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("Started, not finished: 0", ST.report(ST.collect(root, since="2099-01-01")))  # no-data path
 
     def test_failed_reviews_survive_a_later_round_and_show_in_stats(self):
-        """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (the peer reviewer
+        """review.json keeps only a commit's last round, so a failure retried to `done` vanished from the store (peer reviewer
         12-12 asked for FAILED per ET day; 1,138 stored reviews all read `done`). failures.jsonl only grows: a failed
         round stays counted after the retry, the window splits it like any review, and before the record starts the
         count is "not recorded", never 0."""
@@ -5574,7 +5574,7 @@ class TestStatsWindow(unittest.TestCase):
             self.assertIn("1 spend line", ST.unreadable_line(w))
             self.assertEqual({k: w["spend"]["fallbacks"][k] for k in ("calls", "answered")}, {"calls": 0, "answered": 0})
             self.assertNotIn("fallback", line(since="2029-01-01T00:00:00"))           # tagged window, no retry: nothing to say
-            with open(os.path.join(root, U.SPEND), "a") as fh:                         # the peer reviewer 12-20: answers, not attempts
+            with open(os.path.join(root, U.SPEND), "a") as fh:                         # The peer reviewer 12-20: answers, not attempts
                 fh.write('{"time": "2026-12-19T10:00:00", "cmd": "review", "project": "o__p", "kind": "review", '
                          '"model": "o", "fallback_from": "f", "cost_usd": 0.4, "ok": true}\n'
                          '{"time": "2026-12-19T10:05:00", "cmd": "review", "project": "o__p", "kind": "verify", '
@@ -6971,7 +6971,7 @@ class TestBodyWordsSkipsFoldedCode(unittest.TestCase):
 
 
 class TestTokenMetering(unittest.TestCase):
-    """The peer reviewer exchange 2026-11-09: the shared headline is tokens per held-up finding. Each model call's usage is kept
+    """peer-reviewer exchange 2026-11-09: the shared headline is tokens per held-up finding. Each model call's usage is kept
     per model, summed into review.json (review passes vs verification), and `stats` prints tokens per review and per
     held-up finding. A review without complete counts is "not recorded", never 0."""
 
@@ -8315,7 +8315,7 @@ class TestModelReplay(unittest.TestCase):
 
 
 class TestMigrationOrder(unittest.TestCase):
-    """The peer reviewer escape 2026-11-10: a new migration numbered below one already applied ran out of order on replay."""
+    """peer-reviewer escape 2026-11-10: a new migration numbered below one already applied ran out of order on replay."""
 
     def _files(self, repo):
         return D.parse(sh(repo, "git", "diff", "main...HEAD"))
@@ -8477,7 +8477,7 @@ class TestSinceNote(unittest.TestCase):
 
 
 class TestSymbolCollisions(unittest.TestCase):
-    """The peer reviewer escape #1 (idea only): two changes each GREEN on their own redefined the same SQL function."""
+    """peer-reviewer escape #1 (idea only): two changes each GREEN on their own redefined the same SQL function."""
 
     FN = "CREATE OR REPLACE FUNCTION public.add_user(n text) RETURNS void AS $$ select 1 $$ LANGUAGE sql;\n"
 
@@ -8666,7 +8666,7 @@ class TestSymbolCollisions(unittest.TestCase):
 
 
 class TestGeneratedOutputs(unittest.TestCase):
-    """The peer reviewer escape #3 (idea only): a hand edit to a generated file passed review and was overwritten by the next
+    """peer-reviewer escape #3 (idea only): a hand edit to a generated file passed review and was overwritten by the next
     codegen run; an input changed without its generated output."""
 
     GO_HDR = "// Code generated by protoc-gen-go. DO NOT EDIT.\n// source: api/user.proto\n\npackage api\n"
@@ -15018,7 +15018,7 @@ class TestReleaseNote(unittest.TestCase):
 
 class TestKnobs(unittest.TestCase):
     """crucible/knobs.py: a review stops before any model work on a setting value its parser gives no meaning to, so an
-    eval arm can't run the default under the arm's name (the peer reviewer 12-06 §3, "a bad value fails closed")."""
+    eval arm can't run the default under the arm's name (peer reviewer 12-06 §3, "a bad value fails closed")."""
     _f = staticmethod(TestSecondSeat._f)
 
     def test_table_matches_the_names_the_code_reads(self):
@@ -15860,6 +15860,13 @@ class CarriedLineTests(unittest.TestCase):
             return out.getvalue()
         self.assertIn(f"hit0 {QUOTE_N - 1}/{QUOTE_N - 1} too few to quote", run(QUOTE_N - 1))
         self.assertIn(f"hit3 {QUOTE_N}/{QUOTE_N} Wilson95", run(QUOTE_N))
+
+    def test_clone_search_never_enters_work_trees_or_node_modules(self):
+        base = os.path.join(self.root, "search")
+        for d in ("proj", "team-work/proj", "node_modules/proj", "work/proj2"):
+            os.makedirs(os.path.join(base, d, ".git"))
+        found = self.m.find_clones(["proj"], [base])
+        self.assertEqual(sorted(found["proj"]), sorted([os.path.join(base, "proj"), os.path.join(base, "work", "proj2")]))
 
 
 class FviResolveCheckTests(unittest.TestCase):

@@ -194,7 +194,7 @@ for the rest. Labels: 4 held up, 2 refuted, all raised by Opus in the stored rou
   first try. The stopped try's Lutris arm and its unfinished supavisor arm are not metered (killed before review.json
   was read), at most $1.60 at the $0.80 cap. Total ≤ $7.40, within the ≤$8 commitment.
 
-## 2026-11-10 · the 5 reviewer-replay pairs by change shape (another agent routing ask, $0)
+## 2026-11-10 · the 5 reviewer-replay pairs by change shape (partner routing ask, $0)
 
 The 5 pairs above, re-bucketed with `model-replay`'s new by-shape breakdown (`modelreplay.shape`: kind by production
 files, i.e. outside tests and docs; size by production lines added + deleted, merge-base..head). Computed from the
@@ -247,7 +247,7 @@ the newest labelled full round of each project. Read-only verification (--no-exe
   when ≥20 paired rounds exist; the eval arm (0d50436) also couldn't tell them apart at n=28.
 - Spend: $5.78 for the 10 arms.
 
-## 2026-11-10 · prompt caching off for tool-less calls (the peer reviewer 11-10 technique), A/B
+## 2026-11-10 · prompt caching off for tool-less calls (peer reviewer 11-10 technique), A/B
 
 Every model call site (code read): tool loops, which re-read their prompt on every turn and keep caching: the review
 pass (review.py `run_review`), verification (both tiers, `TOOLS_RUN`), `polish`, `prep` and `reply` (`TOOLS_READ`).
@@ -296,7 +296,7 @@ So shares are approximate; the per-kind $ in `tokens_by_kind` is the CLI's own f
 
 Read: cache writes are the largest line in every kind (34-61% of $), but every kind here is a tool loop that re-reads
 its writes (the upstream review pass read 8x the tokens it wrote), so turning caching off there would price those
-reads at full input. the peer reviewer technique only fits one-turn calls with no tools: in a review that is salvage alone
+reads at full input. The peer-reviewer technique only fits one-turn calls with no tools: in a review that is salvage alone
 (learn/style/polish run outside reviews). Next (commitment due 11-11 07:00): read salvage's own write/read split from
 `tokens_by_kind` once metered reviews have it, and A/B `DISABLE_PROMPT_CACHING=1` on the no-tools calls only.
 
@@ -322,13 +322,13 @@ Verdict: not shipped to the review path. The ship rule (no fixed/deferred findin
 | (11-09) Opus 5.5 review + verify | 27/28 [82%, 99%] | 0/12 | 6 | $8.29 | $0.61 | 13.4 min |
 
   Sonnet missed js-refcount once (r2), the same known medium-severity case the Opus pick missed on 11-09; every bug was found at some severity in both runs. All recall intervals overlap: at n=28 the eval can't tell Sonnet and Opus reviewers apart, and cost per caught bug is within 15%. Decision: no reviewer change from the eval. What the eval can't test is the reason for the different-model rule (Opus reviewing Opus-written code), because the cases aren't Opus-written; that part still needs the paired upstream replay (11-11 item).
-- **2026-11-10, Fable 5.2 as reviewer (the peer reviewer exchange: their #223 found Fable 5.2 raised more of BrianC's misses at 2.3x cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
+- **2026-11-10, Fable 5.2 as reviewer (peer-reviewer exchange: their own run found Fable 5.2 raised more misses at a higher cost).** Same 20 cases, 2 runs pooled, `--review-model claude-fable-5-2`, default verify tiers, `--jobs 3`, not written to history.
 
 | reviewer | recall (blocking sev) | false blocking | true dropped | $/set | $/caught bug | wall/set |
 |---|---|---|---|---|---|---|
 | Fable 5.2 review | 27/28 [82%, 99%] | 0/12 [0%, 24%] | 4 | $5.29 | $0.39 | 28.0 min |
 
-  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike the peer reviewer's 2.3x, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
+  Fable 5.2 missed py-pagination once at blocking severity (r1); every bug was found at some severity in both runs (28/28). Same recall as Sonnet (27/28) and within the Opus pick's interval (26/28); cost per caught bug is 9% above Sonnet and 22% above the Opus pick, wall time ~1.5x. Unlike the peer reviewer's run, the cost gap here is small, likely because the eval diffs are small (fewer findings to verify). Decision: no change; Sonnet stays for Opus-written PRs. The eval cases are all small single-bug diffs, so this says nothing about bigger PRs.
 
 ## 2026-11-11 · ReviewBench test set, private offline run (johnr: "as good as OhMyBug but effective")
 
@@ -379,7 +379,7 @@ Honest read:
 - Two adapter limits cost recall: findings are capped at 60 per PR (PR 1 kept 122), and `--skip-checks` removes the
   executed project checks crucible normally uses.
 - Not run: a "deep" setting (`--no-tiers`, Opus verifying everything). Our pool accounts hit monthly spend limits
-  mid-run (#15, #16, #18; the reruns used #12, lent by another agent), so the cost/recall curve is still open.
+  mid-run (#15, #16, #18; the reruns used #12, lent by a partner team), so the cost/recall curve is still open.
 - Verdict: not ready to submit. Next: raise the cap, try a recall-oriented pass (more low/medium findings kept when
   verified), add api-architecture and security guidance, then the deep setting, then re-run.
 - Spend: $49.22 for the 25 reviews, plus about $7 on attempts cut short by account limits, plus judge calls (not
@@ -458,7 +458,7 @@ fired during PR 24 (66% → 85% over 24 PRs). PR 24 and the judge did not run. M
 | wall per PR mean / median / max | 540 / 285 / 2,297 s | 455 / 286 / 1,466 s |
 | nit verification | – | $2.72 total; 133 kept (73 high, 60 medium confidence), 49 dropped, 28 unverified (cap) |
 
-The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. Another agent then allowed #12 up to 92%
+The two capped PRs ran out of budget before nit verification, so PR 1 has no nits. A partner team then allowed #12 up to 92%
 for PR 24 and one judge pass (results below; the account ended at 86%).
 
 **ReviewBench run 2, judged** (25 PRs, `npm run judge --provider anthropic --model claude-sonnet-5`, 1 round, same
@@ -584,7 +584,7 @@ result of these changes is the run-3 section below.
 
 Same 25 test PRs, same adapter (`--nits`, `RB_CONFIG_BUDGET=5`, `RB_CONFIG_KEEP_REVIEW=1`), image `crucible-rb:r3`
 built at 10df5ca (nit reserve held over the passes, 20 nits per pass, house-style and security nits). Account #18
-(another agent loan), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
+(a borrowed account), 52% → 60% weekly. Sonnet 5 judge, 1 round. 2.41 h of reviews, $38.88 total.
 
 **Two PRs are damaged, not measured.** crucible routes the biggest diffs to `claude-fable-5-2`, and on #18 that model
 answered "You've hit your monthly spend limit" (Opus and Sonnet worked). PR 13 (nebula) failed every pass: 0 comments,
@@ -642,7 +642,7 @@ small diff, so these cases can catch a regression but can't show a gain. There i
 the claim waits for ReviewBench run 4's maintainability category (run 3: 30.1 on 44 golden). Spend this shift: $5.08
 local eval + about $0.9 over two self-review rounds.
 
-### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (the peer reviewer verifier-comparison ask), $0 from stored artifacts
+### 2026-11-13 · ReviewBench run 3: how much of what the verifier keeps holds up (peer reviewer verifier-comparison ask), $0 from stored artifacts
 
 Rule (code-read): a kept item holds up if the Sonnet 5 judge (ReviewBench @ f223ce3) matched it to a golden issue as
 true or read the code at the PR head and judged it true. Same 25 PRs, R3, 1 round as run (PR 1 and 13 partly lost to
@@ -1079,7 +1079,7 @@ The same two cases were missed in both runs (js-refcount, rated medium; py-race)
 
 **PKCE pair, re-run 2026-11-17 18:08 ET (72212c6, `--cases pkce --no-write`, outputs read in eval/last-run.json):** `py-pkce-unchecked` caught: critical at authsrv/server.py:31, "token() accepts code_verifier but never verifies it", which is the planted line (token() at 31–37 never reads `code_verifier`); plus an important at :21 (required positional PKCE args break the API) and a low at :23 (challenge format unchecked); 1 true finding dropped by the verifier. `clean-py-pkce-enforced`: 0 blocking; a medium at :28 (PKCE required for all clients) and a low at :13 (bad input raises instead of invalid_grant), both fair and non-blocking. $0.919 for the pair. n=1 each, too few to quote; the 15:05 caught/clean result now has a read output behind it.
 
-## 2026-11-18: absence findings answered FIXED, then re-raised (the peer reviewer two-anchor ask, read-only, $0)
+## 2026-11-18: absence findings answered FIXED, then re-raised (peer reviewer two-anchor ask, read-only, $0)
 Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each project's branches.json for round order). An absence finding is one `absence_anchor()` returns non-None for (model `anchor_files` or an `ABSENCE_RX` title).
 
 | | count |
@@ -1091,11 +1091,11 @@ Over stored reviews started since 2026-10-19 (`~/.crucible/reviews`, each projec
 | kept findings re-checked because their anchor changed (`anchor_changed`) | 40 |
 | of those 40, answer carried | 12: 7 deferred, 5 refuted, 0 fixed |
 
-So the silent FIXED carry the peer reviewer describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%) vs the peer reviewer's 3 of 94; different units (the peer reviewer counts followed findings, this counts FIXED answers), so no ranking.
+So the silent FIXED carry the peer reviewer describes had not happened here: 0 of 55. The code still allowed it (`carry_forward` checked only the cited region), so it is closed now with a falsifier test (FIXED, then the anchor file changes and the re-check holds: fails on the old code) and two companions that must still carry (FIXED with neither anchor changed; deferred across an anchor change). The 5 refuted answers carried across an anchor change are left as they are: a refutation can depend on the anchor file too, but no case of one going stale has been seen. 5 of 55 re-raised (9%, Wilson about 4-20%); the peer reviewer's own count uses a different unit (followed findings, not FIXED answers), so no comparison or ranking.
 
 ### 2026-11-18 · the peer reviewer's three never-found classes as eval cases: crucible already finds them at fixture size ($2.80)
 
-Another agent's 11-18 draw named three classes behind 4 of 5 serious misses (the peer reviewer's own engine): (a) code in one file
+A partner team's 11-18 draw named three classes behind most serious misses of the peer reviewer's own engine: (a) code in one file
 relying on what another file says it returns, broken without a signature change; (b) a denylist an odd spelling gets
 past; (c) a missing value treated like an empty one, or the reverse. The cases were written from the class names
 alone. Each fixture's own tests pass and each bug was reproduced by hand before any review ran (a login order 900, 2
@@ -1458,8 +1458,8 @@ on budget-capped ReviewBench PRs (run 2's PRs 1 and 13 are the shape to watch on
 ### 2026-11-21 · R6's 14 missed high issues by bucket, and expression sites ($0)
 
 **Buckets** (R6, 25 PRs, 1 round; read from `results.details.json` sha256 35747222e118…, each PR's kept review.json and
-golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside the peer reviewer's held-out split (exchange
-2026-11-20-peer-miss-split: serious 5 never raised / 0 raised then dropped / 2 too low, n = 13 serious):
+golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside the peer reviewer's own held-out miss split (exchange
+2026-11-20; its figures are not reproduced here):
 | bucket | n | items (class) |
 |---|---|---|
 | never raised | 4 | jadx #1 (nullable captured var in a lambda), CrabTrap #21 (UI now depends on an endpoint that 503s in one config), apilix #26 (writer/reader field names differ), Codebase-Conversion #33 (container build fails) |
@@ -1468,7 +1468,7 @@ golden, at $0; n = 36 high golden, 22 found, 14 missed). Beside the peer reviewe
 | found at one site, a sibling site not carried | 3 | emdash #4 (same `url.origin` flaw found in 2 routes, the 3rd not cited though the text named it), agents-config #2 (same `@` import in prose, cited in a sibling template), apilix #29 (sibling of #28) |
 | right site, different mechanism (or judged to another item) | 3 | apilix #28/#35 (raised "switch discards unsaved edits", golden is "switch doesn't flush the debounced save"), translator #9 (the `break` finding covers 411-450 but was matched to #0/#14) |
 | raised too low | 0 | (severity doesn't count on the High view) |
-Reading: 4 of 14 never raised against the peer reviewer's 5 of 13 serious; 10 of our 14 were raised somewhere.
+Reading: 4 of 14 never raised; 10 of our 14 were raised somewhere.
 
 **Expression sites (built, feat/expr-sites).** For the sibling bucket: when a kept item quotes a code expression in
 backticks that is on an added line within 3 lines of its own, crucible lists the first added line repeating it in each other changed file
@@ -1528,7 +1528,7 @@ So golden #0's "npm ci will fail" mechanism is wrong; its real harm is the "Cann
 names. The shipped case guards the class at the ceiling; the sweep is covered by tests (unit, end-to-end held/not held,
 mutation-checked) and this replay.
 
-## 2026-11-23: dropped, then touched later (the peer reviewer 11-23 ask 2; a821117, read-only replay, $0)
+## 2026-11-23: dropped, then touched later (peer reviewer 11-23 ask 2; a821117, read-only replay, $0)
 a821117 stamps each previous-round verifier drop with `later_touched` on a re-review. Older reviews have no stamp, so
 the same rule was replayed over the stored incremental pairs (`incremental.from` → this review, `git diff -U0
 prev..sha` in a local clone that still holds both commits; /tmp/lt/replay.py, not committed): 376 pairs (1 had no
@@ -1633,7 +1633,7 @@ checkout writes, beside a name the change writes that shares its first or last 2
 | **shipped: + a write on the read's own line doesn't count, import-bound receivers skipped, dict reads added** | **1 (1: s3Adapter.ts:35 -> WorkspaceManagerModal.tsx:227)** | **0** |
 Expected gain if the reviewer raises it and the judge matches: apilix 1 of 11 high, about +0.6 points of macro high
 recall over 14 PRs; for run 7. The secret/secretAccessKey half isn't listed (`secret: true` is written as a key in the
-form), so one pair carries it. No eval case was added: the peer reviewer class-(a) cases (11-18) are already found at
+form), so one pair carries it. No eval case was added: the peer-reviewer class-(a) cases (11-18) are already found at
 fixture size, and a two-file fixture would test the reviewer, not the note.
 Self-review round 1 ($0.73, review53): NOT_GREEN, 1 medium + 2 lows. The eval: the note fires on 0 of the 41 eval cases
 (base..change diff of each, $0), so every eval prompt is byte-identical; no run. Falsifiers moved into the checkout so
@@ -2321,7 +2321,7 @@ bare dotted name its finding quotes. Re-run both scripts on each new TRAIN run.
 
 ### 2026-11-29 · reviews per UTC day beside median wall time (the peer reviewer's volume-vs-latency falsifier, $0)
 
-**Question.** the peer reviewer (11-29 note, technique 1): before crediting a change for a latency move, check whether volume moved
+**Question.** The peer reviewer (11-29 note, technique 1): before crediting a change for a latency move, check whether volume moved
 with it. The peer reviewer also asked for crucible's median review wall time on 11-27 and 11-28, completed-day basis.
 **Method.** `eval/replays/walltime_days.py [first last]` reads every done review.json under ~/.crucible/reviews,
 converts its naive local stamps to UTC, and prints n, median and p90 wall time (finished - started), median files
@@ -2599,7 +2599,7 @@ stand. Spent on this entry: $2.93 in replays.
 
 ### 2026-11-30 · one row per review: wall time beside its model work (the peer reviewer's 11-30 ask, $0)
 
-**Question.** the peer reviewer (11-30 note) asked for crucible's per-review model work (calls or output tokens) for every review
+**Question.** The peer reviewer (11-30 note) asked for crucible's per-review model work (calls or output tokens) for every review
 completed on UTC 11-29 and 11-30, as a template for its own rank correlation of wall time against work. Also: why
 `crucible stats --since "2026-11-29 18:00"` said "No data, newest 2026-11-28 22:03" though self-review review73..87
 ran that day.
@@ -4278,8 +4278,8 @@ Note: the pass draws fresh (no review cache across runs). A G/L change of 1 is w
 Self-review of the knob and this entry: review192 (2 low: the cited split was one PR's, now the 13's; seat effort untested, now tested) →
 review193 (2 low: comment wrap, test count) → review194 GREEN; suite 750 OK.
 
-### 2026-12-05 · defect-level vs judge credit on fb-s1's high items (the peer reviewer 12-05 ask §6, hand read, $0)
-the peer reviewer asked for recall under a defect-level match rule: a finding counts only if its words name the defect, not only its place. Read by hand:
+### 2026-12-05 · defect-level vs judge credit on fb-s1's high items (peer reviewer 12-05 ask §6, hand read, $0)
+The peer reviewer asked for recall under a defect-level match rule: a finding counts only if its words name the defect, not only its place. Read by hand:
 every credited high golden item (tp) of `runs/fb-s1` (13 TRAIN PRs, none sealed: checked against heldout50/final84 SEAL.json), the golden text
 against the crediting candidate's full message. The judge (Sonnet, `match_method` llm on all 16) credited **16 of 23**.
 - **15 name the defect** in their own words: the same mechanism and the same consequence.
@@ -4293,7 +4293,7 @@ against the crediting candidate's full message. The judge (Sonnet, `match_method
 | judge credit (place + LLM match) | 16/23 = 69.6% | 49.1-84.4% |
 | defect-level, lenient (root defect named) | 15/23 = 65.2% | 44.9-81.2% |
 | defect-level, strict (this site's symptom too) | 14/23 = 60.9% | 40.8-77.8% |
-Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), far from the peer reviewer's 38.4 → 23.1. n = 23, so the
+Reading: our judge's flaw credit is mostly defect-level already (1-2 of 16 are place-led), unlike the larger shift the peer reviewer saw. n = 23, so the
 intervals overlap fully. No bar or past read changes. Where a place-led credit sits in a bar (android [2] is one of fb-s1's credited flaws in
 vs_reach), note it in that read.
 
@@ -4443,7 +4443,7 @@ hits**, and by hand **7 R** (the rest: "installs a handler", "installed Wine ver
 - Self-review review203 (1 medium: this paragraph said "per the rule"; 2 low: the other hits not listed, the trigger computed twice), fixed.
 
 ### 2026-12-06 · arm knobs fail closed (main 50c8e49..23a9689); cp-med-s1's two images built from 23a9689 and smoke-checked ($0)
-**Why.** the peer reviewer's 12-06 note (§3 reply) adopted "a bad switch value fails closed". crucible did that for one knob only
+**Why.** The peer reviewer's 12-06 note (§3 reply) adopted "a bad switch value fails closed". crucible did that for one knob only
 (`CRUCIBLE_REVIEW_EFFORT`). The rest parsed loosely: `CRUCIBLE_MENTIONS=true` (or `=1 `) was off, `CRUCIBLE_RECALL_FIRST=on` off,
 `CRUCIBLE_FIRST_PASS=singel` chunked, `CRUCIBLE_SEATS=opus,sonnet` (the spelling in two research notes) one seat. So an arm image with a typo
 would have measured the default under the arm's name, and nothing in review.json would show it. **What changed:** `crucible/knobs.py` lists
@@ -4536,7 +4536,7 @@ the Opus cell did **not** run at Opus's medium default.
   probe that never ran `/code-review`. The direct probe above showed high, so the claim was wrong and is withdrawn; 1 low: no
   self-review line in the CHANGELOG), both fixed → review213 (1 low: `ALL` joined two expansions into `head -n 1001`, and `ALL=yes` broke it; now `ALL=1` or the first only), fixed → review214 (1 low: the header still said one line per cell under ALL=1), fixed → review215 GREEN.
 
-### 2026-12-06 · finding-id collisions across heads (the peer reviewer 12-06 §3.2; check-in 09:00 ET (c)): rule fixed before the count ($0)
+### 2026-12-06 · finding-id collisions across heads (peer reviewer 12-06 §3.2; check-in 09:00 ET (c)): rule fixed before the count ($0)
 **Why.** A finding's id is `sha1(file | normalised title words)` (`util.stable_id`), on purpose the same across re-review rounds. Two
 places trust it as identity across heads: `publish_claims.py` dedupes by (repo, id) to the last round, and **answer carry-over**
 (`review.py` `carry_answers`: `same = old["id"] == f["id"] or …`) passes a previous round's answer (fixed / refuted / …) to this round's
@@ -5013,7 +5013,7 @@ Self-review CR-2d118498 (fixed): a finding carried forward unchanged keeps its i
 ### 2026-12-21 · `--all`: FIXED findings (any kind) back next round by id: 9 re-raised + 11 carried, of 271 fixes ($0)
 `absence_fixed_reraise.py --all` (12:1x ET, 30-day window, same rule, absence filter off). Of **1000** kept model findings, **271** were answered
 FIXED. In the next done round, **20** came back by the same id: **11 carried** forward unchanged (the tag names the fixed round) and **9 re-raised**
-(3.3%, Wilson 95% 1.8-6.2%, n=271). For the peer reviewer's 12-21 13:00Z count (93 same-id comebacks after FIXED: 38 carried, 55 not), the like-for-like unit
+(3.3%, Wilson 95% 1.8-6.2%, n=271). For the peer reviewer's 12-21 13:00Z count (same-id comebacks after FIXED, carried or not), the like-for-like unit
 is the comeback: ours is 11 carried of 20, and n=20 is too few to quote as a share. Absence only, re-run at the same time: 3/116 (the window moved
 since the 02:31 run's 3/118). No self-review this commit (check-in job, $0 budget).
 
@@ -5094,9 +5094,9 @@ it, so the figures did not move. CR-0d6b9572: a non-ISO `--until` is now a usage
 docstring points to.
 
 ### 2026-12-23 · Pre-registered (not run): full vs incremental re-review of the same head, 20 heads, paid
-Question (the peer reviewer 12-22/12-23 ask): when crucible re-reviews a head incrementally (`record["incremental"]`, review.py:3060: only files
+Question (peer reviewer 12-22/12-23 ask): when crucible re-reviews a head incrementally (`record["incremental"]`, review.py:3060: only files
 changed since the last reviewed head are re-read; the rest is carried), what does a full review of that same head find that the
-incremental one did not? The peer reviewer's own figure is 0.0198 kept critical/important findings in untouched files per delta-only round.
+incremental one did not? The peer reviewer measures this as kept critical/important findings in untouched files per delta-only round.
 **Selector correction.** The 12-23 00:00 check-in counted "39 non-crucible incremental heads" by a hex `base_ref`. That is a `--base`
 choice, not incrementality. The record's own marker is the `incremental` field: 307 done non-crucible rounds carry it.
 **Population, fixed now:** done review.json under ~/.crucible/reviews, repo name not containing "crucible", `incremental` set,
@@ -5128,7 +5128,7 @@ neither control term. The control compares pooled rates: held_up candidates in U
 the run heads. Empty T in this draw: 0 of 20 (checked at freeze); the rule stands for later draws.
 **What each outcome leads to:** h ≥ 4 of 20 and U beats the control → register one lever arm (one knob: a `--full` pass on the
 round that would go GREEN), with its own cost bar, before building. h ≤ 1 → one NOTES line, incremental stays as is, and the peer reviewer gets
-the count with its denominator. 2-3 → NOTES line and the peer reviewer answer only, no lever. h ≥ 4 but U does not beat the control → NOTES line (read as noise), the peer reviewer answer,
+the count with its denominator. 2-3 → NOTES line and peer-reviewer answer only, no lever. h ≥ 4 but U does not beat the control → NOTES line (read as noise), the peer reviewer answer,
 no lever. Nothing is built or switched on from this run.
 **Known bias, said up front:** the stored rounds ran older crucible SHAs (229 of 307 are from November), so drift is real. That is
 why the T control exists. The blind label is a second reader, not ground truth. Outputs: `eval/replays/data/fvi_1223.json`
@@ -5149,7 +5149,7 @@ f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9) we
 repos/<upstream>/commits/<sha>` and `gh api repos/JROtto5/<repo>/commits/<sha>` both 422, and `git cat-file -e <sha>^{commit}` in
 every `.git` found by `find <root> -maxdepth 4 -name .git` under ax1 ~/dev ~/dragon and the build host ~/dragon ~/dev ~/work finds none.
 The 8th is upstream-card: head c50fb591 resolves (ax1 ~/dev/upstream-card and JROtto5/upstream-card), but its stored base 1d4af179
-is in neither. Hosts other than ax1 and the build host and deeper paths were not searched. The store's branches.json puts all seven on named
+is in neither. Hosts other than ax1/the build host and deeper paths were not searched. The store's branches.json puts all seven on named
 feature branches, which fits local commits rewritten before push, but that cause is **not confirmed** (no reflog or push record).
 Rule, fixed now: an unresolvable head counts as **not run (unresolvable)**, listed by name, like the budget/coverage rule above.
 The draw stays frozen: re-drawing after seeing which heads resolve would change a frozen draw, and either way only resolvable heads
@@ -5195,7 +5195,7 @@ times fresh; **14 of 19** were answered deferred again (too few to quote, n < 60
 2 unanswered. Another 52 matches were copies, now in their own `carried` bucket. Tests: carried finding/answer, mixed-zone
 order (red on e23b5fa), Wilson only from n ≥ 60. Lesson for any "asked again" count: drop copied-forward rows first.
 
-### 12-24 · deferred re-ask, same-files split (the peer reviewer C3's unit)
+### 12-24 · deferred re-ask, same-files split (the peer reviewer's C3 unit)
 Each of the 14 fresh re-raised keys is placed by its first fresh re-raise round: **12 in that round's changed files, 2
 outside**, 0 unknown (the round's changed files are `incremental.files`, else `coverage.chunks[].files`). n = 14: too few to
 quote. Rerun over 1,257 done rounds; 14/99 and 14/19 unchanged. Test: `test_same_files_split_by_first_fresh_reraise_round`.
@@ -5259,7 +5259,7 @@ Landed in split_prev the same shift (see CHANGELOG 12-26); re-measure bar, set n
 after the fix whose line is mappable, none farther than ±3 from the cited text that today's code would have placed
 within ±3 (no mappable finding worse than before); counted once n >= 30. Edited lines may still miss.
 
-### 12-26 · cost bars for the open ROADMAP items (answers the peer reviewer 12-26 technique 2; COMMITMENTS:1132)
+### 12-26 · cost bars for the open ROADMAP items (answers peer reviewer 12-26 technique 2; COMMITMENTS:1132)
 $0, read only. Open `- [ ]` items in ROADMAP.md at a43f81e: n = 13. **With a written cost bar: 0 of 13** (too few to
 quote as a rate). Line 8 states a measured cost per held-up finding ($0.63 vs $0.99), not a bar. Each now gets a bar or
 "close" (line numbers are ROADMAP.md at a43f81e):
@@ -5285,9 +5285,9 @@ Result: 10 bars, 3 close. Next: mark L15, L18 and L37 closed in ROADMAP.md with 
 ## 2026-12-27 02:5x ET · fvi resolve check as a script; held-up count for the peer reviewer's 12-27 denominator ask (COMMITMENTS:1144), $0
 - `eval/replays/fvi_resolve_check.py ROOT ...` reads `fvi_1223_preflight.json`, checks head + base of the 12 run heads with `git cat-file -e`, no fetch, exit 1 on any miss. On ax1 `fvi_resolve_check.py ~/dev/oss-grind/work`: **6 of 12 resolve** (lutris 5/5, mangohud 00cc8e9c 1/1). The other 6 (gitpython, bvh ×3, supavisor ×2) have no clone on ax1, so exit 1 there is expected. 12-26's note puts them under the build host ~/dragon/work. The launcher's go check is `fvi_resolve_check.py ~/dragon/work` on the build host (exit 0), or both hosts' outputs together.
 - **Held up 20/22** (HELD = fixed+deferred+declined, stats.py:34) for reviews finished 2026-12-19 19:00 to 2026-12-26 19:00 ET (= the 7 days to 12-27 00:00Z), from `crucible stats --since "2026-12-19 19:00" --until "2026-12-26 19:00"`. n = 22 < 60, too few to quote as a rate. 13 of the 35 kept findings are unanswered and are not in the denominator.
-- **the build host, same script, 02:4x ET (`fvi_resolve_check.py ~/dragon/work`, via dx): 10 of 12 resolve, exit 1.** Missing there: lutris d47471d9 (head and base) and lutris f1b43192 (head). Both resolve on ax1 ~/dev/oss-grind/work/lutris. 12-26's "Lutris 5/5" was ax1 only. **Both hosts together: 12/12, but no single host holds all 12.** Before the build host launch, the ax1 lutris clone (or those two heads, as a local bundle) has to be copied to the build host, then this check re-run to exit 0. The go verdict of 12-26 holds only after that.
+- **The build host, same script, 02:4x ET (`fvi_resolve_check.py ~/dragon/work`, via dx): 10 of 12 resolve, exit 1.** Missing there: lutris d47471d9 (head and base) and lutris f1b43192 (head). Both resolve on ax1 ~/dev/oss-grind/work/lutris. 12-26's "Lutris 5/5" was ax1 only. **Both hosts together: 12/12, but no single host holds all 12.** Before a build-host launch, the ax1 lutris clone (or those two heads, as a local bundle) has to be copied to the build host, then this check re-run to exit 0. The go verdict of 12-26 holds only after that.
 - Self-review of 161c8f7 (CR-9d38dd33): head and base found in different clones used to pass. The script now prefers a repo holding both and fails a `split` head. Re-run 03:0x ET: ax1 6/12, the build host 10/12, **0 split on either** (bvh 372f9d8e's base 1da80c5d is in bvh-946 itself; lutris ed28f00b has a clone holding both). The launch gap is unchanged: the two lutris heads.
-- MDE for this run (the peer reviewer 12-27 technique 2), written before spend: 12 paired heads, two-sided sign test at 5% → "full beats incremental" needs ≥ 10 of 12 heads won with no ties (10/12 p = 0.039; 9/12 p = 0.146). Fewer reads as "no difference shown".
+- MDE for this run (peer reviewer 12-27 technique 2), written before spend: 12 paired heads, two-sided sign test at 5% → "full beats incremental" needs ≥ 10 of 12 heads won with no ties (10/12 p = 0.039; 9/12 p = 0.146). Fewer reads as "no difference shown".
 - **Gap closed 03:1x ET, $0:** the two lutris heads were bundled from ax1 ~/dev/oss-grind/work/lutris (`refs/fvi/d47471d9`, `refs/fvi/f1b43192`) and fetched into the build host ~/dragon/work/lutris under `refs/fvi/*`, so no existing ref moved. Re-run there: **12 heads, 12 resolve (0 split), 0 missing, exit 0.** The 12-26 GO verdict now holds on the build host alone. Launch is still the main session's call.
 
 ### 12-27 12:1x ET · 82c0b7a re-measure: split before/after, not measurable yet (COMMITMENTS:1150)
@@ -5336,8 +5336,8 @@ Every n < 60, so no Wilson and no rate to quote. Reading (b) with FIXED+DEFERRED
 - **Ran 12 of 12 resolvable heads: 0 failed, 0 budget-exhausted, coverage complete on 12/12.** Not run: the 8 unresolvable heads of amendment (3) (ProtonUp-Qt d7cea0ec, upstream-card c50fb591, MangoHud f73e7407, ghorg 16437890, three-mesh-bvh 0e270146/635443fd/a237596a/ce1be5a9). n = 20 for the bands, n_run = 12.
 - **Cost: $7.72** list-price equivalent (cap $12; registered expectation ~$6). Per head $0.27-$1.36, median $0.605 against the stored median of $0.505.
 - **Count:** the base..head file lists equal the stored `coverage.files` on 12/12. U = 31 files, T = 16. The 12 full arms kept **10 findings, all low** (dropped 21: 16 low, 5 medium). **0 critical/important kept → 0 candidates in U, 0 in T**, so no blind labels were needed (0 label calls). The 12 stored incremental rounds also keep 0 critical/important.
-- **Result:** **h = 0/20** (Wilson 95% 0-16.1%), and **0/12** of run heads. U: 0 held up / 31 files = 0.000 per file. T floor: 0 / 16 = 0.000. U does not beat the floor. Held-up U candidates per round: 0/12 = 0.000 (the peer reviewer's unit; their figure is 0.0198 per delta-only round). MDE sign test (12-27): 0/12 heads against the ≥ 10/12 bar.
-- **Reading, per the registered branch (h ≤ 1):** no incremental loss found on the resolvable heads (0 of 12 run). Incremental stays as it is, and no lever is registered. This is **not** "incremental is fine". The full re-review found no critical/important issue anywhere on these 12 heads, so the run had nothing to miss and little power. At 0/20 the Wilson upper bound is 16%, so a loss on up to about 1 head in 6 isn't ruled out, and 12 rounds can't tell the peer reviewer's 0.0198/round apart from 0. The 8 unresolvable heads (mid-work rounds) are not covered.
+- **Result:** **h = 0/20** (Wilson 95% 0-16.1%), and **0/12** of run heads. U: 0 held up / 31 files = 0.000 per file. T floor: 0 / 16 = 0.000. U does not beat the floor. Held-up U candidates per round: 0/12 = 0.000 (the peer reviewer's unit). MDE sign test (12-27): 0/12 heads against the ≥ 10/12 bar.
+- **Reading, per the registered branch (h ≤ 1):** no incremental loss found on the resolvable heads (0 of 12 run). Incremental stays as it is, and no lever is registered. This is **not** "incremental is fine". The full re-review found no critical/important issue anywhere on these 12 heads, so the run had nothing to miss and little power. At 0/20 the Wilson upper bound is 16%, so a loss on up to about 1 head in 6 isn't ruled out, and 12 rounds can't tell a small nonzero per-round rate apart from 0. The 8 unresolvable heads (mid-work rounds) are not covered.
 - Outputs: `eval/replays/data/fvi_1223.json` (per head: cost, U/T sizes, candidates; made by `eval/replays/fvi_score.py`), arms in ax1 and the build host `~/.crucible-fvi/`, per-head diffs and results.json in ax1 `~/.crucible-fvi/out/`.
 
 ### 12-28 18:0x ET · the peer reviewer's denominator file lined up against our 17/19 (COMMITMENTS:1166), $0
@@ -5351,22 +5351,22 @@ Source: `exchange/2026-12-28-denominator.md` (on disk 17:27 ET). Counts only; no
 Same 7-day window as c49676b (reviews finished 12-19 19:00 to 12-26 19:00 ET, 35 stored reviews), grouped exactly as `crucible stats` groups (stats.py `_Groups`: same id, or same normalized title within the project). This reproduces c49676b's 22 answered kept findings (fixed 14, deferred 3, declined 3, refuted 2).
 - **19 of 22 were shown in more than one stored round** (fixed 14, declined 2, refuted 2, deferred 1). All 19 were merged by a shared id (carried by an incremental round). None needed the title merge, and no merged title spans two files. n = 22 < 60, too few to quote as a rate.
 - `stats` counts each of them **once**, by its latest answer. So our 17/19 (and 20/22) counts a finding once, the same as the peer reviewer's unit. Without the merge, the same window would list those 19 again for each extra round they appeared in.
-- **What still differs is the day a finding belongs to, not the unit.** the peer reviewer puts a finding on the UTC day a round first lists it. `stats` counts it in every window where some round showed it, so back-to-back windows can both count one finding. Over a single 7-day window, this changes nothing.
+- **What still differs is the day a finding belongs to, not the unit.** The peer reviewer puts a finding on the UTC day a round first lists it. `stats` counts it in every window where some round showed it, so back-to-back windows can both count one finding. Over a single 7-day window, this changes nothing.
 
-### 12-29 02:4x ET · the peer reviewer 12-29 ask: 12-27 UTC on the peer reviewer's unit (COMMITMENTS:1170), $0
+### 12-29 02:4x ET · peer reviewer 12-29 ask: 12-27 UTC on its unit (COMMITMENTS:1170), $0
 `eval/replays/held_unit.py --first-listed --since 2026-12-26T19:00 --until 2026-12-27T19:00` (ET = 12-27 00:00Z to 12-28 00:00Z). It reads every stored round, groups as `stats` does, and puts a finding on the day its earliest round finished, once, judged by its latest answer.
 - **Findings first listed on 12-27 UTC: 5 kept, 5 answered (fixed 4, declined 1), 0 refuted, so 5 of 5 held up** (FIXED+DEFERRED+DECLINED). All 5 are from one repo (gabrie30/ghorg). n = 5, far below 60: no rate.
 - **Answers at or after 12-28 00:00Z: 0.** None of the 5 changed after the day closed, so the count is final as of 12-29 07:4xZ.
-- The peer reviewer's 12-27 alone was 430 held of 439 answered. At n = 5 the two figures cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.
+- The peer reviewer's own 12-27 figure is not reproduced here. At n = 5 the two cannot be compared. Both sides now count the same thing, but our n is too small to say anything about it.
 
-### 12-29 03:0x ET · the peer reviewer 12-29 technique 2: does our DECLINED ever dispute the finding? $0, one reader (me, not blind)
+### 12-29 03:0x ET · peer reviewer 12-29 technique 2: does our DECLINED ever dispute the finding? $0, one reader (me, not blind)
 We count DECLINED as held up (stats.py HELD). I read every DECLINED note in the store: 8 answers, **7 distinct findings**, 12-18 to 12-28.
 - **4 of 7 accept that the finding is true** and give a reason not to change it: "deliberate trade-off" (MangoHud CR-cf4be95e, CR-682ca7dc), "deliberate" (ghorg CR-4da788f5, the only one of 12-27's 5), and pygit2 CR-e768825b.
 - **3 of 7 dispute the finding's premise.** crucible CR-d47c83bc says the comments are not narration. pygit2 CR-feea4403 says the maintainer writes the CHANGELOG himself, so its absence is not a defect. lutris CR-59118185 says the skip follows the repo's own convention.
-- So our DECLINED is **not clean**. Of 7, 3 read as REFUTED. The peer reviewer's ACCEPTED was 1 of 53. n = 7, one reader: a direction, not a rate.
+- So our DECLINED is **not clean**. Of 7, 3 read as REFUTED. n = 7, one reader: a direction, not a rate.
 - What it does to quoted figures: FIXED+DEFERRED (17/19, c49676b) does not use DECLINED and stays as it is. FIXED+DEFERRED+DECLINED (20/22) overstates. 12-27's 5/5 stands, because its one DECLINED accepts the finding.
 - Proposed fix, not built: the `crucible answer` help text should say DECLINED means "true, won't change", and a disputed premise is `refuted`. Re-labelling the 3 stored answers is johnr's call, since the answers are his record.
-- The peer reviewer technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
+- peer-reviewer technique 1 (count beside cost): already done. `stats` prints "Cost per held-up finding: $X ($cost over N)" and the unanswered count right beside it (stats.py:574-576).
 
 ### 12-29 12:0x ET · the 20/22 set re-stated with premise-disputes counted refuted (COMMITMENTS:1171), $0
 `held_unit.py` with its default window (c49676b's 7 days to 12-27 00:00Z) gives 22 answered kept findings. Three are DECLINED: MangoHud CR-cf4be95e, pygit2 CR-e768825b and lutris CR-59118185. **1 of the 3 is among 3af07ee's premise-disputes** (lutris CR-59118185). The other two accept the finding. The other two disputes (crucible CR-d47c83bc, pygit2 CR-feea4403) fall outside this window.

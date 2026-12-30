@@ -11,7 +11,7 @@ A copy is not a re-ask: an incremental round carries a finding (`carried_from` o
 "carried" bucket, a key re-raised only by copies is not "re-raised", and only a fresh deferral seeds a key (self-review
 of e23b5fa, CR-c5413ed0: 52 of the first 72 "deferred again" were copies). Rounds are ordered by `stats.when` (finished,
 else started, in the reader's zone, dated by `_written` as stats does), not the raw text: the store mixes -05:00, +01:00 and naive stamps (CR-8c82d9f6).
-Same-files split (the peer reviewer C3's unit, 12-24): each re-raised key is put by its first fresh re-raise round, "in diff" when
+Same-files split (the peer reviewer's C3 unit, 12-24): each re-raised key is put by its first fresh re-raise round, "in diff" when
 its file is in that round's changed files (`incremental.files`, else every `coverage.chunks[].files`), "outside" when the
 round lists changed files without it, "unknown" when the round lists none.
 Exact-title matching only, so a reworded re-raise is missed: both counts are lower bounds.

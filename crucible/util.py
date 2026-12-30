@@ -294,7 +294,7 @@ def record_review_outcome(home, project, sha, record):
     """Append a failed review to <home>/reviews/failures.jsonl (repo, sha, time, reason). review.json is overwritten by a
     later round on the same commit, so a failure there is lost once a retry succeeds; this file only grows. The first
     write of any outcome starts the file with a `started` line, so a reader can tell "no failure since X" from
-    "not recorded" (the peer reviewer 2026-12-12: an exact zero is a broken read until a second source agrees)."""
+    "not recorded" (peer reviewer 2026-12-12: an exact zero is a broken read until a second source agrees)."""
     os.makedirs(os.path.join(home, "reviews"), exist_ok=True)
     p = os.path.join(home, "reviews", FAILURES)
     now = now_stamp()
@@ -316,11 +316,11 @@ def record_spend(kind, model, cost, ok, fallback_from=None):
     """Append one model call to <home>/reviews/spend.jsonl: time, command, project, call kind, model, the CLI's $
     (None when the call died before reporting one: unknown, not zero) and whether it returned an answer.
     review.json holds only a review's own calls; prep, reply, polish, learn and doctor --live printed their cost and
-    kept it nowhere, so `crucible stats` cost was review spend, not all spend (the peer reviewer 2026-12-19: sum every log the
+    kept it nowhere, so `crucible stats` cost was review spend, not all spend (peer reviewer 2026-12-19: sum every log the
     spend comes from before quoting a cost). The first write starts the file with a `started` line, as failures.jsonl
     does. A write error never fails the call it records. A retry on the fallback model carries `fallback_from` (the
-    model it left), so stats can count a fallback's answers, not only its attempts (the peer reviewer 2026-12-20: 798 fallback
-    calls looked normal in their logs and answered 0)."""
+    model it left), so stats can count a fallback's answers, not only its attempts (peer reviewer 2026-12-20: a fallback
+    can look normal in the logs and answer nothing)."""
     p = os.path.join(HOME, "reviews", SPEND)
     now = now_stamp()
     row = {"time": now, "cmd": SPEND_CTX.get("cmd") or "other", "project": SPEND_CTX.get("project"), "kind": kind,

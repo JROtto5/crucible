@@ -3,7 +3,7 @@
 Most knobs used to parse loosely: CRUCIBLE_MENTIONS=true, CRUCIBLE_FIRST_PASS=singel or CRUCIBLE_SEATS=opus,sonnet (the
 spelling two research notes use) all ran the default without a word. An eval arm built that way measures the default
 under the arm's name. So a review checks every knob it reads before any model work and stops on a value outside the
-set its parser gives a meaning to (the peer reviewer 12-06 note §3: "a bad value fails closed"). The sets are what each parser
+set its parser gives a meaning to (peer reviewer 12-06 note §3: "a bad value fails closed"). The sets are what each parser
 already does, value for value: a value accepted here behaves exactly as before, and nothing that ran before changes
 meaning. A CRUCIBLE_* name crucible doesn't read is only a warning: another tool (Atlassian's Crucible) uses the prefix.
 """

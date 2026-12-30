@@ -1,4 +1,4 @@
-"""walltime_days.py [first_day last_day] : reviews per UTC day beside their median wall time, $0 (the peer reviewer 11-29 ask).
+"""walltime_days.py [first_day last_day] : reviews per UTC day beside their median wall time, $0 (peer reviewer 11-29 ask).
 Default days 2026-11-26..2026-11-28. Reads every stored review.json under ~/.crucible/reviews (CRUCIBLE_REVIEWS to
 override) with status "done" and both stamps. Stamps are written naive in the machine's local zone
 (review.py: dt.datetime.now()); they are read as local and converted to UTC here.
