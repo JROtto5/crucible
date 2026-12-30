@@ -16290,6 +16290,12 @@ class TestVerifyDefault(unittest.TestCase):
         rv, vf = V.pick_models(set())
         self.assertEqual(V.verify_tiers(vf), ["claude-haiku-5-5", "claude-sonnet-5-5"])
 
+    def test_an_incremental_round_still_rechecks_carried_findings(self):
+        # self-review CR-09598dd9: one tier made `tiered` false and turned the carried re-check off
+        r = unittest.TestResult()
+        TestRunReviewIncremental("test_two_rounds").run(r)
+        self.assertTrue(r.wasSuccessful(), r.failures + r.errors)
+
     def test_the_nit_verifier_stays_sonnet(self):
         os.environ.pop("CRUCIBLE_NITS_VERIFY_MODEL", None)
         self.assertEqual(V.nits_model(), "claude-sonnet-5-5")
