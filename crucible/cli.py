@@ -354,7 +354,7 @@ def main(argv=None):
                    "claim and open-PR checks, and the default base isn't checked against the remote's HEAD)")
     r.add_argument("--full", action="store_true", help="review the whole change, not just what changed since the last review")
     r.add_argument("--fresh", action="store_true", help="redo the review and bypass the review/verification cache (--force alone reuses it, so verdicts are stable)")
-    r.add_argument("--no-tiers", action="store_true", help="verify every finding with the strong model only")
+    r.add_argument("--no-tiers", action="store_true", help="verify with the verifier model alone, no cheap tier first (the default verifier, Haiku, is already alone; this matters with CRUCIBLE_VERIFY_MODEL set)")
     r.add_argument("--nits", action="store_true", help="also report verified non-blocking nits as a separate tier (they "
                    "never change the verdict; CRUCIBLE_NITS=1; their verification is capped by CRUCIBLE_NITS_MAX_USD, "
                    "default $0.75). With a --budget, a review that spent at most half of it also gets a nit-only "
