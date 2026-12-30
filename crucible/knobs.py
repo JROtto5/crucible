@@ -25,6 +25,7 @@ KNOBS = {
     # on/off, parsed as `in ("1", "true", "yes")`
     "CRUCIBLE_NITS": _set(*ON3, *OFF), "CRUCIBLE_RECALL_FIRST": _set(*ON3, *OFF),
     "CRUCIBLE_VERIFY_BATCH": _set(*ON3, *OFF), "CRUCIBLE_ROUTE": _set(*ON3, *OFF),
+    "CRUCIBLE_KEEP_PRE": _set(*ON3, *OFF),     # default on (unset or ""): 0/false/no/off turn it off
     # on/off, parsed raw as `== "1"` or `!= "0"`
     "CRUCIBLE_MENTIONS": _set("", "0", "1", norm=False), "CRUCIBLE_RELEASE_NOTE": _set("", "0", "1", norm=False),
     "CRUCIBLE_NO_FIELD_READS": _set("", "0", "1", norm=False), "CRUCIBLE_NO_EXEC": _set("", "0", "1", norm=False),

@@ -16019,6 +16019,61 @@ class TestAnswerHelp(unittest.TestCase):
         self.assertIn("a disputed finding is refuted, never declined", h)
 
 
+class TestKeepPre(unittest.TestCase):
+    """CRUCIBLE_KEEP_PRE (eval/NOTES 2026-12-30, default on): a finding that conceded caused_by_this_change=false is not
+    dropped by the verifier for predating the change; off, or for a finding that blamed this change, the prompt is
+    byte-identical to the one before the knob."""
+
+    F = {"title": "Payload leak on Passthrough", "file": "src/filter.c", "line": 473, "severity": "low",
+         "wrong_if": "the payload is freed on that path", "caused_by_this_change": False}
+    CODE = "#include <a.h>\n    x = 1;\n"      # a column-0 line changes how far dedent goes: the swap must not care
+
+    def _prompt(self, env, f=None, **kw):
+        with unittest.mock.patch.dict(os.environ, {"CRUCIBLE_KEEP_PRE": env}):
+            return V.verify_prompt(f or self.F, self.CODE, **({"scope": "The change is base..HEAD.", "no_exec": True} | kw))
+
+    def test_default_and_on_swap_the_causation_gate_for_a_conceded_finding(self):
+        for env in ("", "1", "yes"):
+            with self.subTest(env=env):
+                p = self._prompt(env)
+                self.assertIn(V.KEEP_PRE_RULE, p)
+                self.assertIsNone(V.KEEP_RULE_RX.search(p))
+
+    def test_off_and_unconceded_are_byte_identical(self):
+        off = self._prompt("0")
+        self.assertRegex(off, V.KEEP_RULE_RX)
+        for env in ("false", "no", "off", " OFF "):
+            self.assertEqual(self._prompt(env), off)
+        ours = dict(self.F, caused_by_this_change=True)
+        self.assertEqual(self._prompt("", ours), self._prompt("0", ours))
+        scanner = {k: v for k, v in self.F.items() if k != "caused_by_this_change"}   # a scanner item lacks the field
+        self.assertEqual(self._prompt("", scanner), self._prompt("0", scanner))
+
+    def test_every_prompt_shape_swaps(self):
+        # if the sentence is reworded, the knob would silently do nothing: each shape must still match, and swap
+        for kw in ({}, {"no_exec": False}, {"argument": True}, {"since": "later commits"}, {"scope": ""}):
+            with self.subTest(**kw):
+                self.assertRegex(self._prompt("0", **kw), V.KEEP_RULE_RX)
+                self.assertIn(V.KEEP_PRE_RULE, self._prompt("", **kw))
+
+    def test_inputs_record_it_and_a_change_re_reviews(self):
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        with unittest.mock.patch.dict(os.environ, {"CRUCIBLE_KEEP_PRE": ""}):
+            on = V.review_inputs(t, "b" * 40, lens=True)
+        with unittest.mock.patch.dict(os.environ, {"CRUCIBLE_KEEP_PRE": "0"}):
+            off = V.review_inputs(t, "b" * 40, lens=True)
+        self.assertTrue(on.get("keep_pre"))
+        self.assertNotIn("keep_pre", off)                 # off: inputs as stored before the knob, so old reviews match
+        prev = {"status": "done", "coverage": {"complete": True}, "findings": [], "inputs": off}
+        self.assertIn("CRUCIBLE_KEEP_PRE=1", V.stale_inputs(prev, on) or "")
+        self.assertIn("CRUCIBLE_KEEP_PRE=0", V.stale_inputs(dict(prev, inputs=on), off) or "")
+        self.assertIsNone(V.stale_inputs(dict(prev, inputs=on), on))
+
+    def test_knob_value_is_checked(self):
+        from crucible import knobs
+        self.assertIn("CRUCIBLE_KEEP_PRE", knobs.KNOBS)
+
+
 class TestPreDrops(unittest.TestCase):
     """eval/replays/pre_drops.py (COMMITMENTS:1178): conceded pre-existing drops are listed once by id with their hand verdict;
     a drop the finding blamed on this change is not listed."""
@@ -16042,6 +16097,22 @@ class TestPreDrops(unittest.TestCase):
         self.assertEqual(s["n"], 2)
         self.assertEqual(s["tally"], {"survived": 1, "refuted": 1})
         self.assertNotIn("CR-aaaaaaaa", buf.getvalue())
+
+    def test_noise_counts_unique_conceded_drops_per_upstream_review(self):
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pre_drops.py")
+        spec = importlib.util.spec_from_file_location("pre_drops", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        pre = {"id": "CR-1", "source": "review", "caused_by_this_change": False}
+        ours = {"id": "CR-2", "source": "review", "caused_by_this_change": True}
+        for repo, sha, drops in (("o__r", "s1", [pre, ours]), ("o__r", "s2", [pre]), ("o__r", "s3", []),
+                                 ("o__r", "s4", []), ("JROtto5__crucible", "s5", [pre])):
+            d = os.path.join(t, repo, sha); os.makedirs(d)
+            json.dump({"status": "done", "findings": [], "dropped": drops}, open(os.path.join(d, "review.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            n = m.main([t, "--noise"])
+        self.assertEqual(n, {"reviews": 4, "unique": 1, "per_review": 0.25})   # one id in two rounds; self excluded
 
 
 class TestHeldUnit(unittest.TestCase):

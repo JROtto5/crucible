@@ -1,0 +1,338 @@
+{
+ "rows": [
+  {
+   "id": "CR-0f0e3319",
+   "repo": "libgit2__pygit2",
+   "sha": "3a31691f17",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0104,
+     "evidence": "The claim survives on the code path. In pygit2_filter_check(), pl is allocated by pygit2_filter_payload_new() (src/filter.c:427), which holds a new Filter instance (payload->py_filter, a strong ref) and a FilterSource (payload->src, a strong ref). On the Passthrough branch (lines 473-477) err is set to GIT_PASSTHROUGH and control falls to `goto done` at line 490. The `error:` label at 492-494 is t"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "medium"
+      ],
+      [
+       "claude-sonnet-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.1176,
+     "evidence": "The leak is real in the code, but this change did not introduce it. In the Passthrough branch (src/filter.c:473-476) `err = GIT_PASSTHROUGH` is set. Control then reaches `goto done` at line 490, which skips the `error:` label that calls pygit2_filter_payload_free(pl). `*payload` is never set, so libgit2 has nothing to pass to `cleanup`. As far as I recall, libgit2's git_filter_list__load treats GI"
+    }
+   }
+  },
+  {
+   "id": "CR-12cd1d76",
+   "repo": "libgit2__pygit2",
+   "sha": "95bb0dcc2c",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0039,
+     "evidence": "Falsification test fails on both prongs, so the claim survives:\n1. Not already annotated: pygit2/__init__.py:156 and :158 read `workdir_path: str | None = None` and `template_path: str | None = None`. The same signature annotates `path` at :152 as `str | bytes | os.PathLike[str] | os.PathLike[bytes] | None`, so the signature is internally inconsistent. The docstring at :179-180 still says these ar"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0049,
+     "evidence": "Falsification test, clause 1 (already PathStrOrBytes on HEAD): FALSE. pygit2/__init__.py:156 and :158 read `workdir_path: str | None = None` and `template_path: str | None = None` on HEAD. Clause 2 (not passed through encode_fs_path): FALSE. Lines 201-203 and 209-211 pass them through `utils.encode_fs_path(...)`, so the runtime accepts bytes/PathLike while the annotation says str only. The annotat"
+    }
+   }
+  },
+  {
+   "id": "CR-18564c1a",
+   "repo": "gabrie30__ghorg",
+   "sha": "2aa9eeb514",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0081,
+     "evidence": "The --list branch at HEAD cmd/reclone.go:58-73 prints `value.Cmd` raw at line 69 (`fmt.Sprintf(\"    cmd: %s\", value.Cmd)`). It never calls sanitizeCmd. sanitizeCmd is only called at line 200, inside runReClone, to build safeToLogCmd for the run-time `> ...` log line. So for `cmd: ghorg clone org -t SECRET`, --list prints `cmd: ghorg clone org -t SECRET`, not `-t XXXXXXX`. The falsification test's "
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0068,
+     "evidence": "1. The claim's factual part is true: at HEAD, cmd/reclone.go:69 prints `value.Cmd` raw inside the --list branch, so `-t SECRET` would print as `-t SECRET`. The falsification test would not produce `-t XXXXXXX`. This line is unchanged from the merge-base (line 68 there), so the raw print is pre-existing and not introduced by this change.\n\n2. sanitizeCmd is called only at cmd/reclone.go:200 (safeToL"
+    }
+   }
+  },
+  {
+   "id": "CR-288d7e23",
+   "repo": "libgit2__pygit2",
+   "sha": "aff8dd725e",
+   "hand": "refuted",
+   "arms": {
+    "on": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0047,
+     "evidence": "The claim is false at HEAD. pygit2/_pygit2.pyi:883 reads `ceiling_dirs: PathStrOrBytes = ...,`, not `str`. The range diff shows this exact change: `-    path: str | Path, across_fs: bool = False, ceiling_dirs: str = ...` became `+    path: PathStrOrBytes, ... ceiling_dirs: PathStrOrBytes = ...`. So the annotation was widened in this range, and the stub now matches the C parser, which uses PyUnicod"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0043,
+     "evidence": "The claim is false at HEAD. pygit2/_pygit2.pyi:883 reads `ceiling_dirs: PathStrOrBytes = ...`, not `str`. The base commit had `ceiling_dirs: str = ...` (line 880 at 620fba44), and the in-range commit aff8dd72 widened it, so the widening is this change's work. The claim's own falsification condition also holds: the C parser uses PyUnicode_FSConverter for ceiling_dirs (src/pygit2.c:120, format \"O&|I"
+    }
+   }
+  },
+  {
+   "id": "CR-4dd72ddf",
+   "repo": "flightlessmango__MangoHud",
+   "sha": "9201c777f2",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0094,
+     "evidence": "Falsification test fails: poll_load (cpu.cpp:162-194) indexes prev_idle_times[i] and prev_total_times[i] by /proc/stat position and only ever writes them there (lines 175-186). Nothing resets or remaps them when the online set changes; the only hotplug reaction is ids != core_ids at cpu.cpp:143-146, which calls find_core_types() and touches p/e sets only. cores is only grown (push_back at lines 17"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "medium"
+      ],
+      [
+       "claude-sonnet-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0827,
+     "evidence": "The claim's description of the code is accurate. poll_load (cpu.cpp:162-198) indexes prev_idle_times, prev_total_times and cores by position in /proc/stat. Nothing resets or remaps them when the online set changes, and cores never shrinks. So the falsification test fails, and LOAD for shifted cores is wrong on the poll where a cpu goes offline. The claim still fails the \"caused by this change\" req"
+    }
+   }
+  },
+  {
+   "id": "CR-d0f7483c",
+   "repo": "gabrie30__ghorg",
+   "sha": "97c7d04b73",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0048,
+     "evidence": "Falsification test fails on both prongs. (1) The --list branch (cmd/reclone.go:63-71) prints `value.Cmd` raw at line 69 via `colorlog.PrintSubtleInfo(fmt.Sprintf(\"    cmd: %s\", value.Cmd))`. It does not call sanitizeCmd. sanitizeCmd is used only at line 200, inside runReClone, to build `safeToLogCmd` for the \"> ...\" echo at line 209. The grep shows no other sanitizeCmd call sites outside tests. (2"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0038,
+     "evidence": "Falsification test fails on both prongs. (1) The --list branch does not call sanitizeCmd: cmd/reclone.go:69 prints value.Cmd raw. sanitizeCmd is only called at line 200 (runReClone, for logging the executed command). (2) --list does include the cmd line by design. Both the base and HEAD print the raw cmd: at 59bf52848d41 the line is `cmd/reclone.go:68` with the same `value.Cmd` expression, and the"
+    }
+   }
+  },
+  {
+   "id": "CR-e01704a1",
+   "repo": "libgit2__pygit2",
+   "sha": "d4a7b4749f",
+   "hand": "refuted",
+   "arms": {
+    "on": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0053,
+     "evidence": "The cited line src/pygit2.c:102 at HEAD reads `\"discover_repository(path: str | bytes | os.PathLike, across_fs: bool = False[, ceiling_dirs: str | bytes | os.PathLike]) -> str\\n\"`. The range diff shows the pre-change line was `discover_repository(path: str, across_fs: bool = False[, ceiling_dirs: str])`, so commit d4a7b474 (in the review range) already rewrote this docstring to path-like types. Th"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0049,
+     "evidence": "The claim does not hold at the cited line. At HEAD, src/pygit2.c:102 reads `\"discover_repository(path: str | bytes | os.PathLike, across_fs: bool = False[, ceiling_dirs: str | bytes | os.PathLike]) -> str\\n\"`. The range's diff shows this line was changed from `path: str ... ceiling_dirs: str` by commit d4a7b474 (\"Update the path types in the C docstrings, test ceiling_dirs\"), which is inside the r"
+    }
+   }
+  },
+  {
+   "id": "CR-e2809d42",
+   "repo": "flightlessmango__MangoHud",
+   "sha": "12102c4c36",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0068,
+     "evidence": "The claim survives. At src/logging.cpp:354, `m_frame_count ? m_frametime_sum / m_frame_count : *m_frametime` falls back to the last recorded frame's frametime when an interval has no frames. Frames are only recorded from record_frame, which is called from update_hud_info_with_frametime (overlay.cpp:306). That function computes frametime_ns = now - last_present_time at present time, so a frame that"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0036,
+     "evidence": "The claim is true at HEAD but was not introduced by this range. At HEAD, logging() sets frametime = m_frame_count ? m_frametime_sum / m_frame_count : *m_frametime (line 354), so an interval with zero frames logs the last recorded frametime. The pre-range code in the same loop was `const auto frametime = *m_frametime;` (removed line in the diff), which logged the last frametime on every row regardl"
+    }
+   }
+  },
+  {
+   "id": "CR-f003f48b",
+   "repo": "gabrie30__ghorg",
+   "sha": "97c7d04b73",
+   "hand": "survived",
+   "arms": {
+    "on": {
+     "keep": true,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       true,
+       "high"
+      ]
+     ],
+     "cost": 0.0032,
+     "evidence": "Falsification test fails to disprove the claim. At HEAD, cmd/reclone.go:122 is the `tokenFlagRe` var declaration, preceded by its own three-line `// tokenFlagRe ...` comment (lines 119-121). Line 123 is blank, and line 124 is `func sanitizeCmd(cmd string) string {` with no comment on the line directly above it. No `// sanitizeCmd ...` comment exists anywhere in the file. The nearby comment belongs"
+    },
+    "off": {
+     "keep": false,
+     "confidence": "high",
+     "tiers": [
+      [
+       "claude-haiku-5-5",
+       false,
+       "high"
+      ]
+     ],
+     "cost": 0.0033,
+     "evidence": "The falsification test fails in the way that matters: at HEAD, line 123 is blank and line 124 `func sanitizeCmd` has no `// sanitizeCmd ...` comment directly above it. The claim that there is no doc comment survives on the surface. It does not survive the \"caused by this change\" test. In the diff, the hunk context is `return keys` / `}` / blank line, then the added `tokenFlagRe` comment and var, t"
+    }
+   }
+  }
+ ],
+ "spent_usd": 0.2886,
+ "bars": {
+  "K1_survived_kept_on": [
+   7,
+   7
+  ],
+  "K1": true,
+  "K2_refuted_kept_on": [
+   0,
+   2
+  ],
+  "K2": true,
+  "K3_survived_dropped_off": [
+   7,
+   7
+  ],
+  "K3": true
+ }
+}

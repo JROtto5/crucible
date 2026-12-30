@@ -5407,3 +5407,13 @@ The only review since 21:00 (pygit2 @ 5caefa4, $0.23, GREEN) raised 1 finding an
 - **K3 (control):** the same 9 with the knob off, fresh: ≥ 5 of the 7 still dropped, so a K1 pass is the knob and not a re-roll.
 - **Cost cap:** $3 for the 18 calls; stop and write "not done" past it.
 **Outcomes.** N, K1, K2, K3 all met: the knob defaults on (`CRUCIBLE_KEEP_PRE=0` turns it off), with tests, CHANGELOG and self-review GREEN. N fails: written off here with the rate, no paid step. K1 or K2 fails: written off with the counts, knob stays off. K3 fails: no effect attributable to the knob, written off.
+
+## 2026-12-30 03:3x ET · CRUCIBLE_KEEP_PRE: all four bars met; default on
+Registered at 90984dd before any count or call. Read with `eval/replays/pre_drops.py --noise` ($0) and `eval/replays/keep_pre_replay.py` (paid, **$0.29** of the $3 cap; output `eval/replays/data/keep_pre_replay_1230.json`).
+- **N: met.** 90 unique (repo, id) conceded drops over 595 upstream reviews = **0.151** per review (bar ≤ 0.2), spread over 20 repos (MangoHud 10, colyseus/schema 9, three-mesh-bvh 9, lutris 9, pygit2 9, ...). An upper bound: it assumes every one would now be kept.
+- **K1: met, 7 of 7** "survived" ids kept with the knob on (bar ≥ 5). All on the Haiku tier at high confidence, each evidence naming the code that shows the defect (e.g. CR-0f0e3319: payload allocated at src/filter.c:427, not freed on the Passthrough path).
+- **K2: met, 0 of 2** refuted ids kept (CR-288d7e23, CR-e01704a1), both still refuted on the facts at the cited line.
+- **K3: met, 7 of 7** "survived" ids still dropped with the knob off; the evidence says "true at HEAD but not introduced by this range" or similar. So the K1 keeps are the knob, not a re-roll.
+- **Differences from the stored calls (said in the script):** read-only for all 9 (2 pygit2 rounds originally could execute), fresh, no PR-draft context. Side effect seen: with the knob on, no call escalated to Sonnet ($0.06 on vs $0.23 off).
+- **Caveats.** n = 9, chosen from one week, and the survived/refuted labels are one reader's (028c14e, not blind). The 9 are the in-sample cases that motivated the lever. What it adds upstream is ≤ 0.15 low notes per review, never a verdict change. It does not touch a ReviewBench high item (capped low), so no ranking claim.
+- **Outcome, as registered: default on.** `CRUCIBLE_KEEP_PRE=0` restores the old prompt byte for byte. Review inputs record `keep_pre` when on, so a same-commit review stored before today is re-reviewed once. Watch next: `pre_drops.py` over the coming week should list ~0 conceded drops whose claim held.
