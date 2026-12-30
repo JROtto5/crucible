@@ -1144,10 +1144,20 @@ def unknown_authors(authors):
     return sorted(a for a in authors if a not in MODELS.values() and not a.startswith("claude-"))
 
 
+# The default verifier (eval/NOTES 2026-12-30 mc-1230): Haiku 5.5 alone, the cheap tier's verdict made final. On the
+# sealed held-out 50 it kept every credited high item and the high precision of the Haiku-then-Sonnet tiers (22/60 and
+# 19/20 both), worst-case FP 9.6% against 8.8%, at 13.6% less per PR. CRUCIBLE_VERIFY_MODEL=sonnet restores the tiers.
+VERIFY_DEFAULT = MODELS["haiku"]
+
+
 def pick_models(authors):
-    """-> (reviewer, verifier) for a change written by these models: the reviewer differs from the authors."""
+    """-> (reviewer, verifier) for a change written by these models: the reviewer differs from the authors. The
+    verifier is VERIFY_DEFAULT unless that model reviews or wrote the change; then the next preferred model that doesn't
+    review it."""
     review = os.environ.get("CRUCIBLE_REVIEW_MODEL") or next((m for m in PREFERENCE if m not in authors), PREFERENCE[0])
-    verify = os.environ.get("CRUCIBLE_VERIFY_MODEL") or next((m for m in PREFERENCE if m != review), PREFERENCE[0])
+    verify = os.environ.get("CRUCIBLE_VERIFY_MODEL") or (
+        VERIFY_DEFAULT if VERIFY_DEFAULT != review and VERIFY_DEFAULT not in authors
+        else next((m for m in PREFERENCE if m != review), PREFERENCE[0]))
     return review, verify
 
 
