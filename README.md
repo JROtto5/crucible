@@ -257,7 +257,7 @@ Model calls run with `--setting-sources ""` and an empty MCP config. A checked-o
 
 ## Install details
 
-[docs/case-studies.md](docs/case-studies.md) shows real catches (and a miss) on upstream PRs, with links. [docs/commands.md](docs/commands.md) is the command reference.
+[docs/example-report.md](docs/example-report.md) reads one real PR's reports round by round, from the first NOT_GREEN to merged. [docs/case-studies.md](docs/case-studies.md) shows real catches (and a miss) on upstream PRs, with links. [docs/commands.md](docs/commands.md) is the command reference.
 
 Requirements are under [What it needs](#what-it-needs-and-what-it-costs). On a CLI older than 2.1.290, Fable calls move to Opus (`CRUCIBLE_FABLE_FALLBACK`), as on a spend limit. Without pipx: `pip install --user git+https://github.com/JROtto5/crucible`.
 
