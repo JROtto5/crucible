@@ -48,7 +48,7 @@ Target: about 2027-01-04. 1.0 means a maintainer or a first-time contributor can
 - [x] (2026-11-08) docs/case-studies.md: 5 cases with public links (supavisor #1273, umu #740, Lutris #7004 and #7006, plus the three-mesh-bvh #959 miss), each checked against the merged diff. Next: add cases as more PRs merge; GitHub Discussions is johnr's repo setting
 - [x] CONTRIBUTING.md (setup, what a change needs, safe defaults) and issue templates for a wrong finding, a missed issue and a bug (2026-11-05)
 - [x] (2026-11-09: docs/commands.md, every flag has `--help` text; the PR_DRAFT.md layout stays in the README and is linked) Docs page for each command, including the `PR_DRAFT.md` layout
-- [ ] A worked example report from a public PR · Cost bar (eval/NOTES 12-26 cost bars, 65ed682): $0 (reuse a stored public round), ≤ 1 shift.
+- [x] (2026-12-30: docs/example-report.md, ghorg #731's three stored rounds, NOT_GREEN → GREEN → ready, merged as submitted; $0) A worked example report from a public PR · Cost bar (eval/NOTES 12-26 cost bars, 65ed682): $0 (reuse a stored public round), ≤ 1 shift.
 
 ## Demo
 - [ ] Recorded terminal demo (review → answer → GREEN) on a public repo · Cost bar (eval/NOTES 12-26 cost bars, 65ed682): ≤ $2 for one paid round, only after L51.
