@@ -16026,6 +16026,8 @@ class TestKeepPre(unittest.TestCase):
 
     F = {"title": "Payload leak on Passthrough", "file": "src/filter.c", "line": 473, "severity": "low",
          "wrong_if": "the payload is freed on that path", "caused_by_this_change": False}
+    # the off sentence as it lands after dedent, whatever indent is left on its second line
+    RX = re.compile(r"\s+".join(map(re.escape, V.KEEP_RULE.split("\n        "))))
     CODE = "#include <a.h>\n    x = 1;\n"      # a column-0 line changes how far dedent goes: the swap must not care
 
     def _prompt(self, env, f=None, code=None, **kw):
@@ -16038,11 +16040,11 @@ class TestKeepPre(unittest.TestCase):
             with self.subTest(env=env):
                 p = self._prompt(env)
                 self.assertIn(V.KEEP_PRE_RULE, p)
-                self.assertIsNone(V.KEEP_RULE_RX.search(p))
+                self.assertIsNone(self.RX.search(p))
 
     def test_off_and_unconceded_are_byte_identical(self):
         off = self._prompt("0")
-        self.assertRegex(off, V.KEEP_RULE_RX)
+        self.assertRegex(off, self.RX)
         for env in ("false", "no", "off", " OFF "):
             self.assertEqual(self._prompt(env), off)
         ours = dict(self.F, caused_by_this_change=True)
@@ -16054,7 +16056,7 @@ class TestKeepPre(unittest.TestCase):
         # if the sentence is reworded, the knob would silently do nothing: each shape must still match, and swap
         for kw in ({}, {"no_exec": False}, {"argument": True}, {"since": "later commits"}, {"scope": ""}):
             with self.subTest(**kw):
-                self.assertRegex(self._prompt("0", **kw), V.KEEP_RULE_RX)
+                self.assertRegex(self._prompt("0", **kw), self.RX)
                 self.assertIn(V.KEEP_PRE_RULE, self._prompt("", **kw))
 
     def test_inputs_record_it_and_a_change_re_reviews(self):
@@ -16074,8 +16076,8 @@ class TestKeepPre(unittest.TestCase):
         # a self-review of verify_prompt cites code holding the sentence: the instruction swaps, the quote doesn't
         quoted = "x = 1\n" + V.KEEP_RULE + "\n"
         on, off = self._prompt("", code=quoted), self._prompt("0", code=quoted)
-        self.assertEqual(len(V.KEEP_RULE_RX.findall(off)), 2)
-        self.assertEqual(len(V.KEEP_RULE_RX.findall(on)), 1)     # the quote, untouched
+        self.assertEqual(len(self.RX.findall(off)), 2)
+        self.assertEqual(len(self.RX.findall(on)), 1)     # the quote, untouched
         self.assertEqual(on.count(V.KEEP_PRE_RULE), 1)
         self.assertLess(on.index("Code around the cited line"), on.index(V.KEEP_PRE_RULE))
 
