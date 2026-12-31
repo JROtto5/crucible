@@ -22,7 +22,7 @@ have kept. They were never judged, so the worst-case FP rate charges every one o
 --heldout allows sealed keys (corpus/heldout50) and then prints totals only: no key, title, message or per-PR line is
 ever printed, so a held-out read can't leak an item into tuning. Without it a sealed key stops the script. FINAL 84
 is refused always."""
-import argparse, glob, json, math, os, sys
+import argparse, json, math, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from haiku_verify_replay import haiku_drops, per_call  # noqa: E402
