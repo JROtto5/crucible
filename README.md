@@ -4,6 +4,10 @@
 
 crucible reviews a pull request on your machine before anyone else sees it. It runs the project's own lint and tests, has a Claude model review the diff (a different model from the one that wrote it, when the commits say which), and then gives each finding to a second model whose only job is to disprove it, by reading the code or running it. What survives is pinned to one commit, and you answer each finding (fixed, refuted, deferred or declined) until the verdict is GREEN. It was built for contributions to other people's open-source projects, so it also holds the PR description to the project's template and house style. The CLI never posts, pushes or approves anything; the optional [GitHub Action](#run-it-on-pull-requests-github-action) posts its report as a PR comment. MIT, Python standard library only.
 
+<a href="docs/example-report.md"><img src="docs/report-example.png" width="720" alt="A crucible report on gabrie30/ghorg pull request 731, round 1: verdict NOT_GREEN with 2 findings kept, 2 dropped by verification and 0 blocking; readiness checks (template followed, no linked issue, tests updated, base unchanged); and a low finding about a missing test for an empty language filter, with the verifier's evidence."></a>
+
+*A real report, trimmed: round 1 of [gabrie30/ghorg#731](https://github.com/gabrie30/ghorg/pull/731), which went on to GREEN and was merged as submitted. [The walkthrough](docs/example-report.md) reads all three rounds.*
+
 ## Try it in 5 minutes
 
 You need Python 3.10+, git, and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code/setup), logged in with a Claude subscription or with `ANTHROPIC_API_KEY` set. On Debian or Ubuntu, pipx also needs `python3-venv`. `crucible doctor --live` also makes one tiny call to each model a review uses (about $0.02), to prove the account can reach them.
