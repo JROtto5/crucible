@@ -5561,3 +5561,11 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 - **Outside the bar, reported anyway:** the name filter also ran **clean-py-absent-vs-empty**, and it got **1 false blocking** ("Overrides set to None replace the default and break both callers", important; 0 dropped). The same case had 0 blocking in the subset run about 20 min earlier, and it false-blocked at d733daf (11-22) under the old tiers. Over both mc-1230 runs that is **1 false blocking over 10 clean-case runs**: within the clean bar (≤ 1), but only just, and it uses the bar's whole slack.
 - Read: the bars pass, so the default stays Haiku alone as registered. This recall bar is weaker evidence than Part V's, because it was set minutes before the run. Watch items for the next full `crucible eval`: false blocking on clean-py-absent-vs-empty, and py-race.
 - Self-review round 3 (on dd713009 = main 9298e798; round 4 GREEN on 4c158df7 = main e0b29c78, $0.27; NOT_GREEN, 0 blocking: 1 medium, 5 low). CR-27853056 (unused `glob` import, ruff F401): fixed. CR-db7f6742 (10 → 9 `nit-` cases): fixed. CR-5f61e2ad (bar timing) and CR-97d25b36 (figures only in a gitignored file): fixed in this entry. CR-f82a9791: with `CRUCIBLE_VERIFY_BATCH=1` the batch arm's verifier moves from Sonnet to Haiku, unmeasured for that arm; the CHANGELOG now says so and how to get Sonnet back. CR-681ff842 (comment density): declined, as in round 2.
+
+## 2026-12-31 12:0x ET · first production read of the Haiku-alone default verifier (fbf9a874, on main via PR #14 at 02:49 ET)
+- `crucible stats --since 2026-12-31T02:50` (read 12:0x ET, $0): **9 reviews** (gkjohnson/three-gpu-pathtracer 3, libgit2/pygit2 2, rest
+  atuinsh/atuin and others), all built by 27a79c0, whose crucible/ tree is identical to main ac8e5c07. Unique model findings 14:
+  **verification kept 10, dropped 4.** Kept by severity: low 10. **Failed 0**, started-not-finished 0, partial input 0.
+- **Cost per review:** mean $0.34, median $0.41, max $0.50 (atuinsh/atuin @ fa5f8af); 8 of 9 metered. By call kind: review 8 calls $2.86,
+  verify_cheap 21 calls $0.18. Held up 10/10 answered (Wilson 95% 72%-100%). **n = 9 < 60: too few to quote any rate**; no comparison with the tiered verifier.
+- Dropped then touched: 1 of 10 later-seen drops had the cited line changed (an upper bound, n = 10, not quoted).
