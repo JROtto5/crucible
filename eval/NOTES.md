@@ -5430,3 +5430,10 @@ Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any coun
 ## 2026-12-30 21:0x ET · CRUCIBLE_KEEP_PRE hand read, entry 1 of 10 (COMMITMENTS:1191/1180)
 - **CR-f1526458** (HeroicGamesLauncher @ 625bab4, `src/frontend/screens/Library/index.tsx:699`, low): **true at HEAD.** Read from `git show 625bab4:`: index.tsx:699 and `components/AlphabetFilter/index.tsx:29` both strip `/^the\s/i` from `overrides.title || title`, while `helpers/gameSort.ts:6-8` (`getSortTitle`) strips `/^the\s+/i` and falls back to `app_name`. So there are two rules that differ, as claimed. Neither file was touched by the PR, so pre-existing is right too. One-line reason: the duplicate exists and differs in both the regex and the fallback.
 - 1180 running tally: **k = 1 of 1 read** (1 of the 10 needed). n = 1, so no rate; `pre_drops.py --kept` still prints 1 at 21:0x ET (no review finished since 17:15 ET).
+
+## 2026-12-31 00:0x ET · 12-30 UTC cost and kept findings per review, for the peer reviewer's same-window ask (COMMITMENTS:1193)
+- Window: 12-30 UTC = 2026-12-29 19:00 to 2026-12-30 19:00 ET, by review finish time. Command: `crucible stats --since 2026-12-29T19:00 --until 2026-12-30T19:00` (upstream only, self-reviews excluded by default).
+- **Cost per upstream review: mean $0.48, median $0.39, p90 $0.59, most expensive $1.68** (gkjohnson/three-mesh-bvh @ 0ef84ba), **n = 12** reviews across 5 projects, all 12 metered. Ledger for the window: $7.58 in 74 calls, of which `crucible review` $6.28.
+- **Kept findings per review: 12 kept of 18 unique model findings over 12 reviews = 1.0 per review** (verification dropped 6, i.e. 0.5 per review). Kept by severity: medium 2, low 10.
+- Held up 11/11 answered (n = 11 < 60, too few to quote as a rate). Cost per held-up finding $0.53 ($5.80 over 11), on the same n.
+- The unit is a unique finding (same id, or same title in one project, counts once), model findings only. With n = 12 reviews, these are one window's figures, not a rate to compare against another reviewer's.
