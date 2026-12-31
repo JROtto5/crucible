@@ -5569,3 +5569,11 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 - **Cost per review:** mean $0.34, median $0.41, max $0.50 (atuinsh/atuin @ fa5f8af); 8 of 9 metered. By call kind: review 8 calls $2.86,
   verify_cheap 21 calls $0.18. Held up 10/10 answered (Wilson 95% 72%-100%). **n = 9 < 60: too few to quote any rate**; no comparison with the tiered verifier.
 - Dropped then touched: 1 of 10 later-seen drops had the cited line changed (an upper bound, n = 10, not quoted).
+- **Hand read of that 1 drop (COMMITMENTS:1203, 14:4x ET, $0): CR-d7db1198, the drop was right.** libgit2/pygit2 round @ 1477db51
+  (built by 27a79c0, finished 12-30 17:16 ET, verifier Haiku 5.5 alone, `executed`, high confidence), pygit2/remotes.py:433 low:
+  "`__contains__` goes through `__getitem__`'s int branch and NULL handling, so non-str keys raise or give odd answers". At 1477db51 the cited
+  `__contains__` already starts with `if not isinstance(name, str): return False` (lines 434-435), so the claim was false when raised; the
+  verifier ran the class with stubbed C bindings and saw `5`/`0`/`None` give False without calling `__getitem__`. The ±3 touch at 5f0d0a1f is the
+  maintainer's requested refactor (a new `RemoteCollection.get()`, with `__contains__` now `isinstance(name, str) and self.get(name) is not None`).
+  It keeps the guard, so it is not a fix of the flagged issue. Source: `gh api .../compare/1477db51...5f0d0a1f` patch for pygit2/remotes.py.
+  The touch stamp is an upper bound on fixes and this one was a false positive of the stamp: 0 of 1 touched drops were wrong (n = 1, not a rate).
