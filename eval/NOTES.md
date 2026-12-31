@@ -5437,3 +5437,7 @@ Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any coun
 - **Kept findings per review: 12 kept of 18 unique model findings over 12 reviews = 1.0 per review** (verification dropped 6, i.e. 0.5 per review). Kept by severity: medium 2, low 10.
 - Held up 11/11 answered (n = 11 < 60, too few to quote as a rate). Cost per held-up finding $0.53 ($5.80 over 11), on the same n.
 - The unit is a unique finding (same id, or same title in one project, counts once), model findings only. With n = 12 reviews, these are one window's figures, not a rate to compare against another reviewer's.
+
+## 2026-12-31 02:4x ET · why no upstream review has finished since 17:15 ET 12-30 (check-in 00:00 (c))
+- **Lane idle, no new fix work; not a failure.** The OSS lane shifts 1800 through 0200 (12-30/12-31) each report "nothing ungated": every liked repo with a free slot was dug on 12-30, the rest are capped at 3/3 open (MangoHud, three-mesh-bvh, atuin) or on a recorded hold, `pending/` is empty, and the one new liked-repo issue (MangoHud #2284) was checked and not taken. No fix reached the GREEN gate, so no `crucible review` was asked for.
+- No failure behind it: `crucible stats --since 2026-12-30T17:00` lists only the 2 pygit2 reviews already counted (newest 17:15 ET), failed 0, stale 0. `pre_drops.py --kept` is unchanged at **1** (n = 1 of 10 for 1180).
