@@ -5577,3 +5577,29 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   maintainer's requested refactor (a new `RemoteCollection.get()`, with `__contains__` now `isinstance(name, str) and self.get(name) is not None`).
   It keeps the guard, so it is not a fix of the flagged issue. Source: `gh api .../compare/1477db51...5f0d0a1f` patch for pygit2/remotes.py.
   The touch stamp is an upper bound on fixes and this one was a false positive of the stamp: 0 of 1 touched drops were wrong (n = 1, not a rate).
+
+## 2026-12-31 14:5x ET · Haiku-alone watch, the registered k/10 hand read (Part V, 12-30): **10 of 10 kept findings hold up, so the default stays Haiku alone**
+- **Unit, as registered:** the first 10 kept model findings in upstream reviews after PR #14's merge (02:49 ET), unique by id per repo,
+  self-reviews out. That is all of them so far: the 10 kept in the 12:0x read above (`stats --since 2026-12-31T02:50`). All built by
+  27a79c0 (Haiku alone), all **low**. One (CR-9b38abe9) was first kept at pygit2 @ 1477db51 (12-30 17:16 ET, same build) and kept again
+  at 5f0d0a1f in the window. Read: each claim against the code, commit or PR draft at the head it was raised on (local checkouts of
+  each head, plus the stored review inputs/readiness for the PR-draft items), the `wrong_if` checked, answers.json not opened first.
+- atuin @ fa5f8af8 / 4596d86b: **CR-15d3c764** held: no doc sentence on a noop sequence freeing its first key at fa5f8af8 (added at 4596d86b).
+  **CR-cac692d9** held: `test_vim_noop_sequence_does_not_wait` binds only `d d` and asserts `pending_vim_key` (4596d86b adds a `d` binding
+  and asserts `InputAction::Accept`). **CR-570e9294** held: the new docs line says a noop sequence frees its first key without qualification,
+  but `has_sequence_starting_with` still buffers when any other non-noop sequence starts with that key (its own new unit test shows that).
+- three-gpu-pathtracer @ dcf65215 / 1daaa3ce: **CR-4860121b** held: `_getKey` repeats `update`'s `luminance > 0 && visible` filter in a
+  second `getAllObjectInfo()` pass, called at the end of every `update`, which `updateTransforms` reaches. **CR-782ed4db** held: the `update`
+  header still says "scene, its materials or its transforms", `_updateEmissiveTriangles` still says "for the current materials and
+  transforms", and `updateMaterials` alone calls `emissiveTriangles` directly. **CR-02c026b5** held: dcf65215 has no CHANGELOG line, and
+  Unreleased > Changed lists comparable perf changes (1daaa3ce adds one). **CR-042958b8** held: readiness at 07:41 says "no PR_DRAFT.md
+  found", and the CHANGELOG's "is faster" has no measurement. **CR-aa3d35ae** held (as a nit): 1daaa3ce has a subject only; 195 of the
+  last 200 non-merge commits before the base have a body (the finding said 93%; the fact holds, the share is off).
+- pygit2 @ 1477db51 / 5f0d0a1f: **CR-9b38abe9** held: CHANGELOG.md untouched, and 2.0.0 (UNRELEASED) lists small API additions with issue/PR
+  links. **CR-2b719e60** held: the draft given to the round (stored, b50e05e8) describes only `__contains__`, not the new public `get()`;
+  the live #1553 body mentions `get()` now. (The draft path is the reused `pygit2-ptleak` worktree. Readiness confirmed the draft names #1080,
+  so it was the right PR's draft, and it isn't a crucible bug.)
+- **k = 10/10 ≥ 8: no turn-back, as registered.** Limits, written with the number: n = 10, all low, so this says nothing about a
+  *blocking* keep resting on Haiku alone (none in the window), which is the risk Part V named. The reader is one Claude session, not blind
+  and not a second human. Three of the ten are process nits (CHANGELOG, commit body, PR text). Next watch item: the first blocking keep under
+  Haiku alone in an upstream review gets the same hand read.
