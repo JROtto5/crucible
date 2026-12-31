@@ -5603,3 +5603,12 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   *blocking* keep resting on Haiku alone (none in the window), which is the risk Part V named. The reader is one Claude session, not blind
   and not a second human. Three of the ten are process nits (CHANGELOG, commit body, PR text). Next watch item: the first blocking keep under
   Haiku alone in an upstream review gets the same hand read.
+
+## 2026-12-31 18:0x ET · why no upstream review has finished since 10:08 ET (check-in 15:00 (c))
+- **Lane idle, no new fix work; not a failure.** The OSS lane shifts 1100 through 1800 (12-31) find nothing un-GREEN to finish and
+  nothing ungated: the gated projects are on recorded holds, atuin is at its 3/3 open cap (its held #5133 fix was dropped at 1500 after
+  another contributor opened #5134), every liked repo was dug within 36 h, and the only new liked-repo issue (MangoHud #2286) is a
+  feature request left to the maintainer. `pending/` holds only done/held/parked, so no fix reached the GREEN gate and no
+  `crucible review` was asked for.
+- No failure behind it: `crucible stats --since 2026-12-31T10:00` lists only pygit2 72bb7e9 (newest 10:08 ET), failed 0, stale 0, no
+  model spend since. `pre_drops.py --kept` is unchanged at **1** (n = 1 of 10 for 1180).
