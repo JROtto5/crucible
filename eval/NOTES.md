@@ -5426,3 +5426,7 @@ Registered at 9f568d7 (90984dd before the rebase-merge of PR #7) before any coun
 ## 2026-12-30 18:0x ET · CRUCIBLE_KEEP_PRE: first kept pre-existing note (COMMITMENTS:1188/1180)
 - The review gap is over: upstream reviews finished again from 15:xx ET (`crucible stats --since 2026-12-30T15:00`: 7 reviews, newest 17:15 ET), so no lane-log cause is needed.
 - `eval/replays/pre_drops.py --kept` at 18:0x ET: **1** kept pre-existing note since the knob went on (03:05 ET): HeroicGamesLauncher @ 625bab4, CR-f1526458, `src/frontend/screens/Library/index.tsx:699`, low, verification verified, review finished 15:25 ET (built by d04ce8d). The k/10 hand read (1180) is at n = 1 of 10, not yet read; no rate.
+
+## 2026-12-30 21:0x ET · CRUCIBLE_KEEP_PRE hand read, entry 1 of 10 (COMMITMENTS:1191/1180)
+- **CR-f1526458** (HeroicGamesLauncher @ 625bab4, `src/frontend/screens/Library/index.tsx:699`, low): **true at HEAD.** Read from `git show 625bab4:`: index.tsx:699 and `components/AlphabetFilter/index.tsx:29` both strip `/^the\s/i` from `overrides.title || title`, while `helpers/gameSort.ts:6-8` (`getSortTitle`) strips `/^the\s+/i` and falls back to `app_name`. So there are two rules that differ, as claimed. Neither file was touched by the PR, so pre-existing is right too. One-line reason: the duplicate exists and differs in both the regex and the fallback.
+- 1180 running tally: **k = 1 of 1 read** (1 of the 10 needed). n = 1, so no rate; `pre_drops.py --kept` still prints 1 at 21:0x ET (no review finished since 17:15 ET).
