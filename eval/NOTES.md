@@ -5631,3 +5631,6 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   Pre-existing drops go to 0 from 12-30, as expected once CRUCIBLE_KEEP_PRE (119f719, 12-30 03:05 ET) keeps them as notes.
 - Counts only; n is far too small for a rate. Not counted here: duplicate merges (kept as one finding, not dropped) and `nits_dropped`.
   Reader: an ad-hoc store scan (same filters as eval/replays/pre_drops.py, crucible repo excluded), $0.
+- 02:5x ET addendum: `eval/replays/pre_drops.py --reasons` (main 0eb54d4c..c5cccf51, PR #17, self-review GREEN round 3, $0.61) re-prints
+  the table above row for row. Over the whole window it is 47 drop-days but 46 distinct findings: one id was dropped on two days.
+  No description-length (`method: rule`) drops exist in the store, so leaving them out changes nothing here.
