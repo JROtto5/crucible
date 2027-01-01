@@ -5646,3 +5646,14 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 - **pre_drops fixture (638910a0): not a gate**, a counter. Its fixture already holds one refuted and one survived drop plus a
   blamed-this-change drop that must not be listed (`TestPreDrops.test_one_survived_one_refuted_conceded_drop`). Per the technique's own
   falsifier, no further companion test is added. No code change, $0.
+
+## 2027-01-01 14:3x ET · the gap without a stored upstream review, 12-31 10:08 to 01-01 12:10 ET (check-in 12:00 (c))
+- **Yes, one review was asked for, and it finished.** The OSS lane's 1200 shift (01-01) built a fix for Sunshine #6451 (DRG-473) and ran
+  `crucible review` on it: SunshineStream/Sunshine @ 841c41d, finished 12:10 ET, built by 0ddce2a. 3 unique findings, verification kept 2
+  (both low, stale docs and a parameter name, both fixed by the lane) and dropped 1. Cost $0.51 (4 calls), wall 1m38s, failed 0. The gap
+  was about 26 h.
+- **Why 1180 still doesn't move:** the one drop blamed the change, so it isn't a kept pre-existing note. `pre_drops.py --kept` still prints
+  **1** (CR-f1526458), so k = 1 of 10. The fix also won't get a round 2: the 1300 shift dropped it after the maintainer opened his own fix
+  (#6452) with the same design. Nothing was posted upstream.
+- The hours before 12:00 were the idle lane recorded in the 12-31 18:0x entry: nothing un-GREEN, no cap room, `pending/` only
+  done/held/parked. No failure or stale lock in the window.
