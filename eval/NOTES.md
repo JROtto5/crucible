@@ -5653,7 +5653,7 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   (both low, stale docs and a parameter name, both fixed by the lane) and dropped 1. Cost $0.51 (4 calls), wall 1m38s, failed 0. The gap
   was about 26 h.
 - **Why 1180 still doesn't move:** the one drop blamed the change, so it isn't a kept pre-existing note. `pre_drops.py --kept` still prints
-  **1** (CR-f1526458), so k = 1 of 10. The fix also won't get a round 2: the 1300 shift dropped it after the maintainer opened his own fix
+  **1** (CR-f1526458), so k = 1 of 10. The fix also won't get a round 2: the 1300 shift dropped it after the maintainer opened their own fix
   (#6452) with the same design. Nothing was posted upstream.
 - The hours before 12:00 were the idle lane recorded in the 12-31 18:0x entry: nothing un-GREEN, no cap room, `pending/` only
   done/held/parked. No failure or stale lock in the window.
