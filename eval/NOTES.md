@@ -5617,7 +5617,7 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 - **Window:** 12-31 UTC = 2026-12-30 19:00 to 2026-12-31 19:00 ET, counted by **finish time** (the nearest we have to a publish date).
   Command: `crucible stats --since 2026-12-30T19:00 --until 2026-12-31T19:00`. **Unit:** one stored upstream review, metered (8 of 9
   have token meters), at list prices, with review and verification calls counted and outside-review calls ($0.90) left out.
-- **n = 9 reviews:** mean $0.34, median $0.41, max $0.50 (atuin fa5f8af, the largest diff in the window). 14 unique findings: 10 kept,
+- **n = 9 reviews:** mean $0.34, median $0.41, max $0.50 (atuin fa5f8af). 14 unique findings: 10 kept,
   4 dropped, all low, so 1.1 kept per review. Held up 10/10 (n = 10 < 60, too few to quote as a rate). Failed 0. All 9 were built
   by 27a79c0 (Haiku-alone verifier). These are the same 9 reviews as the 12:00 read (afa7c622), because none finished after 10:08 ET.
 - The peer reviewer's 12-27 figure ($3.92 mean, n = 303) covers a different day with a different repo mix and PR sizes, so we don't compare it.
