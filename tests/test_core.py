@@ -16188,6 +16188,23 @@ class TestPreDrops(unittest.TestCase):
             k = m.main([t, "--kept", "--until", "2026-12-31T00:00"])
         self.assertEqual([r["id"] for r in k["rows"]], ["CR-k1"])   # once across rounds; caused-by-change and disputed excluded
 
+    def test_reasons_splits_one_drop_of_each_kind_per_day(self):
+        import importlib.util, tempfile, contextlib, io
+        t = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, t, True)
+        p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "eval", "replays", "pre_drops.py")
+        spec = importlib.util.spec_from_file_location("pre_drops", p); m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        pre = {"id": "CR-p", "source": "review", "caused_by_this_change": False}
+        ref = {"id": "CR-r", "source": "review", "caused_by_this_change": True}
+        for repo, sha, drops in (("o__r", "s1", [pre, ref]), ("o__r", "s2", [pre]),          # a second round counts once
+                                 ("JROtto5__crucible", "s3", [pre, ref])):                    # self-review excluded
+            d = os.path.join(t, repo, sha); os.makedirs(d)
+            json.dump({"status": "done", "finished": "2026-12-27T12:00:00", "findings": [], "dropped": drops},
+                      open(os.path.join(d, "review.json"), "w"))
+        with contextlib.redirect_stdout(io.StringIO()):
+            s = m.main([t, "--reasons", "--since", "2026-12-27T00:00", "--until", "2026-12-28T00:00"])
+        self.assertEqual(s["rows"], [{"day": "2026-12-27", "reviews": 2, "refuted": 1, "pre-existing": 1, "distinct": 2}])
+
 
 class TestHeldUnit(unittest.TestCase):
     """eval/replays/held_unit.py (COMMITMENTS:1169): two stored rounds of one PR sharing a finding id count as one finding,
