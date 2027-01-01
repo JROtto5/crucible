@@ -16199,10 +16199,11 @@ class TestPreDrops(unittest.TestCase):
         bare = {"id": "CR-b", "source": "review"}                                              # no field: not conceded
         rule = {"id": "CR-l", "source": "review", "verification": {"status": "dropped", "method": "rule"}}
         scan = {"id": "CR-s", "source": "scanner", "caused_by_this_change": True}
+        x_ref, x_pre = {**ref, "id": "CR-x"}, {**pre, "id": "CR-x"}                             # one id, both kinds
         day1, day2 = "2026-12-27T12:00:00", "2026-12-28T12:00:00"
         for repo, sha, fin, status, drops in (
-                ("o__r", "s1", day1, "done", [pre, ref, rule, scan]),   # rule and scanner drops are not verifier drops
-                ("o__r", "s2", day1, "done", [pre]),                    # a second round counts once
+                ("o__r", "s1", day1, "done", [pre, ref, rule, scan, x_ref]),  # rule and scanner drops are not verifier drops
+                ("o__r", "s2", "2026-12-27T00:00:00", "done", [pre, x_pre]),  # on the inclusive lower bound; a second round counts once
                 ("o__r", "s3", day1, "error", [bare]),                  # an unfinished review is skipped
                 ("o__r", "s4", day2, "done", [ref, bare]),              # a second day counts CR-r again
                 ("o__r", "s5", "2026-12-29T00:00:00", "done", [pre]),   # on the exclusive upper bound
@@ -16212,10 +16213,10 @@ class TestPreDrops(unittest.TestCase):
                       open(os.path.join(d, "review.json"), "w"))
         with contextlib.redirect_stdout(io.StringIO()) as buf:
             s = m.main([t, "--reasons", "--since", "2026-12-27T00:00", "--until", "2026-12-29T00:00"])
-        self.assertEqual(s["rows"], [{"day": "2026-12-27", "reviews": 2, "refuted": 1, "pre-existing": 1, "distinct": 2},
+        self.assertEqual(s["rows"], [{"day": "2026-12-27", "reviews": 2, "refuted": 2, "pre-existing": 2, "distinct": 3},
                                      {"day": "2026-12-28", "reviews": 1, "refuted": 2, "pre-existing": 0, "distinct": 2}])
-        self.assertEqual(s["distinct"], 3)                           # CR-p, CR-r, CR-b: CR-r on two days counts once here
-        self.assertIn("4 drop-days (3 distinct", buf.getvalue())
+        self.assertEqual(s["distinct"], 4)                           # CR-p, CR-r, CR-b, CR-x: CR-r on two days counts once here
+        self.assertIn("5 drop-days (4 distinct", buf.getvalue())
 
 
 class TestHeldUnit(unittest.TestCase):
