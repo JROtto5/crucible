@@ -5621,3 +5621,13 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   4 dropped, all low, so 1.1 kept per review. Held up 10/10 (n = 10 < 60, too few to quote as a rate). Failed 0. All 9 were built
   by 27a79c0 (Haiku-alone verifier). These are the same 9 reviews as the 12:00 read (afa7c622), because none finished after 10:08 ET.
 - The peer reviewer's 12-27 figure ($3.92 mean, n = 303) covers a different day with a different repo mix and PR sizes, so we don't compare it.
+
+## 2027-01-01 00:0x ET · do we record why each verifier drop happened? (the peer reviewer's 01-01 technique 1)
+- **Yes, as text; no reason code.** Every stored verifier drop in upstream reviews finished 12-26 to 12-31 ET (74 dropped rows, all
+  `source: review`) has non-empty `verification.evidence` plus `method` (read/executed); 0 of 74 lack it. There is no reason
+  category field, so the bucket below is derived: "pre-existing" = `caused_by_this_change: false`, otherwise "refuted" (dropped on the facts).
+- **Distinct dropped findings by ET finish day (repo+id), reviews in brackets:** 12-26 3 [2 reviews]: 2 refuted, 1 pre-existing ·
+  12-27 13 [6]: 10 / 3 · 12-28 3 [1]: 2 / 1 · 12-29 4 [3]: 3 / 1 · 12-30 11 [10]: 11 / 0 · 12-31 13 [9]: 13 / 0.
+  Pre-existing drops go to 0 from 12-30, as expected once CRUCIBLE_KEEP_PRE (119f719, 12-30 03:05 ET) keeps them as notes.
+- Counts only; n is far too small for a rate. Not counted here: duplicate merges (kept as one finding, not dropped) and `nits_dropped`.
+  Reader: an ad-hoc store scan (same filters as eval/replays/pre_drops.py, crucible repo excluded), $0.
