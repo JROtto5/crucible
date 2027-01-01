@@ -17,7 +17,9 @@ the default --until is now. These are the notes the k/10 hand read scores.
 --reasons: the peer reviewer's 01-01 technique 1 (eval/NOTES 2027-01-01 00:0x ET, 06ba8fdc). Distinct verifier-dropped model findings
 (repo+id) per finish day of upstream reviews (crucible repo excluded), split by derived reason: "pre-existing"
 (`caused_by_this_change: false`) or "refuted" (dropped on the facts), with the number of finished reviews that day. A finding dropped
-on two days counts on both. The store has no reason code, so the split is derived. Default window: 12-26 00:00 to 01-01 00:00."""
+on two days counts on both days; the total line also gives the window's distinct count. Description-length drops
+(`verification.method: rule`) were never verified and are left out. The store has no reason code, so the split is derived.
+Default window: 12-26 00:00 to 01-01 00:00 in the reader's zone (ET for the 06ba8fdc table)."""
 import argparse, glob, json, os, sys
 from datetime import datetime
 
@@ -75,6 +77,8 @@ def kept(store, lo, hi):
 
 
 def reasons(store, lo, hi):
+    """(per-day rows, distinct (repo, id) over the whole window). An id can be in both columns of a day (refuted in one round,
+    conceded in another); `distinct` counts it once."""
     days = {}
     for p in sorted(glob.glob(os.path.join(store, "*", "*", "review.json"))):
         repo = p.split(os.sep)[-3]
@@ -90,10 +94,11 @@ def reasons(store, lo, hi):
         d = days.setdefault(f"{_t(t):%Y-%m-%d}", {"reviews": 0, "refuted": set(), "pre-existing": set()})
         d["reviews"] += 1
         for f in r.get("dropped") or []:
-            if f.get("source") == "review" and f.get("id"):
+            if f.get("source") == "review" and f.get("id") and (f.get("verification") or {}).get("method") != "rule":
                 d["pre-existing" if f.get("caused_by_this_change") is False else "refuted"].add((repo, f["id"]))
-    return [{"day": k, "reviews": v["reviews"], "refuted": len(v["refuted"]), "pre-existing": len(v["pre-existing"]),
+    rows = [{"day": k, "reviews": v["reviews"], "refuted": len(v["refuted"]), "pre-existing": len(v["pre-existing"]),
              "distinct": len(v["refuted"] | v["pre-existing"])} for k, v in sorted(days.items())]
+    return rows, len(set().union(*(v["refuted"] | v["pre-existing"] for v in days.values())))
 
 
 def noise(store):
@@ -125,13 +130,13 @@ def main(argv=None):
     o = a.parse_args(argv)
     if o.reasons:
         lo, hi = _t(o.since or "2026-12-26T00:00"), _t(o.until or "2027-01-01T00:00")
-        rows = reasons(o.store, lo, hi)
+        rows, window = reasons(o.store, lo, hi)
         print("day         distinct  refuted  pre-existing  [reviews]")
         for r in rows:
             print(f'{r["day"]}  {r["distinct"]:8}  {r["refuted"]:7}  {r["pre-existing"]:12}  [{r["reviews"]}]')
-        print(f"{sum(r['distinct'] for r in rows)} distinct drops over {sum(r['reviews'] for r in rows)} upstream reviews "
-              f"finished {lo:%Y-%m-%d %H:%M} to {hi:%Y-%m-%d %H:%M} (reason derived; no reason code is stored)")
-        return {"rows": rows}
+        print(f"{sum(r['distinct'] for r in rows)} drop-days ({window} distinct over the window) in {sum(r['reviews'] for r in rows)} "
+              f"upstream reviews finished {lo:%Y-%m-%d %H:%M} to {hi:%Y-%m-%d %H:%M}, reader's zone (reason derived; no reason code is stored)")
+        return {"rows": rows, "distinct": window}
     if o.kept:
         lo = _t(o.since or "2026-12-30T03:05:49")
         hi = _t(o.until) if o.until else datetime.now().astimezone()
