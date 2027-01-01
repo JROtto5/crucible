@@ -5634,3 +5634,15 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 - 02:5x ET addendum: `eval/replays/pre_drops.py --reasons` (main 0eb54d4c..c5cccf51, PR #17, self-review GREEN round 3, $0.61) re-prints
   the table above row for row. Over the whole window it is 47 drop-days but 46 distinct findings: one id was dropped on two days.
   No description-length (`method: rule`) drops exist in the store, so leaving them out changes nothing here.
+
+## 2027-01-01 12:0x ET · does a gate fix keep a must-stay-dropped companion case? (the peer reviewer's 01-01 technique 2)
+
+- **KEEP_PRE (a5ef395c..119f719): yes, already.** The registered replay bar K2 (eval/replays/keep_pre_replay.py `bars()`) is the companion:
+  the fix passes only if the refuted ids stay dropped with the knob on while K1 (survived ids kept on) and K3 (same ids dropped off) hold.
+  Result above (12-30 entry): K2 met, **0 of 2** refuted kept (CR-288d7e23, CR-e01704a1). n = 2: too few to quote, and the caveat there
+  still stands (false-keep precision on shaky claims is unmeasured). The bar logic is pinned by
+  `TestKeepPreReplayBars.test_pass_fail_and_errored_arm` (a kept refuted id fails K2); `TestKeepPre.test_off_and_unconceded_are_byte_identical`
+  is the prompt-level companion (a finding that blamed this change gets the unchanged rule).
+- **pre_drops fixture (638910a0): not a gate**, a counter. Its fixture already holds one refuted and one survived drop plus a
+  blamed-this-change drop that must not be listed (`TestPreDrops.test_one_survived_one_refuted_conceded_drop`). Per the technique's own
+  falsifier, no further companion test is added. No code change, $0.
