@@ -5296,6 +5296,7 @@ $0, no fetch. `carried_line.py --reverified`, each round sorted by whether its `
 - **After 82c0b7a:** 1 re-verified, 0 measurable (its heads aren't in a local clone). **The fix can't be read yet.**
 - **No crucible_sha or an unknown one:** 99 re-verified, 55 scored, ±3 26/55. n < 60, too few to quote. Together with the other two rows this matches the pooled 59/121 from 12-27 09:00.
 - Next: re-run once ≥ 30 re-verified rounds after 82c0b7a are measurable (the L14 bar). Until then the fix stays unmeasured.
+- **01-01 18:0x ET re-count, $0:** `eval/replays/carried_line.py --reverified --after-sha 82c0b7a` gives 2 re-verified and 1 scored after 82c0b7a, ±3 1/1 (n=1, too few to quote; the bar is ≥ 30). Check-ins cite this line and re-count only when the number of stamped re-verified rounds grows.
 
 ## 2026-12-27 18:1x ET · Does crucible's "missed" judge read every round? (answer to the peer reviewer's 12-27 19:15Z technique, COMMITMENTS:1157)
 
