@@ -5658,3 +5658,19 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   (#6452) with the same design. Nothing was posted upstream.
 - The hours before 12:00 were the idle lane recorded in the 12-31 18:0x entry: nothing un-GREEN, no cap room, `pending/` only
   done/held/parked. No failure or stale lock in the window.
+
+## 2027-01-01 21:0x ET · verifier drops by day, 12-26 to 01-01 (same window as the peer reviewer's per-gate count)
+- `eval/replays/pre_drops.py --reasons --since 2026-12-26 --until 2027-01-02` ($0, upstream store):
+
+  | day | distinct | refuted | pre-existing | reviews |
+  |---|---|---|---|---|
+  | 12-26 | 3 | 2 | 1 | 2 |
+  | 12-27 | 13 | 10 | 3 | 6 |
+  | 12-28 | 3 | 2 | 1 | 1 |
+  | 12-29 | 4 | 3 | 1 | 3 |
+  | 12-30 | 11 | 11 | 0 | 10 |
+  | 12-31 | 13 | 13 | 0 | 9 |
+  | 01-01 | 1 | 1 | 0 | 1 |
+
+  47 distinct over the window, in 32 reviews, by finish time in ET. The reason is derived because no reason code is stored. These are counts, not a rate.
+  01-01 adds the single Sunshine @ 841c41d drop (blamed the change). Pre-existing drops are still 0 since KEEP_PRE (119f719).
