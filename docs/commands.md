@@ -43,6 +43,8 @@ Reviews HEAD against the branch the PR targets. The default base is `upstream/<d
 
 Exit code 0 means GREEN. The report is printed and saved next to `review.json` in `~/.crucible/reviews/<owner>__<name>/<sha>/`. Its header gives the cost and the tokens used.
 
+A `crucible review` stopped by SIGTERM (a supervisor restarting it, say) stops its own model calls, records a failed review with reason `stopped by SIGTERM` in `review.json` and `failures.jsonl`, and exits 143. `crucible stats` then counts it under Failed instead of "started, not finished".
+
 Readiness checks whether the linked issue is still unclaimed and whether another open PR changes the same lines. Your own assignment and your own PRs don't count against you. "You" is `CRUCIBLE_GH_USER` if set, else the account `gh` is logged in as. If neither is available, nobody is skipped, and both checks say so when they flag something.
 
 ## status
