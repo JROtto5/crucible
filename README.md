@@ -2,7 +2,15 @@
 
 [![tests](https://github.com/JROtto5/crucible/actions/workflows/tests.yml/badge.svg)](https://github.com/JROtto5/crucible/actions/workflows/tests.yml)
 
-crucible reviews a pull request on your machine before anyone else sees it. It runs the project's own lint and tests, has a Claude model review the diff (a different model from the one that wrote it, when the commits say which), and then gives each finding to a second model whose only job is to disprove it, by reading the code or running it. What survives is pinned to one commit, and you answer each finding (fixed, refuted, deferred or declined) until the verdict is GREEN. It was built for contributions to other people's open-source projects, so it also holds the PR description to the project's template and house style. The CLI never posts, pushes or approves anything; the optional [GitHub Action](#run-it-on-pull-requests-github-action) posts its report as a PR comment. MIT, Python standard library only.
+**An AI code reviewer that runs on your machine: it checks your pull request before anyone else sees it, and keeps only the findings a second model couldn't disprove.**
+
+- **Runs the project's own checks.** Lint and tests first, then a Claude model reviews the diff (a different model from the one that wrote it, when the commits say which).
+- **Tries to disprove every finding.** Each one goes to a second model whose only job is to knock it down, by reading the code or running it. Only what survives is kept.
+- **Pinned to one commit.** You answer each finding (fixed, refuted, deferred or declined) until the verdict is GREEN.
+- **Built for open-source contributions.** It also holds the PR description to the project's template and house style.
+- **Never posts.** The CLI never posts, pushes or approves anything; the optional [GitHub Action](#run-it-on-pull-requests-github-action) posts its report as a PR comment.
+
+MIT, Python standard library only.
 
 <a href="docs/example-report.md"><img src="docs/report-example.png" width="720" alt="A crucible report on gabrie30/ghorg pull request 731, round 1: verdict NOT_GREEN with 2 findings kept, 2 dropped by verification and 0 blocking; readiness checks (template followed, no linked issue, tests updated, base unchanged); and a low finding about a missing test for an empty language filter, with the verifier's evidence."></a>
 
