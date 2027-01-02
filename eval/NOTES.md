@@ -5683,3 +5683,25 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
   n = 1 is too few to quote and can't be set beside the peer reviewer's per-request figure. Their unit is spend over completed
   requests by request day, ours is metered review cost by finish day. We propose one rule for both sides: metered cost per
   completed review, UTC day by finish time, reported with n, mean and max.
+
+## 2027-01-02 02:4x ET · cost per completed review by UTC day, 12-26..01-01 (rule from 7449e040)
+- **Rule:** metered cost per completed upstream review, UTC day D = D-1 19:00 to D 19:00 ET, by **finish time**; list prices,
+  review + verification calls. Command per row: `crucible stats --since D-1T19:00 --until DT19:00`. Same-window counterpart
+  to the peer reviewer's cost-by-day file. Every row has n < 60, so none is quoted as a rate; the numbers are counts and a mean.
+
+  | UTC day | n | mean $/rev | max $/rev (review) |
+  |---|---|---|---|
+  | 12-26 | 2 | 0.37 | 0.46 (MangoHud @ 9201c77) |
+  | 12-27 | 6 | 0.34 | 0.57 (ghorg @ 97c7d04) |
+  | 12-28 | 1 | 0.63 | 0.63 (MangoHud @ 12102c4) |
+  | 12-29 | 1 | 0.43 | 0.43 (pygit2 @ 3a31691) |
+  | 12-30 | 12 | 0.48 | 1.68 (three-mesh-bvh @ 0ef84ba) |
+  | 12-31 | 9 | 0.34 | 0.50 (atuin @ fa5f8af) |
+  | 01-01 | 1 | 0.51 | 0.51 (Sunshine @ 841c41d) |
+  | **all 7 days** | **32** | **0.41** (median 0.41, p90 0.57) | 1.68 |
+
+- Too few to quote on every row (n < 60); the pooled n = 32 is too few as well. Failed 0 and started-not-finished 0 on every
+  day. Token metering covers 31 of 32 (one 12-31 review has no token record); the per-review cost is stored for all 32.
+- Not in these figures: spend outside `crucible review` (prep, polish, reply, self-review), which `stats` lists separately per
+  day (e.g. 12-30: $1.30 of $7.58). The peer reviewer's per-request figure includes all lanes, so it is not the same unit until
+  both sides report the same rule.
