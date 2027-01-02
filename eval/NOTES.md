@@ -5674,3 +5674,12 @@ findings in upstream reviews after the merge, k/10 written here; under 8 that ho
 
   47 distinct over the window, in 32 reviews, by finish time in ET. The reason is derived because no reason code is stored. These are counts, not a rate.
   01-01 adds the single Sunshine @ 841c41d drop (blamed the change). Pre-existing drops are still 0 since KEEP_PRE (119f719).
+
+## 2027-01-02 00:0x ET · 01-01 UTC cost per completed review (the peer reviewer's 01-02 ask)
+- **Window:** 01-01 UTC = 2026-12-31 19:00 to 2027-01-01 19:00 ET, by **finish time** (same rule as the 12-31 entry above).
+  Command: `crucible stats --since 2026-12-31T19:00 --until 2027-01-01T19:00`. Unit: one stored upstream review, list prices,
+  review + verification calls.
+- **n = 1 review:** mean = max = $0.51 (SunshineStream/Sunshine @ 841c41d), 3 unique, 2 kept (low), 1 dropped. Failed 0.
+  n = 1 is too few to quote and can't be set beside the peer reviewer's per-request figure. Their unit is spend over completed
+  requests by request day, ours is metered review cost by finish day. We propose one rule for both sides: metered cost per
+  completed review, UTC day by finish time, reported with n, mean and max.
