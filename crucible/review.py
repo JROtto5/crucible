@@ -2,6 +2,7 @@
 import concurrent.futures as cf, difflib, fcntl, hashlib, json, os, re, signal, subprocess, textwrap, threading
 from . import callsites, catalog, checks as checks_mod, diff as diff_mod, docrefs, fieldreads, knobs, mentions, readiness, routing, style as style_mod
 from .util import (BLOCKING, BUDGET_EXHAUSTED, probe_net_env, probe_net_off, HOME, MODELS, PREFERENCE, SEV, TOOLS_READ, TOOLS_RUN, Budget, Failed, NoStructuredOutput, Stopped,
+                   stop_child_calls,
                    claude, crucible_build, default_base,
                    exclude_locally, git, is_dirty, norm_words, project_dir, project_key, read_json, review_dir,
                    stable_id, token_diff, token_summary, write_json)
@@ -3000,6 +3001,7 @@ def run_review(repo, base_ref=None, force=False, budget_usd=None, author=None, d
     except (OSError, ValueError) as e:                   # a replay aid only: never fail the review over it
         log(f"  note: couldn't keep a copy of the draft: {e}")
     def on_term(signum, frame):                        # a lane relaunch: record the stop, not a bare .lock
+        stop_child_calls()                             # else a pool's shutdown waits out every call in flight
         raise Stopped("stopped by SIGTERM")
     main_thread = threading.current_thread() is threading.main_thread()
     old_term = signal.signal(signal.SIGTERM, on_term) if main_thread else None

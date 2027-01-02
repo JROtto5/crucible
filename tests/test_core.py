@@ -11478,6 +11478,72 @@ class TestAction(unittest.TestCase):
         self.assertTrue(all(os.path.exists(os.path.join(os.path.dirname(x), "review.json")) for x in locks),
                         f"orphan lock(s) with no review.json: {locks}")
 
+    def test_child_pids_lists_this_process_s_children_only(self):
+        import signal
+        p = subprocess.Popen(["sleep", "30"])
+        q = subprocess.Popen(["sh", "-c", "sleep 30 & wait"])      # q's own child is a grandchild here
+        try:
+            time.sleep(0.2)
+            kids = set(U.child_pids())
+            self.assertIn(str(p.pid), kids)
+            self.assertIn(str(q.pid), kids)
+            self.assertEqual(len(U.child_pids(q.pid)), 1)
+            self.assertFalse(set(U.child_pids(q.pid)) & kids)
+        finally:
+            for pid in U.child_pids(q.pid):                              # don't leave the grandchild sleeping
+                os.kill(int(pid), signal.SIGKILL)
+            for x in (p, q):
+                x.kill()
+                x.wait()
+
+    def test_sigterm_while_verify_calls_run_in_a_pool_stops_them_and_records_the_failure(self):
+        """Verification runs in a thread pool. A SIGTERM then must not wait in the pool's shutdown for the in-flight
+        model calls (up to 1500 s each): crucible stops its own child calls, starts no new one, and records the stop."""
+        import signal
+        from crucible import demo
+        b, home = tempfile.mkdtemp(), tempfile.mkdtemp()
+        dry, pidf = os.path.join(self.ROOT, "action", "claude-dry-run"), os.path.join(b, "pid")
+        stub = os.path.join(b, "claude")                   # the dry run answers the review pass; a verify call hangs
+        open(stub, "w").write("#!/bin/sh\ncase \"$*\" in *'\"keep\"'*) cat > /dev/null; echo $$ >> "
+                              f"{shlex.quote(pidf)}; exec sleep 60;; esac\nexec {shlex.quote(sys.executable)} {shlex.quote(dry)} \"$@\"\n")
+        os.chmod(stub, 0o755)
+        d = demo.make(os.path.join(tempfile.mkdtemp(), "demo"))
+        env = {**os.environ, "PATH": b + os.pathsep + os.environ["PATH"], "CRUCIBLE_HOME": home, "PYTHONPATH": self.ROOT}
+        p = subprocess.Popen([sys.executable, "-m", "crucible", "review", "--offline", "--no-exec"], cwd=d, env=env,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pids = []
+        try:
+            for _ in range(300):                               # wait until a verify call is under way
+                if os.path.exists(pidf) or p.poll() is not None:
+                    break
+                time.sleep(0.1)
+            self.assertTrue(os.path.exists(pidf), "the review never reached a verify call")
+            p.send_signal(signal.SIGTERM)
+            t0 = time.monotonic()
+            p.wait(timeout=20)
+            self.assertLess(time.monotonic() - t0, 15)
+            self.assertEqual(p.returncode, 128 + signal.SIGTERM)
+            pids = [int(x) for x in open(pidf).read().split()]
+            time.sleep(0.2)
+            alive = []
+            for pid in pids:
+                try:
+                    os.kill(pid, 0)
+                    alive.append(pid)
+                except ProcessLookupError:
+                    pass
+            self.assertEqual(alive, [], "a model call outlived the stopped review")
+        finally:
+            if p.poll() is None:
+                p.kill()
+            for pid in pids or ([int(x) for x in open(pidf).read().split()] if os.path.exists(pidf) else []):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+        lines = [json.loads(x) for x in open(os.path.join(home, "reviews", U.FAILURES))]
+        self.assertEqual([x.get("reason") for x in lines if "reason" in x], ["stopped by SIGTERM"])
+
     def test_comment_post_updates_its_own_comment_and_skips_a_stale_run(self):
         c = self._load("action_comment_post", "comment.py")
         calls = []

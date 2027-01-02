@@ -1,5 +1,5 @@
 """Shared helpers: git, state paths, the model call, budget tracking."""
-import datetime as dt, hashlib, json, math, os, re, shutil, subprocess, threading
+import datetime as dt, hashlib, json, math, os, re, shutil, signal, subprocess, threading
 
 HOME = os.path.expanduser(os.environ.get("CRUCIBLE_HOME", "~/.crucible"))
 
@@ -44,6 +44,46 @@ class Failed(Exception):
 class Stopped(BaseException):
     """The process was told to stop (SIGTERM) mid-review. A BaseException, so the many `except Failed` / `except
     Exception` guards inside a review can't swallow it and carry on; run_review records it as a failure, then exits."""
+
+
+STOPPING = threading.Event()   # set by a SIGTERM mid-review: no new model call starts after it
+
+
+def child_pids(parent=None):
+    """-> pids of `parent`'s (default: this process's) direct children: /proc on Linux (slim images have no pgrep),
+    else `pgrep -P` (macOS); [] when neither can tell."""
+    parent = os.getpid() if parent is None else parent
+    if os.path.isdir("/proc/self"):
+        kids = []
+        for pid in os.listdir("/proc"):
+            try:
+                with open(f"/proc/{pid}/stat") as f:
+                    stat = f.read()
+            except OSError:                                      # not a pid, or it just exited
+                continue
+            fields = stat[stat.rfind(")") + 2:].split()          # comm may hold spaces or ")": cut after the last ")"
+            if len(fields) > 1 and fields[1] == str(parent):
+                kids.append(pid)
+        return kids
+    try:
+        return subprocess.run(["pgrep", "-P", str(parent)], capture_output=True, text=True, timeout=5).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def stop_child_calls():
+    """A SIGTERM mid-review: start no new model call and TERM this process's own children (the `claude` calls in
+    flight, in any thread), so a thread pool's shutdown doesn't wait up to a call's timeout for them. Returns how many
+    were signalled. A child started in the moment between the listing and its kill runs to its own end."""
+    STOPPING.set()
+    n = 0
+    for pid in child_pids():
+        try:
+            os.kill(int(pid), signal.SIGTERM)
+            n += 1
+        except (ValueError, ProcessLookupError, PermissionError):
+            pass
+    return n
 
 
 class NoStructuredOutput(Failed):
@@ -818,6 +858,8 @@ def _claude_once(prompt, model, schema, cwd, budget, tools, effort, timeout, kin
         cmd += ["--max-budget-usd", f"{max(budget.remaining(), 0.01):.2f}"]
     # UTF-8 both ways whatever the locale: the CLI speaks UTF-8 JSON, and drafts carry "→"/CJK
     # prompt goes on stdin: --allowedTools is variadic and would swallow a trailing positional prompt
+    if STOPPING.is_set():
+        raise Failed("stopped by SIGTERM before this model call")
     try:
         r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", input=prompt, timeout=timeout)
